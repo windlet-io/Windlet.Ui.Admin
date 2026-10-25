@@ -13,20 +13,23 @@ export class OwnResource<T> {
 	anonymous = $state(false);
 	error = $state('');
 	readAt = $state(0);
+	readTime = $state(0);
 	private path = '';
 	private pending = false;
 	private seenOpen: number | null = null;
 	private openedDuringLoad = false;
 	private generation = 0;
-	private readonly reread = new Reread<{ of: number; at: number; data: T }>(
+	private readonly reread = new Reread<{ of: number; at: number; issued: number; data: T }>(
 		async () => {
 			const at = live.fleet.seq;
-			return { of: this.generation, at, data: await fetchOwn<T>(this.path) };
+			const issued = Date.now();
+			return { of: this.generation, at, issued, data: await fetchOwn<T>(this.path) };
 		},
-		({ of, at, data }) => {
+		({ of, at, issued, data }) => {
 			if (of !== this.generation) return;
 			this.data = data;
 			this.readAt = at;
+			this.readTime = issued;
 			this.error = '';
 		},
 		(err) => {
@@ -82,10 +85,12 @@ export class OwnResource<T> {
 		}
 		try {
 			const at = live.fleet.seq;
+			const issued = Date.now();
 			const data = await fetchOwn<T>(path);
 			onLoaded?.(data);
 			this.data = data;
 			this.readAt = at;
+			this.readTime = issued;
 		} catch (err) {
 			if (err instanceof OwnFetchError && err.status === 401) void recheckSession();
 			this.error =

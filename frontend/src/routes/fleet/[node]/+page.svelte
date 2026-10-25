@@ -11,14 +11,14 @@
 	import OwnerCell from '#lib/components/OwnerCell.svelte';
 	import StatTile from '#lib/components/StatTile.svelte';
 	import { formatDate, formatTime } from '#lib/format.js';
-	import { knownWhileUp, NODE_STATE_LABEL, NOT_KNOWN_WHILE_LOST, seenAgo } from '#lib/fleetView.js';
+	import { knownWhileUp, lastSeen, NODE_STATE_LABEL, NOT_KNOWN_WHILE_LOST, touchesNode } from '#lib/fleetView.js';
 	import { OwnResource } from '#lib/loader.svelte.js';
 	import { clock } from '#lib/state/clock.svelte.js';
 	import { live } from '#lib/state/live.svelte.js';
 	import { rememberNodeNames } from '#lib/state/names.svelte.js';
 
 	const res = new OwnResource<FleetNodeDetail>();
-	res.rereadOnFacts((fact) => 'node_id' in fact && fact.node_id === page.params.node);
+	res.rereadOnFacts((fact) => touchesNode(fact, page.params.node ?? ''));
 
 	onMount(() => {
 		void res.load(undefined, (data) => rememberNodeNames([data.node]));
@@ -35,7 +35,7 @@
 	{@const n = detail.node}
 	<div class="page">
 		<div class="stat-grid">
-			<StatTile label="State" value={NODE_STATE_LABEL[n.state]} sub={`seen ${seenAgo(n.observed_at, clock.now)}`} live={n.state === 'up'} />
+			<StatTile label="State" value={NODE_STATE_LABEL[n.state]} sub={lastSeen(n, clock.now)} live={n.state === 'up'} />
 			<StatTile label="Registered" value={formatDate(n.registered_at)} sub={n.driver ? `driver ${n.driver}` : 'no driver reported'} />
 			<StatTile label="Devices busy / free" value={known ? `${known.occupancy.busy} / ${known.occupancy.free}` : '—'} sub={known ? 'held by an order / open' : NOT_KNOWN_WHILE_LOST} />
 			<StatTile label="Orders running" value={known ? String(known.orders.length) : '—'} sub={known ? 'on this node now' : NOT_KNOWN_WHILE_LOST} live={(known?.orders.length ?? 0) > 0} />
@@ -49,7 +49,7 @@
 			{#if n.devices.length === 0}
 				<EmptyState title="No device reported" description="Its devices show here once the node reports its first readings." />
 			{:else}
-				<DeviceCards node={n} />
+				<DeviceCards node={n} readTime={res.readTime} />
 			{/if}
 		</ContentCard>
 

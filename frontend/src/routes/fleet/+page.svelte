@@ -6,13 +6,13 @@
 	import FleetTable from '#lib/components/FleetTable.svelte';
 	import LoadState from '#lib/components/LoadState.svelte';
 	import StatTile from '#lib/components/StatTile.svelte';
-	import { fleetTotals, sortNodes } from '#lib/fleetView.js';
+	import { asOf, fleetTotals, sortNodes, touchesFleet } from '#lib/fleetView.js';
 	import { OwnResource } from '#lib/loader.svelte.js';
 	import { live } from '#lib/state/live.svelte.js';
 	import { rememberNodeNames } from '#lib/state/names.svelte.js';
 
 	const res = new OwnResource<FleetNodes>();
-	res.rereadOnFacts(() => true);
+	res.rereadOnFacts(touchesFleet);
 
 	onMount(() => {
 		void res.load(undefined, (data) => rememberNodeNames(data.nodes));
@@ -39,8 +39,16 @@
 			<StatTile label="Devices free" value={String(totals.free)} sub="on nodes that are up" />
 			<StatTile label="Orders running" value={String(totals.orders)} sub="on nodes that are up" live={totals.orders > 0} />
 		</div>
+		{#if asOf(res.readTime)}<p class="asof muted">State and orders are live; devices and busy / free are {asOf(res.readTime)}.</p>{/if}
 		<div class="panel">
 			<FleetTable {nodes} />
 		</div>
 	{/if}
 {/if}
+
+<style>
+	.asof {
+		margin: 0;
+		font-size: 0.8rem;
+	}
+</style>

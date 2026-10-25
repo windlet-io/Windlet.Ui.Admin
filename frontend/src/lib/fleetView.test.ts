@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
+import { applyAdminEvent, freshFleetLive, NODE_PROGRESS_TYPES } from './adminEvents';
 import type { FleetNode } from './apiTypes';
-import { cardMemoryBytes, elapsedSeconds, fleetTotals, groupDevices, knownWhileUp, lastReported, nameOf, NOT_KNOWN_WHILE_LOST, occupancy, ownerAccount, ownerLabel, profileOf, seenAgo, sortNodes } from './fleetView';
+import { cardMemoryBytes, elapsedSeconds, fleetTotals, groupDevices, asOf, knownWhileUp, lastSeen, nameOf, readingsCaption, touchesFleet, touchesNode, NOT_KNOWN_WHILE_LOST, occupancy, ownerAccount, ownerLabel, profileOf, seenAgo, sortNodes } from './fleetView';
 import { MIG_INSTANCES, MOCK_NODE_IDS, mockDevices, mockFleet, mockNode } from './mockFixtures';
 
 const NOW = Date.parse('2026-10-26T12:00:00Z');
@@ -75,14 +76,6 @@ describe('what is known of a lost node', () => {
 		expect(lostWithBusy().orders).toHaveLength(1);
 		expect(lost).toMatchObject({ busy: 0, free: 0, orders: 0, lost: 1 });
 	});
-
-	it('marks the readings of a lost node as last reported, and those of a node that is up as current', () => {
-		const ago = new Date(NOW - 20 * 60_000).toISOString();
-		expect(lastReported({ state: 'lost', observed_at: ago }, NOW)).toBe('last reported 20 min ago');
-		expect(lastReported({ state: 'lost', observed_at: null }, NOW)).toBe('last reported never');
-		expect(lastReported({ state: 'up', observed_at: ago }, NOW)).toBeNull();
-		expect(lastReported({ state: 'registered', observed_at: null }, NOW)).toBeNull();
-	});
 });
 
 describe('sortNodes', () => {
@@ -138,5 +131,67 @@ describe('nameOf', () => {
 	it('names a node by what the fleet read says, and by its id until it is read', () => {
 		expect(nameOf({ [MOCK_NODE_IDS.mig]: 'fleet-a100-1' }, MOCK_NODE_IDS.mig)).toBe('fleet-a100-1');
 		expect(nameOf({}, MOCK_NODE_IDS.mig)).toBe(MOCK_NODE_IDS.mig);
+	});
+});
+
+describe('what a page says of when it knows', () => {
+	const ago = (seconds: number) => new Date(NOW - seconds * 1000).toISOString();
+
+	it('says live for an up node whatever its last reading, and the age only for a lost one', () => {
+		expect(lastSeen({ state: 'up', observed_at: ago(3000) }, NOW)).toBe('live');
+		expect(lastSeen({ state: 'up', observed_at: null }, NOW)).toBe('live');
+		expect(lastSeen({ state: 'lost', observed_at: ago(20 * 60) }, NOW)).toBe('seen 20 min ago');
+		expect(lastSeen({ state: 'lost', observed_at: null }, NOW)).toBe('seen never');
+		expect(lastSeen({ state: 'registered', observed_at: null }, NOW)).toBe('not heard yet');
+	});
+
+	it('does not age with the clock for a healthy node', () => {
+		const node = { state: 'up' as const, observed_at: ago(5) };
+		expect(lastSeen(node, NOW)).toBe(lastSeen(node, NOW + 3_600_000));
+	});
+
+	it('names the time of the read, in the locale given, and nothing before there was a read', () => {
+		expect(asOf(null)).toBeNull();
+		expect(asOf(0)).toBeNull();
+		const read = new Date(2026, 9, 26, 9, 5, 7).getTime();
+		expect(asOf(read, 'en-GB')).toBe('as of 09:05:07');
+	});
+
+	it('captions the devices of an up node as of the read, those of a lost node as last reported, and an empty node not at all', () => {
+		const read = new Date(2026, 9, 26, 9, 5, 7).getTime();
+		const devices = mockDevices('rtx5090');
+		expect(readingsCaption({ state: 'up', observed_at: ago(1), devices }, read, NOW, 'en-GB')).toBe('as of 09:05:07');
+		expect(readingsCaption({ state: 'up', observed_at: ago(1), devices }, read, NOW + 3_600_000, 'en-GB')).toBe('as of 09:05:07');
+		expect(readingsCaption({ state: 'lost', observed_at: ago(20 * 60), devices }, read, NOW, 'en-GB')).toBe('last reported 20 min ago');
+		expect(readingsCaption({ state: 'lost', observed_at: null, devices }, read, NOW)).toBe('last reported never');
+		expect(readingsCaption({ state: 'registered', observed_at: null, devices: [] }, read, NOW)).toBeNull();
+		expect(readingsCaption({ state: 'up', observed_at: ago(1), devices }, null, NOW)).toBeNull();
+	});
+});
+
+describe('which facts a page reads again for', () => {
+	const MINE = MOCK_NODE_IDS.mig;
+	const OTHER = MOCK_NODE_IDS.rtx4090;
+	const told = (type: string, data: Record<string, unknown>) =>
+		applyAdminEvent(freshFleetLive(), { id: `${type}`, type, time: '2026-10-26T12:00:00Z', data }).facts[0]!;
+	const order = (node_id: string) => ({ order: 'o-1', account: 'a', node_id, device: 'gpu-0' });
+	const facts = (node_id: string) => [
+		told('JobPlaced', order(node_id)),
+		...NODE_PROGRESS_TYPES.map((type) => told(type, order(node_id))),
+		told('NodeRegistered', { node_id, node: 'n', owner: { kind: 'fleet' } }),
+		told('NodeStateChanged', { node_id, node: 'n', state: 'lost' })
+	];
+	const queued = () => told('JobQueued', { order: 'o-1', account: 'a' });
+
+	it('reads the fleet again for every kind of fact', () => {
+		for (const fact of [...facts(MINE), ...facts(OTHER), queued()]) expect(touchesFleet(fact)).toBe(true);
+	});
+
+	it("reads a node again for each kind of fact of its own id, and not for another node's or for an order not yet placed", () => {
+		expect(facts(MINE)).toHaveLength(2 + NODE_PROGRESS_TYPES.length);
+		for (const fact of facts(MINE)) expect(touchesNode(fact, MINE)).toBe(true);
+		for (const fact of facts(OTHER)) expect(touchesNode(fact, MINE)).toBe(false);
+		expect(touchesNode(queued(), MINE)).toBe(false);
+		expect(touchesNode(facts(MINE)[0]!, '')).toBe(false);
 	});
 });

@@ -1,13 +1,13 @@
 <script lang="ts">
 	import type { FleetNode } from '#lib/apiTypes.js';
 	import { formatBytes, formatCompute } from '#lib/format.js';
-	import { cardMemoryBytes, groupDevices, lastReported, NOT_KNOWN_WHILE_LOST, profileOf } from '#lib/fleetView.js';
+	import { cardMemoryBytes, groupDevices, NOT_KNOWN_WHILE_LOST, profileOf, readingsCaption } from '#lib/fleetView.js';
 	import { clock } from '#lib/state/clock.svelte.js';
 
-	let { node }: { node: FleetNode } = $props();
+	let { node, readTime }: { node: FleetNode; readTime: number | null } = $props();
 
 	const cards = $derived(groupDevices(node.devices));
-	const caption = $derived(lastReported(node, clock.now));
+	const caption = $derived(readingsCaption(node, readTime, clock.now));
 
 	const reading = (value: number | null, unit: string) => (value === null ? '—' : `${value}${unit}`);
 </script>
@@ -17,7 +17,7 @@
 		<article class="card-block panel">
 			<header>
 				<span class="name">{card.name}</span>
-				{#if caption}<span class="chip warning">{caption}</span>{/if}
+				{#if caption}<span class="chip" class:warning={node.state === 'lost'} class:neutral={node.state !== 'lost'}>{caption}</span>{/if}
 				{#if card.kind === 'mig'}<span class="chip neutral">MIG · {card.devices.length} instances · {formatBytes(cardMemoryBytes(card))}</span>{/if}
 			</header>
 			<div class="table-scroll">

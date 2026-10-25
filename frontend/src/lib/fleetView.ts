@@ -1,4 +1,6 @@
+import { NODE_PROGRESS_TYPES, type AdminFact } from './adminEvents';
 import type { Device, FleetNode, FleetOrder, FleetOwner, NodeState } from './apiTypes';
+import { formatLocale } from './format';
 
 export const NODE_STATE_LABEL: Record<NodeState, string> = {
 	registered: 'Registered',
@@ -97,8 +99,30 @@ export function knownWhileUp(node: FleetNode): KnownWhileUp | null {
 	return node.state === 'lost' ? null : { occupancy: occupancy(node.devices), orders: node.orders };
 }
 
-export function lastReported(node: Pick<FleetNode, 'state' | 'observed_at'>, now: number): string | null {
-	return node.state === 'lost' ? `last reported ${seenAgo(node.observed_at, now)}` : null;
+export function asOf(readTime: number | null, locale = formatLocale()): string | null {
+	if (readTime === null || readTime <= 0) return null;
+	return `as of ${new Intl.DateTimeFormat(locale, { hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23' }).format(new Date(readTime))}`;
+}
+
+export function lastSeen(node: Pick<FleetNode, 'state' | 'observed_at'>, now: number): string {
+	if (node.state === 'up') return 'live';
+	if (node.state === 'registered' && node.observed_at === null) return 'not heard yet';
+	return `seen ${seenAgo(node.observed_at, now)}`;
+}
+
+export function readingsCaption(node: Pick<FleetNode, 'state' | 'observed_at' | 'devices'>, readTime: number | null, now: number, locale?: string): string | null {
+	if (node.state === 'lost') return `last reported ${seenAgo(node.observed_at, now)}`;
+	return node.devices.length === 0 ? null : asOf(readTime, locale);
+}
+
+const FLEET_FACTS: ReadonlySet<string> = new Set(['JobQueued', 'JobPlaced', 'NodeRegistered', 'NodeStateChanged', ...NODE_PROGRESS_TYPES]);
+
+export function touchesFleet(fact: AdminFact): boolean {
+	return FLEET_FACTS.has(fact.type);
+}
+
+export function touchesNode(fact: AdminFact, nodeId: string): boolean {
+	return 'node_id' in fact && fact.node_id === nodeId;
 }
 
 export function fleetTotals(nodes: FleetNode[]): { nodes: number; up: number; lost: number; busy: number; free: number; orders: number } {
