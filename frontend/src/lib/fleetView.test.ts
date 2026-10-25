@@ -188,7 +188,7 @@ describe('which facts a page reads again for', () => {
 	});
 
 	it("reads a node again for each kind of fact of its own id, and not for another node's or for an order not yet placed", () => {
-		expect(facts(MINE)).toHaveLength(2 + NODE_PROGRESS_TYPES.length);
+		expect(facts(MINE)).toHaveLength(3 + NODE_PROGRESS_TYPES.length);
 		for (const fact of facts(MINE)) expect(touchesNode(fact, MINE)).toBe(true);
 		for (const fact of facts(OTHER)) expect(touchesNode(fact, MINE)).toBe(false);
 		expect(touchesNode(queued(), MINE)).toBe(false);
