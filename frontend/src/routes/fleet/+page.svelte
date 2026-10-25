@@ -34,9 +34,9 @@
 	{:else}
 		<div class="stat-grid">
 			<StatTile label="Nodes up" value={`${totals.up} / ${totals.nodes}`} sub={totals.lost > 0 ? `${totals.lost} lost` : 'none lost'} live={totals.up > 0} />
-			<StatTile label="Devices busy" value={String(totals.busy)} sub="held by an order" />
+			<StatTile label="Devices busy" value={String(totals.busy)} sub="on nodes that are up" />
 			<StatTile label="Devices free" value={String(totals.free)} sub="on nodes that are up" />
-			<StatTile label="Orders running" value={String(totals.orders)} sub="across all accounts" live={totals.orders > 0} />
+			<StatTile label="Orders running" value={String(totals.orders)} sub="on nodes that are up" live={totals.orders > 0} />
 		</div>
 		<div class="panel">
 			<FleetTable {nodes} />

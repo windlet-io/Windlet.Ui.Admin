@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { FleetNode } from './apiTypes';
-import { cardMemoryBytes, elapsedSeconds, fleetTotals, groupDevices, nameOf, nodeOccupancy, occupancy, runningOrders, ownerAccount, ownerLabel, profileOf, seenAgo, sortNodes } from './fleetView';
+import { cardMemoryBytes, elapsedSeconds, fleetTotals, groupDevices, knownWhileUp, lastReported, nameOf, NOT_KNOWN_WHILE_LOST, occupancy, ownerAccount, ownerLabel, profileOf, seenAgo, sortNodes } from './fleetView';
 import { MIG_INSTANCES, MOCK_NODE_IDS, mockDevices, mockFleet, mockNode } from './mockFixtures';
 
 const NOW = Date.parse('2026-10-26T12:00:00Z');
@@ -54,22 +54,34 @@ describe('occupancy and totals', () => {
 	});
 });
 
-describe('a lost node', () => {
+describe('what is known of a lost node', () => {
 	const lostWithBusy = (): FleetNode => ({ ...mockNode('rtx4090', NOW), state: 'lost' });
 
-	it('has no busy or free to show, and an up node has', () => {
-		expect(nodeOccupancy(lostWithBusy())).toBeNull();
-		expect(nodeOccupancy(mockNode('rtx4090', NOW))).toEqual({ busy: 1, free: 0 });
+	it('is nothing of its busy and free or its orders, and an up node has both', () => {
+		expect(knownWhileUp(lostWithBusy())).toBeNull();
+		const up = mockNode('rtx4090', NOW);
+		expect(knownWhileUp(up)).toEqual({ occupancy: { busy: 1, free: 0 }, orders: up.orders });
+		expect(knownWhileUp({ ...mockNode('enrolling', NOW) })).toEqual({ occupancy: { busy: 0, free: 0 }, orders: [] });
 	});
 
-	it('adds nothing to the busy and free of the fleet, though the devices it last reported were busy', () => {
+	it('says why in words a page can show', () => {
+		expect(NOT_KNOWN_WHILE_LOST).toBe('not known while the node is lost');
+	});
+
+	it('adds nothing to the busy, free or running orders of the fleet, though it last reported busy devices and orders', () => {
 		const up = fleetTotals([mockNode('rtx4090', NOW)]);
 		const lost = fleetTotals([lostWithBusy()]);
-		expect(up).toMatchObject({ busy: 1, free: 0 });
-		expect(lost).toMatchObject({ busy: 0, free: 0, lost: 1, orders: 0 });
-		expect(up.orders).toBe(1);
-		expect(runningOrders(lostWithBusy())).toEqual([]);
-		expect(runningOrders(mockNode('rtx4090', NOW))).toHaveLength(1);
+		expect(up).toMatchObject({ busy: 1, free: 0, orders: 1 });
+		expect(lostWithBusy().orders).toHaveLength(1);
+		expect(lost).toMatchObject({ busy: 0, free: 0, orders: 0, lost: 1 });
+	});
+
+	it('marks the readings of a lost node as last reported, and those of a node that is up as current', () => {
+		const ago = new Date(NOW - 20 * 60_000).toISOString();
+		expect(lastReported({ state: 'lost', observed_at: ago }, NOW)).toBe('last reported 20 min ago');
+		expect(lastReported({ state: 'lost', observed_at: null }, NOW)).toBe('last reported never');
+		expect(lastReported({ state: 'up', observed_at: ago }, NOW)).toBeNull();
+		expect(lastReported({ state: 'registered', observed_at: null }, NOW)).toBeNull();
 	});
 });
 

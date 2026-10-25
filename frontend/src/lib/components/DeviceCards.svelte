@@ -1,11 +1,13 @@
 <script lang="ts">
-	import type { Device, NodeState } from '#lib/apiTypes.js';
+	import type { FleetNode } from '#lib/apiTypes.js';
 	import { formatBytes, formatCompute } from '#lib/format.js';
-	import { cardMemoryBytes, groupDevices, profileOf } from '#lib/fleetView.js';
+	import { cardMemoryBytes, groupDevices, lastReported, NOT_KNOWN_WHILE_LOST, profileOf } from '#lib/fleetView.js';
+	import { clock } from '#lib/state/clock.svelte.js';
 
-	let { devices, state }: { devices: Device[]; state: NodeState } = $props();
+	let { node }: { node: FleetNode } = $props();
 
-	const cards = $derived(groupDevices(devices));
+	const cards = $derived(groupDevices(node.devices));
+	const caption = $derived(lastReported(node, clock.now));
 
 	const reading = (value: number | null, unit: string) => (value === null ? '—' : `${value}${unit}`);
 </script>
@@ -15,6 +17,7 @@
 		<article class="card-block panel">
 			<header>
 				<span class="name">{card.name}</span>
+				{#if caption}<span class="chip warning">{caption}</span>{/if}
 				{#if card.kind === 'mig'}<span class="chip neutral">MIG · {card.devices.length} instances · {formatBytes(cardMemoryBytes(card))}</span>{/if}
 			</header>
 			<div class="table-scroll">
@@ -40,8 +43,8 @@
 								<td data-label="Temp" class="num right">{reading(d.temperature_c, ' °C')}</td>
 								<td data-label="Power" class="num right">{reading(d.power_w, ' W')}</td>
 								<td data-label="Availability">
-									{#if state === 'lost'}
-										<span class="muted">—</span>
+									{#if node.state === 'lost'}
+										<span class="muted" title={NOT_KNOWN_WHILE_LOST} aria-label={NOT_KNOWN_WHILE_LOST}>—</span>
 									{:else if d.availability?.state === 'busy'}
 										<span class="status-line warning"><span class="status-dot warning"></span>Busy</span>
 									{:else}

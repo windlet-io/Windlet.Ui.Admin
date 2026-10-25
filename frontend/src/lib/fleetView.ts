@@ -1,4 +1,4 @@
-import type { Device, FleetNode, FleetOwner, NodeState } from './apiTypes';
+import type { Device, FleetNode, FleetOrder, FleetOwner, NodeState } from './apiTypes';
 
 export const NODE_STATE_LABEL: Record<NodeState, string> = {
 	registered: 'Registered',
@@ -86,25 +86,32 @@ export function occupancy(devices: Device[]): Occupancy {
 	return { busy, free: gpus.length - busy };
 }
 
-export function nodeOccupancy(node: FleetNode): Occupancy | null {
-	return node.state === 'lost' ? null : occupancy(node.devices);
+export const NOT_KNOWN_WHILE_LOST = 'not known while the node is lost';
+
+export interface KnownWhileUp {
+	occupancy: Occupancy;
+	orders: FleetOrder[];
 }
 
-export function runningOrders(node: FleetNode): FleetNode['orders'] {
-	return node.state === 'lost' ? [] : node.orders;
+export function knownWhileUp(node: FleetNode): KnownWhileUp | null {
+	return node.state === 'lost' ? null : { occupancy: occupancy(node.devices), orders: node.orders };
+}
+
+export function lastReported(node: Pick<FleetNode, 'state' | 'observed_at'>, now: number): string | null {
+	return node.state === 'lost' ? `last reported ${seenAgo(node.observed_at, now)}` : null;
 }
 
 export function fleetTotals(nodes: FleetNode[]): { nodes: number; up: number; lost: number; busy: number; free: number; orders: number } {
 	return nodes.reduce(
 		(t, n) => {
-			const o = nodeOccupancy(n) ?? { busy: 0, free: 0 };
+			const known = knownWhileUp(n);
 			return {
 				nodes: t.nodes + 1,
 				up: t.up + (n.state === 'up' ? 1 : 0),
 				lost: t.lost + (n.state === 'lost' ? 1 : 0),
-				busy: t.busy + o.busy,
-				free: t.free + o.free,
-				orders: t.orders + runningOrders(n).length
+				busy: t.busy + (known?.occupancy.busy ?? 0),
+				free: t.free + (known?.occupancy.free ?? 0),
+				orders: t.orders + (known?.orders.length ?? 0)
 			};
 		},
 		{ nodes: 0, up: 0, lost: 0, busy: 0, free: 0, orders: 0 }
