@@ -2,7 +2,7 @@ import type { RequestEvent } from '@sveltejs/kit';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { proxyEventStream } from './stream';
 import { forgetSurfaces } from './surface';
-import { answer, asFetch, servingApi, tenantManifest } from './testApi';
+import { answer, asFetch, rootManifest, servingApi } from './testApi';
 
 const env = vi.hoisted(() => ({ MOCK_MODE: '', WINDLET_API_URL: '' }));
 
@@ -13,12 +13,11 @@ vi.mock('$app/env/private', () => ({
 	get WINDLET_API_URL() {
 		return env.WINDLET_API_URL;
 	},
-	FLEET_TENANT_ID: '',
 	HANKO_API_URL: ''
 }));
 
 const API = 'https://api.windlet.example';
-const STREAM = `${API}/api/best/tenants/fleet-001/events/stream`;
+const STREAM = `${API}/api/best/admin/events/stream`;
 
 function eventFor(locals: Partial<App.Locals>, fetchFn: typeof fetch = vi.fn(), lastEventId?: string): RequestEvent {
 	const headers = new Headers({ Accept: 'text/event-stream' });
@@ -59,7 +58,7 @@ describe('proxyEventStream', () => {
 		expect(fetchFn).not.toHaveBeenCalled();
 	});
 
-	it("relays the fleet tenant's stream, found in its manifest, with the session and the resume point", async () => {
+	it("relays the admin door's stream, found in its manifest, with the session and the resume point", async () => {
 		env.WINDLET_API_URL = API;
 		const body = new ReadableStream<Uint8Array>({
 			start(c) {
@@ -67,7 +66,7 @@ describe('proxyEventStream', () => {
 				c.close();
 			}
 		});
-		const fetchFn = servingApi(API, 'fleet-001', { [STREAM]: () => new Response(body, { status: 200, headers: { 'Content-Type': 'text/event-stream' } }) });
+		const fetchFn = servingApi(API, { [STREAM]: () => new Response(body, { status: 200, headers: { 'Content-Type': 'text/event-stream' } }) });
 		const res = await proxyEventStream(eventFor(admin, asFetch(fetchFn), '6'));
 		expect(res.headers.get('Content-Type')).toBe('text/event-stream');
 		expect(await res.text()).toContain('id: 7');
@@ -81,12 +80,12 @@ describe('proxyEventStream', () => {
 	it("maps the API's 401 to a sign-in prompt, its 403 to not an admin and a failure to 502", async () => {
 		env.WINDLET_API_URL = API;
 		vi.spyOn(console, 'error').mockImplementation(() => {});
-		const streamAnswers = (status: number) => asFetch(servingApi(API, 'fleet-001', { [STREAM]: () => new Response('', { status }) }));
+		const streamAnswers = (status: number) => asFetch(servingApi(API, { [STREAM]: () => new Response('', { status }) }));
 		expect((await proxyEventStream(eventFor(admin, streamAnswers(401)))).status).toBe(401);
 		expect((await proxyEventStream(eventFor(admin, streamAnswers(403)))).status).toBe(403);
 		expect((await proxyEventStream(eventFor(admin, streamAnswers(500)))).status).toBe(502);
 		const down = asFetch(
-			servingApi(API, 'fleet-001', {
+			servingApi(API, {
 				[STREAM]: () => {
 					throw new Error('socket hang up');
 				}
@@ -98,9 +97,9 @@ describe('proxyEventStream', () => {
 	it('is 502, with a log line, when the manifest has no stream', async () => {
 		env.WINDLET_API_URL = API;
 		const logged = vi.spyOn(console, 'error').mockImplementation(() => {});
-		const bare = tenantManifest(API, 'fleet-001');
+		const bare = rootManifest(API);
 		bare.best.capabilities = bare.best.capabilities.filter((c) => c.name !== 'io.best.agents.events');
-		const fetchFn = servingApi(API, 'fleet-001', { [`${API}/.well-known/best/fleet-001`]: () => answer(200, bare) });
+		const fetchFn = servingApi(API, { [`${API}/.well-known/best`]: () => answer(200, bare) });
 		const res = await proxyEventStream(eventFor(admin, asFetch(fetchFn)));
 		expect(res.status).toBe(502);
 		expect(logged).toHaveBeenCalledWith(expect.stringContaining('io.best.agents.events'));
@@ -111,7 +110,7 @@ describe('proxyEventStream', () => {
 		env.WINDLET_API_URL = API;
 		vi.spyOn(console, 'error').mockImplementation(() => {});
 		const envelope = { error: { code: 'INVALID_PARAMETER', message: 'Last-Event-ID must be a number.' } };
-		const refused = asFetch(servingApi(API, 'fleet-001', { [STREAM]: () => answer(400, envelope) }));
+		const refused = asFetch(servingApi(API, { [STREAM]: () => answer(400, envelope) }));
 		const res = await proxyEventStream(eventFor(admin, refused, 'x'));
 		expect(res.status).toBe(400);
 		expect(await res.json()).toEqual({ error: 'Last-Event-ID must be a number.' });

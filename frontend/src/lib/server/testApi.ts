@@ -11,54 +11,39 @@ const queries = (service: string) => ({
 	]
 });
 
+const commands = (service: string) => ({
+	name: 'io.best.agents.commands',
+	version: '0.9.19',
+	service,
+	endpoints: [
+		{ method: 'GET', path: '/commands' },
+		{ method: 'POST', path: '/commands' },
+		{ method: 'GET', path: '/commands/{schema}/{version}' }
+	]
+});
+
+const events = (service: string) => ({
+	name: 'io.best.agents.events',
+	version: '0.9.19',
+	service,
+	endpoints: [
+		{ method: 'GET', path: '/events' },
+		{ method: 'GET', path: '/events/stream' }
+	],
+	push: { sse: true }
+});
+
+export const ADMIN_SERVICE = 'io.windlet.admin';
+
 export const rootManifest = (origin: string) => ({
 	best: {
 		version: '0.9.19',
 		authentication: { type: 'apiKey', in: 'header', scheme: 'X-Api-Key', tokenUrl: `${origin}/api/best/auth/token`, deviceAuthorizationUrl: `${origin}/api/best/auth/device` },
 		services: {
-			'io.windlet.platform': { version: '0.9.19', http: { endpoint: `${origin}/api/best/tenants` } }
+			'io.windlet.platform': { version: '0.9.19', http: { endpoint: `${origin}/api/best/tenants` } },
+			[ADMIN_SERVICE]: { version: '0.9.19', http: { endpoint: `${origin}/api/best/admin` } }
 		},
-		capabilities: [],
-		tenants: { manifest: `${origin}/.well-known/best/{tenantId}` }
-	}
-});
-
-export const tenantManifest = (origin: string, tenant: string) => ({
-	best: {
-		version: '0.9.19',
-		services: { 'io.windlet.platform': { version: '0.9.19', http: { endpoint: `${origin}/api/best/tenants/${tenant}` } } },
-		capabilities: [
-			{
-				name: 'io.best.agents.commands',
-				version: '0.9.19',
-				service: 'io.windlet.platform',
-				endpoints: [
-					{ method: 'GET', path: '/commands' },
-					{ method: 'POST', path: '/commands' },
-					{ method: 'GET', path: '/commands/{schema}/{version}' }
-				]
-			},
-			queries('io.windlet.platform'),
-			{
-				name: 'io.best.agents.workflows',
-				version: '0.9.19',
-				service: 'io.windlet.platform',
-				endpoints: [
-					{ method: 'GET', path: '/workflows' },
-					{ method: 'GET', path: '/workflows/{id}' }
-				]
-			},
-			{
-				name: 'io.best.agents.events',
-				version: '0.9.19',
-				service: 'io.windlet.platform',
-				endpoints: [
-					{ method: 'GET', path: '/events' },
-					{ method: 'GET', path: '/events/stream' }
-				],
-				push: { sse: true }
-			}
-		]
+		capabilities: [queries(ADMIN_SERVICE), commands(ADMIN_SERVICE), events(ADMIN_SERVICE)]
 	}
 });
 
@@ -68,10 +53,9 @@ export function serving(routes: Record<string, () => Response | Promise<Response
 	return vi.fn(async (url: string, _init?: RequestInit) => (await routes[url]?.()) ?? answer(404, { error: { code: 'NOT_FOUND', message: 'No such page.' } }));
 }
 
-export function servingApi(origin: string, tenant: string, routes: Record<string, () => Response | Promise<Response>> = {}) {
+export function servingApi(origin: string, routes: Record<string, () => Response | Promise<Response>> = {}) {
 	return serving({
 		[`${origin}/.well-known/best`]: () => answer(200, rootManifest(origin)),
-		[`${origin}/.well-known/best/${tenant}`]: () => answer(200, tenantManifest(origin, tenant)),
 		...routes
 	});
 }

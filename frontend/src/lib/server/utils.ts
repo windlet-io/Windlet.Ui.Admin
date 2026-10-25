@@ -1,6 +1,4 @@
-import { MOCK_MODE, WINDLET_API_URL, FLEET_TENANT_ID } from '$app/env/private';
-
-export const DEFAULT_FLEET_TENANT = 'fleet-001';
+import { MOCK_MODE, WINDLET_API_URL } from '$app/env/private';
 
 export function isMockMode(): boolean {
 	return (MOCK_MODE ?? '').toLowerCase() === 'true';
@@ -13,10 +11,6 @@ export function getApiOrigin(): string {
 	} catch {
 		return '';
 	}
-}
-
-export function getFleetTenant(): string {
-	return (FLEET_TENANT_ID ?? '').trim() || DEFAULT_FLEET_TENANT;
 }
 
 export function json(body: unknown, status = 200, extraHeaders: Record<string, string> = {}): Response {

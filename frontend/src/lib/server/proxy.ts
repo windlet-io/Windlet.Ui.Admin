@@ -1,7 +1,7 @@
 import type { RequestEvent } from '@sveltejs/kit';
 import { fetchRemoteApiWithAuth, FetchError } from './fetchTyped';
-import { fleetSurface, type QueryParams } from './surface';
-import { getApiOrigin, getFleetTenant, isMockMode, json } from './utils';
+import { adminSurface, type QueryParams } from './surface';
+import { getApiOrigin, isMockMode, json } from './utils';
 
 export type RunQuery = <R>(name: string, params?: QueryParams) => Promise<R>;
 
@@ -27,7 +27,7 @@ export async function proxyQueries<T>(event: RequestEvent, read: ProxyQueries<T>
 	const origin = getApiOrigin();
 	if (!origin) return json({ error: 'The Windlet API is not configured.' }, 503);
 	try {
-		const surface = await fleetSurface(event.fetch, origin, getFleetTenant());
+		const surface = await adminSurface(event.fetch, origin);
 		const data = await read.read(<R>(name: string, params?: QueryParams) => fetchRemoteApiWithAuth<R>(event, event.fetch, surface.query(name, params), {}, read.timeoutMs));
 		return json(data);
 	} catch (err) {

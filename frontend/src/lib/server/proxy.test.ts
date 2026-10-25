@@ -3,9 +3,9 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { FetchError } from './fetchTyped';
 import { apiErrorText, proxyRead, refusalOf } from './proxy';
 import { forgetSurfaces } from './surface';
-import { answer, asFetch, servingApi, tenantManifest } from './testApi';
+import { answer, asFetch, rootManifest, servingApi } from './testApi';
 
-const env = vi.hoisted(() => ({ MOCK_MODE: '', WINDLET_API_URL: '', FLEET_TENANT_ID: '' }));
+const env = vi.hoisted(() => ({ MOCK_MODE: '', WINDLET_API_URL: '' }));
 
 vi.mock('$app/env/private', () => ({
 	get MOCK_MODE() {
@@ -13,9 +13,6 @@ vi.mock('$app/env/private', () => ({
 	},
 	get WINDLET_API_URL() {
 		return env.WINDLET_API_URL;
-	},
-	get FLEET_TENANT_ID() {
-		return env.FLEET_TENANT_ID;
 	},
 	HANKO_API_URL: ''
 }));
@@ -34,14 +31,12 @@ afterEach(() => {
 	forgetSurfaces();
 	env.MOCK_MODE = '';
 	env.WINDLET_API_URL = '';
-	env.FLEET_TENANT_ID = '';
 	vi.restoreAllMocks();
 });
 
 describe('proxyRead', () => {
 	const API = 'https://api.windlet.example';
-	const FLEET = 'fleet-001';
-	const QUERIES = `${API}/api/best/tenants/${FLEET}/queries`;
+	const QUERIES = `${API}/api/best/admin/queries`;
 	const read = { query: 'get-fleet', mock: () => ({ nodes: ['mock'] }) };
 	const admin = { isAuthenticated: true, subject: 'hanko-1' };
 
@@ -60,9 +55,9 @@ describe('proxyRead', () => {
 		expect((await proxyRead(eventFor(admin, fetchFn), { ...read, mock: () => null })).status).toBe(404);
 	});
 
-	it("runs the query by name on the fleet tenant's surface, with the session and the params", async () => {
+	it("runs the query by name on the admin door, with the session and the params", async () => {
 		env.WINDLET_API_URL = `${API}/`;
-		const fetchFn = servingApi(API, FLEET, { [`${QUERIES}/get-fleet-node?node=node-a1`]: () => answer(200, { served: true }) });
+		const fetchFn = servingApi(API, { [`${QUERIES}/get-fleet-node?node=node-a1`]: () => answer(200, { served: true }) });
 		const res = await proxyRead(eventFor(admin, asFetch(fetchFn)), { ...read, query: 'get-fleet-node', params: { node: 'node-a1', after: undefined } });
 		expect(await res.json()).toEqual({ served: true });
 		const [url, init] = fetchFn.mock.calls.at(-1) as unknown as [string, RequestInit];
@@ -72,14 +67,6 @@ describe('proxyRead', () => {
 		expect(headers.get('Accept')).toBe('application/json');
 	});
 
-	it('reads the tenant the environment names instead of the default', async () => {
-		env.WINDLET_API_URL = API;
-		env.FLEET_TENANT_ID = 'fleet-test';
-		const fetchFn = servingApi(API, 'fleet-test', { [`${API}/api/best/tenants/fleet-test/queries/get-fleet`]: () => answer(200, { nodes: [] }) });
-		const res = await proxyRead(eventFor(admin, asFetch(fetchFn)), read);
-		expect(await res.json()).toEqual({ nodes: [] });
-	});
-
 	it('is 503 with no API configured', async () => {
 		expect((await proxyRead(eventFor(admin), read)).status).toBe(503);
 	});
@@ -87,9 +74,9 @@ describe('proxyRead', () => {
 	it('is 502, with a log line, when the manifest lacks the queries', async () => {
 		env.WINDLET_API_URL = API;
 		const logged = vi.spyOn(console, 'error').mockImplementation(() => {});
-		const bare = tenantManifest(API, FLEET);
+		const bare = rootManifest(API);
 		bare.best.capabilities = bare.best.capabilities.filter((c) => c.name !== 'io.best.agents.queries');
-		const fetchFn = servingApi(API, FLEET, { [`${API}/.well-known/best/${FLEET}`]: () => answer(200, bare) });
+		const fetchFn = servingApi(API, { [`${API}/.well-known/best`]: () => answer(200, bare) });
 		const res = await proxyRead(eventFor(admin, asFetch(fetchFn)), read);
 		expect(res.status).toBe(502);
 		expect(await res.json()).toEqual({ error: 'The Windlet API did not answer. Try again in a moment.' });
@@ -99,18 +86,18 @@ describe('proxyRead', () => {
 	it("passes the API's refusal through with its text, and 502 when it does not answer", async () => {
 		env.WINDLET_API_URL = API;
 		vi.spyOn(console, 'error').mockImplementation(() => {});
-		const refused = servingApi(API, FLEET, { [`${QUERIES}/get-fleet`]: () => answer(400, { error: { code: 'INVALID_PARAMETER', message: 'limit is at most 500.' } }) });
+		const refused = servingApi(API, { [`${QUERIES}/get-fleet`]: () => answer(400, { error: { code: 'INVALID_PARAMETER', message: 'limit is at most 500.' } }) });
 		const res = await proxyRead(eventFor(admin, asFetch(refused)), read);
 		expect(res.status).toBe(400);
 		expect(await res.json()).toEqual({ error: 'limit is at most 500.' });
-		const down = servingApi(API, FLEET, { [`${QUERIES}/get-fleet`]: () => answer(503, { error: { code: 'UNAVAILABLE', message: 'boom' } }) });
+		const down = servingApi(API, { [`${QUERIES}/get-fleet`]: () => answer(503, { error: { code: 'UNAVAILABLE', message: 'boom' } }) });
 		expect((await proxyRead(eventFor(admin, asFetch(down)), read)).status).toBe(502);
 	});
 
 	it('tells a signed-in person who is not an admin from a missing page', async () => {
 		env.WINDLET_API_URL = API;
 		vi.spyOn(console, 'error').mockImplementation(() => {});
-		const forbidden = servingApi(API, FLEET, { [`${QUERIES}/get-fleet`]: () => answer(403, {}) });
+		const forbidden = servingApi(API, { [`${QUERIES}/get-fleet`]: () => answer(403, {}) });
 		const res = await proxyRead(eventFor(admin, asFetch(forbidden)), read);
 		expect(res.status).toBe(403);
 		expect(await res.json()).toEqual({ error: 'This account is not an admin of the platform.' });

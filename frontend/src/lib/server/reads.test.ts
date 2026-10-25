@@ -14,12 +14,11 @@ vi.mock('$app/env/private', () => ({
 	get WINDLET_API_URL() {
 		return env.WINDLET_API_URL;
 	},
-	FLEET_TENANT_ID: '',
 	HANKO_API_URL: ''
 }));
 
 const API = 'https://api.windlet.example';
-const QUERIES = `${API}/api/best/tenants/fleet-001/queries`;
+const QUERIES = `${API}/api/best/admin/queries`;
 
 function eventFor(params: Record<string, string>, fetchFn: typeof fetch = vi.fn()): RequestEvent {
 	return {
@@ -47,9 +46,9 @@ describe('readFleet', () => {
 		expect(body.nodes.length).toBeGreaterThan(2);
 	});
 
-	it("runs get-fleet on the fleet tenant's surface", async () => {
+	it("runs get-fleet on the admin door", async () => {
 		env.WINDLET_API_URL = API;
-		const fetchFn = servingApi(API, 'fleet-001', { [`${QUERIES}/get-fleet`]: () => answer(200, { nodes: [] }) });
+		const fetchFn = servingApi(API, { [`${QUERIES}/get-fleet`]: () => answer(200, { nodes: [] }) });
 		const res = await readFleet(eventFor({}, asFetch(fetchFn)));
 		expect(await res.json()).toEqual({ nodes: [] });
 	});
@@ -74,7 +73,7 @@ describe('readFleetNode', () => {
 
 	it('passes the node id to get-fleet-node as its node parameter', async () => {
 		env.WINDLET_API_URL = API;
-		const fetchFn = servingApi(API, 'fleet-001', { [`${QUERIES}/get-fleet-node?node=${MOCK_NODE_IDS.mig}`]: () => answer(200, { served: true }) });
+		const fetchFn = servingApi(API, { [`${QUERIES}/get-fleet-node?node=${MOCK_NODE_IDS.mig}`]: () => answer(200, { served: true }) });
 		const res = await readFleetNode(eventFor({ node: MOCK_NODE_IDS.mig }, asFetch(fetchFn)));
 		expect(await res.json()).toEqual({ served: true });
 	});

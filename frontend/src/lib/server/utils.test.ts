@@ -1,22 +1,18 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { getApiOrigin, getFleetTenant } from './utils';
+import { getApiOrigin } from './utils';
 
-const env = vi.hoisted(() => ({ WINDLET_API_URL: '', FLEET_TENANT_ID: '' }));
+const env = vi.hoisted(() => ({ WINDLET_API_URL: '' }));
 
 vi.mock('$app/env/private', () => ({
 	MOCK_MODE: '',
 	get WINDLET_API_URL() {
 		return env.WINDLET_API_URL;
 	},
-	get FLEET_TENANT_ID() {
-		return env.FLEET_TENANT_ID;
-	},
 	HANKO_API_URL: ''
 }));
 
 afterEach(() => {
 	env.WINDLET_API_URL = '';
-	env.FLEET_TENANT_ID = '';
 });
 
 describe('getApiOrigin', () => {
@@ -33,13 +29,5 @@ describe('getApiOrigin', () => {
 		expect(getApiOrigin()).toBe('');
 		env.WINDLET_API_URL = 'not a url';
 		expect(getApiOrigin()).toBe('');
-	});
-});
-
-describe('getFleetTenant', () => {
-	it("is the platform's reserved tenant unless the environment names another", () => {
-		expect(getFleetTenant()).toBe('fleet-001');
-		env.FLEET_TENANT_ID = ' fleet-test ';
-		expect(getFleetTenant()).toBe('fleet-test');
 	});
 });

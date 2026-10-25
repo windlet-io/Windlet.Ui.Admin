@@ -9,7 +9,7 @@ export class SurfaceError extends Error {
 
 export type QueryParams = Record<string, string | undefined>;
 
-export interface FleetSurface {
+export interface AdminSurface {
 	query(name: string, params?: QueryParams): string;
 	commands: string;
 	events: string;
@@ -29,25 +29,18 @@ interface Capability {
 interface Best {
 	services?: Record<string, { http?: { endpoint?: unknown } }>;
 	capabilities?: unknown;
-	tenants?: { manifest?: unknown };
 }
 
 const MANIFEST_PATH = '/.well-known/best';
-const PLATFORM_SERVICE = 'io.windlet.platform';
+const ADMIN_SERVICE = 'io.windlet.admin';
 const QUERIES = 'io.best.agents.queries';
 const COMMANDS = 'io.best.agents.commands';
 const EVENTS = 'io.best.agents.events';
 
-interface Root {
-	tenantManifest: (tenantId: string) => string;
-}
-
-const roots = new Map<string, Promise<Root>>();
-const tenants = new Map<string, Promise<FleetSurface>>();
+const surfaces = new Map<string, Promise<AdminSurface>>();
 
 export function forgetSurfaces(): void {
-	roots.clear();
-	tenants.clear();
+	surfaces.clear();
 }
 
 function cached<T>(map: Map<string, Promise<T>>, key: string, read: () => Promise<T>): Promise<T> {
@@ -104,23 +97,13 @@ function queriesAt(template: string): (name: string, params?: QueryParams) => st
 	};
 }
 
-function rootOf(fetchFn: typeof fetch, origin: string): Promise<Root> {
-	return cached(roots, origin, async () => {
+export function adminSurface(fetchFn: typeof fetch, origin: string): Promise<AdminSurface> {
+	return cached(surfaces, origin, async () => {
 		const best = await readManifest(fetchFn, `${origin}${MANIFEST_PATH}`);
-		const template = onOrigin(best.tenants?.manifest, origin, 'tenant manifest');
-		if (!template.includes('{tenantId}')) throw new SurfaceError('the manifest names no tenant manifest');
-		return { tenantManifest: (tenantId) => template.replace('{tenantId}', encodeURIComponent(tenantId)) };
-	});
-}
-
-export function fleetSurface(fetchFn: typeof fetch, origin: string, tenantId: string): Promise<FleetSurface> {
-	return cached(tenants, `${origin} ${tenantId}`, async () => {
-		const root = await rootOf(fetchFn, origin);
-		const best = await readManifest(fetchFn, root.tenantManifest(tenantId));
 		return {
-			query: queriesAt(endpointOf(best, origin, PLATFORM_SERVICE, QUERIES, 'GET', '/queries/{schema}')),
-			commands: endpointOf(best, origin, PLATFORM_SERVICE, COMMANDS, 'POST', '/commands'),
-			events: endpointOf(best, origin, PLATFORM_SERVICE, EVENTS, 'GET', '/events/stream')
+			query: queriesAt(endpointOf(best, origin, ADMIN_SERVICE, QUERIES, 'GET', '/queries/{schema}')),
+			commands: endpointOf(best, origin, ADMIN_SERVICE, COMMANDS, 'POST', '/commands'),
+			events: endpointOf(best, origin, ADMIN_SERVICE, EVENTS, 'GET', '/events/stream')
 		};
 	});
 }
