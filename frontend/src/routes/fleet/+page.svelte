@@ -6,7 +6,7 @@
 	import FleetTable from '#lib/components/FleetTable.svelte';
 	import LoadState from '#lib/components/LoadState.svelte';
 	import StatTile from '#lib/components/StatTile.svelte';
-	import { fleetTotals, sortNodes, touchesFleet } from '#lib/fleetView.js';
+	import { fleetTotals, sortNodes, touchesFleet, waitingNote } from '#lib/fleetView.js';
 	import { OwnResource } from '#lib/loader.svelte.js';
 	import { live } from '#lib/state/live.svelte.js';
 	import { rememberNodeNames } from '#lib/state/names.svelte.js';
@@ -37,7 +37,7 @@
 			<StatTile label="Nodes up" value={`${totals.up} / ${totals.nodes}`} sub={totals.lost > 0 ? `${totals.lost} lost` : 'none lost'} live={totals.up > 0} />
 			<StatTile label="Devices busy" value={String(totals.busy)} sub="on nodes that are up" />
 			<StatTile label="Devices free" value={String(totals.free)} sub="on nodes that are up" />
-			<StatTile label="Orders running" value={String(totals.orders)} sub="on nodes that are up" live={totals.orders > 0} />
+			<StatTile label="Orders running" value={String(totals.running)} sub={waitingNote({ running: totals.running, waiting: totals.waiting }, 'on nodes that are up')} live={totals.running > 0} />
 		</div>
 		<div class="panel">
 			<FleetTable {nodes} />

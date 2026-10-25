@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { applyAdminEvent, freshFleetLive, NODE_PROGRESS_TYPES } from './adminEvents';
 import type { FleetNode } from './apiTypes';
-import { cardMemoryBytes, elapsedSeconds, fleetTotals, groupDevices, knownWhileUp, lastSeen, nameOf, orderPhaseLabel, readingsCaption, reportedAt, touchesFleet, touchesNode, NOT_KNOWN_WHILE_LOST, occupancy, ownerAccount, ownerLabel, profileOf, seenAgo, sortNodes } from './fleetView';
+import { cardMemoryBytes, elapsedSeconds, fleetTotals, groupDevices, knownWhileUp, lastSeen, nameOf, orderCounts, phaseLabel, waitingNote, readingsCaption, reportedAt, touchesFleet, touchesNode, NOT_KNOWN_WHILE_LOST, occupancy, ownerAccount, ownerLabel, profileOf, seenAgo, sortNodes } from './fleetView';
 import { MIG_INSTANCES, MOCK_NODE_IDS, mockDevices, mockFleet, mockNode } from './mockFixtures';
 
 const NOW = Date.parse('2026-10-26T12:00:00Z');
@@ -45,13 +45,13 @@ describe('groupDevices', () => {
 
 describe('occupancy and totals', () => {
 	it('counts instances and whole cards, never the host CPU', () => {
-		expect(occupancy(mockDevices('mig'))).toEqual({ busy: 3, free: 1 });
+		expect(occupancy(mockDevices('mig'))).toEqual({ busy: 2, free: 2 });
 		expect(occupancy(mockDevices('rtx5090'))).toEqual({ busy: 0, free: 1 });
 		expect(occupancy([])).toEqual({ busy: 0, free: 0 });
 	});
 
 	it('totals the fleet, counting free devices only on nodes that are up', () => {
-		expect(fleetTotals(fleet())).toEqual({ nodes: 4, up: 3, lost: 1, busy: 4, free: 2, orders: 4 });
+		expect(fleetTotals(fleet())).toEqual({ nodes: 4, up: 3, lost: 1, busy: 3, free: 3, running: 2, waiting: 2 });
 	});
 });
 
@@ -72,9 +72,9 @@ describe('what is known of a lost node', () => {
 	it('adds nothing to the busy, free or running orders of the fleet, though it last reported busy devices and orders', () => {
 		const up = fleetTotals([mockNode('rtx4090', NOW)]);
 		const lost = fleetTotals([lostWithBusy()]);
-		expect(up).toMatchObject({ busy: 1, free: 0, orders: 1 });
+		expect(up).toMatchObject({ busy: 1, free: 0, running: 1, waiting: 0 });
 		expect(lostWithBusy().orders).toHaveLength(1);
-		expect(lost).toMatchObject({ busy: 0, free: 0, orders: 0, lost: 1 });
+		expect(lost).toMatchObject({ busy: 0, free: 0, running: 0, waiting: 0, lost: 1 });
 	});
 });
 
@@ -167,9 +167,24 @@ describe('what a page says of when it knows', () => {
 	});
 });
 
-describe('orderPhaseLabel', () => {
-	it('calls a placed order that has not started pulling placed', () => {
-		expect(['queued', 'pulling', 'running'].map((p) => orderPhaseLabel(p as 'queued'))).toEqual(['placed', 'pulling', 'running']);
+describe('phaseLabel', () => {
+	it('is the one name of each phase, a placed order that has not started pulling being placed', () => {
+		expect((['queued', 'pulling', 'running', 'ended'] as const).map(phaseLabel)).toEqual(['Placed', 'Pulling', 'Running', 'Ended']);
+	});
+});
+
+describe('orderCounts', () => {
+	const order = (phase: 'queued' | 'pulling' | 'running') => ({ order: phase, account: 'a', size: 'small', phase, device: null, started_at: null });
+
+	it('counts only the orders that run as running, the others as placed or pulling', () => {
+		expect(orderCounts([])).toEqual({ running: 0, waiting: 0 });
+		expect(orderCounts([order('running'), order('running'), order('queued'), order('pulling')])).toEqual({ running: 2, waiting: 2 });
+		expect(orderCounts([order('queued')])).toEqual({ running: 0, waiting: 1 });
+	});
+
+	it('words the others only when there are any', () => {
+		expect(waitingNote({ running: 1, waiting: 0 }, 'on this node now')).toBe('on this node now');
+		expect(waitingNote({ running: 0, waiting: 3 }, 'on this node now')).toBe('3 placed or pulling');
 	});
 });
 

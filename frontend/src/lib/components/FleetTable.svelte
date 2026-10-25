@@ -1,6 +1,6 @@
 <script lang="ts">
 	import type { FleetNode } from '#lib/apiTypes.js';
-	import { knownWhileUp, lastSeen, NOT_KNOWN_WHILE_LOST, orderPhaseLabel } from '#lib/fleetView.js';
+	import { knownWhileUp, lastSeen, NOT_KNOWN_WHILE_LOST, phaseLabel } from '#lib/fleetView.js';
 	import { nodeHref } from '#lib/navItems.js';
 	import { clock } from '#lib/state/clock.svelte.js';
 	import DeviceSummary from './DeviceSummary.svelte';
@@ -41,7 +41,7 @@
 						{:else}
 							<ul class="orders">
 								{#each known.orders as order (order.order)}
-									<li><span class="mono">{order.order}</span> <span class="muted">{order.size ?? ''} · {orderPhaseLabel(order.phase)}</span></li>
+									<li><span class="mono">{order.order}</span> <span class="muted">{order.size ?? ''} · {phaseLabel(order.phase)}</span></li>
 								{/each}
 							</ul>
 						{/if}

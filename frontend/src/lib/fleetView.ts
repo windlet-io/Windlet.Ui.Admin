@@ -1,5 +1,5 @@
 import { NODE_PROGRESS_TYPES, type AdminFact } from './adminEvents';
-import type { Device, FleetNode, FleetOrder, FleetOwner, LiveOrderPhase, NodeState } from './apiTypes';
+import type { Device, FleetNode, FleetOrder, FleetOwner, JobPhase, NodeState } from './apiTypes';
 import { formatLocale } from './format';
 
 export const NODE_STATE_LABEL: Record<NodeState, string> = {
@@ -118,10 +118,24 @@ export function readingsCaption(node: Pick<FleetNode, 'state' | 'observed_at' | 
 	return node.devices.length === 0 ? null : reportedAt(node.observed_at, locale);
 }
 
-const ORDER_PHASE_LABEL: Record<LiveOrderPhase, string> = { queued: 'placed', pulling: 'pulling', running: 'running' };
+const PHASE_LABEL: Record<JobPhase, string> = { queued: 'Placed', pulling: 'Pulling', running: 'Running', ended: 'Ended' };
 
-export function orderPhaseLabel(phase: LiveOrderPhase): string {
-	return ORDER_PHASE_LABEL[phase];
+export function phaseLabel(phase: JobPhase): string {
+	return PHASE_LABEL[phase];
+}
+
+export interface OrderCounts {
+	running: number;
+	waiting: number;
+}
+
+export function orderCounts(orders: FleetOrder[]): OrderCounts {
+	const running = orders.filter((o) => o.phase === 'running').length;
+	return { running, waiting: orders.length - running };
+}
+
+export function waitingNote(counts: OrderCounts, otherwise: string): string {
+	return counts.waiting > 0 ? `${counts.waiting} placed or pulling` : otherwise;
 }
 
 const FLEET_FACTS: ReadonlySet<string> = new Set(['JobQueued', 'JobPlaced', 'NodeRegistered', 'NodeStateChanged', ...NODE_PROGRESS_TYPES]);
@@ -134,20 +148,22 @@ export function touchesNode(fact: AdminFact, nodeId: string): boolean {
 	return 'node_id' in fact && fact.node_id === nodeId;
 }
 
-export function fleetTotals(nodes: FleetNode[]): { nodes: number; up: number; lost: number; busy: number; free: number; orders: number } {
+export function fleetTotals(nodes: FleetNode[]): { nodes: number; up: number; lost: number; busy: number; free: number; running: number; waiting: number } {
 	return nodes.reduce(
 		(t, n) => {
 			const known = knownWhileUp(n);
+			const counts = orderCounts(known?.orders ?? []);
 			return {
 				nodes: t.nodes + 1,
 				up: t.up + (n.state === 'up' ? 1 : 0),
 				lost: t.lost + (n.state === 'lost' ? 1 : 0),
 				busy: t.busy + (known?.occupancy.busy ?? 0),
 				free: t.free + (known?.occupancy.free ?? 0),
-				orders: t.orders + (known?.orders.length ?? 0)
+				running: t.running + counts.running,
+				waiting: t.waiting + counts.waiting
 			};
 		},
-		{ nodes: 0, up: 0, lost: 0, busy: 0, free: 0, orders: 0 }
+		{ nodes: 0, up: 0, lost: 0, busy: 0, free: 0, running: 0, waiting: 0 }
 	);
 }
 
