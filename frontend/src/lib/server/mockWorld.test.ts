@@ -16,20 +16,19 @@ describe('the mock fleet as the API would read it at a moment of the script', ()
 		expect(node(0, MOCK_NODE_IDS.mig)?.orders.map((o) => o.order)).toEqual([MOCK_ORDERS.onLarge, MOCK_ORDERS.onSmall, MOCK_ORDERS.placed]);
 	});
 
-	it('has an order off its node and its device free once it ended, and the job ended on the node page', () => {
+	it('has an order off its node once it ended, and the job ended on the node page', () => {
 		const mig = node(31, MOCK_NODE_IDS.mig);
 		expect(mig?.orders.map((o) => o.order)).toEqual([MOCK_ORDERS.onSmall, MOCK_ORDERS.placed, 'o-9102']);
-		expect(mig?.devices.find((d) => d.id === MIG_INSTANCES.large)?.availability?.state).toBe('free');
-		expect(mig?.devices.find((d) => d.id === MIG_INSTANCES.smallOne)?.availability?.state).toBe('busy');
 		const job = mockFleetNodeAt(MOCK_NODE_IDS.mig, T0, at(31))?.jobs.find((j) => j.order === MOCK_ORDERS.onLarge);
 		expect(job).toMatchObject({ phase: 'ended', outcome: 'finished' });
 	});
 
-	it('has a placed order queued on its device, pulling, then running, and the device busy throughout', () => {
+	it('has a placed order queued, pulling, then running, and its device as the node reports it, never from the order', () => {
 		const phase = (seconds: number) => node(seconds, MOCK_NODE_IDS.mig)?.orders.find((o) => o.order === MOCK_ORDERS.placed)?.phase;
 		expect([phase(10), phase(16), phase(19)]).toEqual(['queued', 'pulling', 'running']);
-		for (const seconds of [10, 16, 19]) {
-			expect(node(seconds, MOCK_NODE_IDS.mig)?.devices.find((d) => d.id === MIG_INSTANCES.medium)?.availability?.state).toBe('busy');
+		for (const seconds of [0, 10, 19, 31]) {
+			expect(node(seconds, MOCK_NODE_IDS.mig)?.devices.find((d) => d.id === MIG_INSTANCES.medium)?.availability?.state).toBe('free');
+			expect(node(seconds, MOCK_NODE_IDS.mig)?.devices.find((d) => d.id === MIG_INSTANCES.large)?.availability?.state).toBe('busy');
 		}
 		expect(mockFleetNodeAt(MOCK_NODE_IDS.mig, T0, at(10))?.jobs.find((j) => j.order === MOCK_ORDERS.placed)).toMatchObject({ phase: 'queued', started_at: null });
 		expect(mockFleetNodeAt(MOCK_NODE_IDS.mig, T0, at(19))?.jobs.find((j) => j.order === MOCK_ORDERS.placed)).toMatchObject({ phase: 'running' });

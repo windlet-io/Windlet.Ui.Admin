@@ -39,11 +39,11 @@ describe('the fleet fixtures', () => {
 		expect(fleet.find((n) => n.node_id === MOCK_NODE_IDS.rtx5090)?.devices.some((d) => d.slicing === 'none')).toBe(true);
 	});
 
-	it("name each running order on a device its node reports busy, and list it among the node's jobs", () => {
+	it("name each running or pulling order on a device its node reports busy, a placed one on a device the node still reports free, and list each among the node's jobs", () => {
 		for (const node of fleet) {
 			const key = (Object.keys(MOCK_NODE_IDS) as MockNodeKey[]).find((k) => MOCK_NODE_IDS[k] === node.node_id) as MockNodeKey;
 			for (const order of node.orders) {
-				expect(node.devices.find((d) => d.id === order.device)?.availability?.state).toBe('busy');
+				expect(node.devices.find((d) => d.id === order.device)?.availability?.state).toBe(order.phase === 'queued' ? 'free' : 'busy');
 				expect(mockJobsOn(key, NOW).find((j) => j.order === order.order)).toMatchObject({ phase: order.phase, account: order.account });
 			}
 		}

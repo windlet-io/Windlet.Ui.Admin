@@ -1,7 +1,6 @@
 import { applyAdminEvent, freshFleetLive, foldFleet, foldJobs, type FleetLive } from '#lib/adminEvents.js';
-import type { Device, FleetNode, FleetNodeDetail, FleetNodes } from '#lib/apiTypes.js';
+import type { FleetNode, FleetNodeDetail, FleetNodes } from '#lib/apiTypes.js';
 import { MOCK_NODE_IDS, mockDevices, mockFleet, mockFleetNodeDetail, type MockNodeKey } from '#lib/mockFixtures.js';
-import { isCompute } from '#lib/fleetView.js';
 import { buildTimeline } from '#lib/mockTimeline.js';
 
 export const MOCK_T0 = Date.now();
@@ -17,21 +16,13 @@ function keyOf(node: FleetNode): MockNodeKey | undefined {
 	return (Object.keys(MOCK_NODE_IDS) as MockNodeKey[]).find((k) => MOCK_NODE_IDS[k] === node.node_id);
 }
 
-function holding(node: FleetNode): Device[] {
-	return node.devices.map((d) => {
-		if (!isCompute(d)) return d;
-		const held = node.orders.some((o) => o.device === d.id);
-		return { ...d, availability: held ? { state: 'busy', reason: 'running a workload' } : { state: 'free' }, utilisation_pct: d.slicing === 'mig' ? null : held ? 80 : 0 };
-	});
-}
-
 function settled(node: FleetNode, now: number): FleetNode {
 	const key = keyOf(node);
 	const arrived = node.devices.length === 0 && node.state !== 'registered' && key !== undefined;
 	const devices = arrived ? mockDevices(key) : node.devices;
 	return {
 		...node,
-		devices: holding({ ...node, devices }),
+		devices,
 		driver: node.driver ?? (arrived ? '580.95' : null),
 		observed_at: node.observed_at ?? (arrived ? new Date(now).toISOString() : null)
 	};

@@ -99,7 +99,7 @@ export interface DeviceLoad {
 const IDLE: DeviceLoad = { busy: [], utilisation: 0 };
 
 export const STARTING_LOAD: Record<MockNodeKey, DeviceLoad> = {
-	mig: { busy: [MIG_INSTANCES.large, MIG_INSTANCES.medium, MIG_INSTANCES.smallOne], utilisation: 71 },
+	mig: { busy: [MIG_INSTANCES.large, MIG_INSTANCES.smallOne], utilisation: 71 },
 	rtx5090: IDLE,
 	rtx4090: { busy: ['gpu-0'], utilisation: 88 },
 	rtx3090: IDLE,
