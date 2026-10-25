@@ -14,7 +14,7 @@ vi.mock('./session.svelte', () => ({
 	}
 }));
 
-const { connectLive, disconnectLive, live, retryDelay, wait } = await import('./live.svelte');
+const { connectLive, disconnectLive, live, retryDelay, timing, wait } = await import('./live.svelte');
 const { connectivity, reportStreamRestored } = await import('./connectivity.svelte');
 const { formatSseFrame } = await import('#lib/sse.js');
 
@@ -55,6 +55,7 @@ function serving(answers: (() => Promise<Response>)[]) {
 beforeEach(() => {
 	calls.recheck = 0;
 	calls.expired = false;
+	timing.minRetryMs = 1;
 	reportStreamRestored();
 });
 
@@ -180,11 +181,81 @@ describe('the live stream', () => {
 	});
 });
 
+describe('the wait between attempts', () => {
+	const closing = () => stream('retry: 1\n\n');
+
+	it('is never below a second whatever the server says, and a stream that closes at once does not reset the failures', async () => {
+		vi.useFakeTimers();
+		timing.minRetryMs = 1000;
+		const fetch = serving([() => Promise.resolve(closing()), () => Promise.resolve(closing()), () => Promise.resolve(closing()), forever]);
+		connectLive();
+		await vi.advanceTimersByTimeAsync(0);
+		expect(fetch).toHaveBeenCalledTimes(1);
+		await vi.advanceTimersByTimeAsync(999);
+		expect(fetch).toHaveBeenCalledTimes(1);
+		await vi.advanceTimersByTimeAsync(1);
+		expect(fetch).toHaveBeenCalledTimes(2);
+		await vi.advanceTimersByTimeAsync(1999);
+		expect(fetch).toHaveBeenCalledTimes(2);
+		await vi.advanceTimersByTimeAsync(1);
+		expect(fetch).toHaveBeenCalledTimes(3);
+	});
+
+	it('goes back to the floor once the stream has delivered an event', async () => {
+		vi.useFakeTimers();
+		timing.minRetryMs = 1000;
+		let n = 0;
+		const fetch = serving([() => Promise.resolve(closing()), () => Promise.resolve(closing()), () => Promise.resolve(stream(`retry: 1\n\n${state(String(++n))}`)), () => Promise.resolve(stream(`retry: 1\n\n${state(String(++n + 1))}`)), forever]);
+		connectLive();
+		await vi.advanceTimersByTimeAsync(3000);
+		expect(fetch).toHaveBeenCalledTimes(3);
+		await vi.advanceTimersByTimeAsync(999);
+		expect(fetch).toHaveBeenCalledTimes(3);
+		await vi.advanceTimersByTimeAsync(1);
+		expect(fetch).toHaveBeenCalledTimes(4);
+	});
+
+	it('goes back to the floor once the stream has stayed open for ten seconds with nothing to say', async () => {
+		vi.useFakeTimers();
+		timing.minRetryMs = 1000;
+		let close!: () => void;
+		const held = () =>
+			Promise.resolve(
+				new Response(
+					new ReadableStream<Uint8Array>({
+						start(c) {
+							c.enqueue(new TextEncoder().encode('retry: 1\n\n'));
+							close = () => c.close();
+						}
+					}),
+					{ status: 200, headers: { 'Content-Type': 'text/event-stream' } }
+				)
+			);
+		const fetch = serving([() => Promise.resolve(closing()), () => Promise.resolve(closing()), held, () => Promise.resolve(closing()), forever]);
+		connectLive();
+		await vi.advanceTimersByTimeAsync(3000);
+		expect(fetch).toHaveBeenCalledTimes(3);
+		await vi.advanceTimersByTimeAsync(10_000);
+		close();
+		await vi.advanceTimersByTimeAsync(999);
+		expect(fetch).toHaveBeenCalledTimes(3);
+		await vi.advanceTimersByTimeAsync(1);
+		expect(fetch).toHaveBeenCalledTimes(4);
+	});
+});
+
 describe('retryDelay', () => {
 	it('doubles the wait with each failure in a row and never passes a minute', () => {
 		expect([0, 1, 2, 3].map((n) => retryDelay(3000, n))).toEqual([3000, 6000, 12_000, 24_000]);
 		expect(retryDelay(3000, 5)).toBe(60_000);
 		expect(retryDelay(3000, 500)).toBe(60_000);
+	});
+
+	it('takes the floor when the server asks for less, and the server when it asks for more', () => {
+		expect(retryDelay(1, 0)).toBe(1000);
+		expect(retryDelay(0, 0)).toBe(1000);
+		expect(retryDelay(1, 2)).toBe(4000);
+		expect(retryDelay(5000, 0)).toBe(5000);
 	});
 });
 

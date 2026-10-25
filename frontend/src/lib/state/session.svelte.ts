@@ -1,3 +1,5 @@
+import { untrack } from 'svelte';
+
 export interface UserProfile {
 	subject: string;
 	email: string;
@@ -81,5 +83,15 @@ export function startSessionProbe(): void {
 	probeTimer = setInterval(() => void recheckSession(), PROBE_INTERVAL_MS);
 	document.addEventListener('visibilitychange', () => {
 		if (document.visibilityState === 'visible') void recheckSession();
+	});
+}
+
+export function onSessionReturn(callback: () => void): void {
+	let wasExpired = false;
+	$effect(() => {
+		const expired = session.expired;
+		const returned = wasExpired && !expired;
+		wasExpired = expired;
+		if (returned) untrack(callback);
 	});
 }

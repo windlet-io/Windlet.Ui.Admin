@@ -5,7 +5,11 @@ import { reportStreamLost, reportStreamRestored } from './connectivity.svelte';
 import { recheckSession, session } from './session.svelte';
 
 const DEFAULT_RETRY_MS = 3000;
+const MIN_RETRY_MS = 1000;
 const MAX_RETRY_MS = 60_000;
+const STEADY_MS = 10_000;
+
+export const timing = { minRetryMs: MIN_RETRY_MS, steadyMs: STEADY_MS };
 const STREAM_PATH = '/fleet/events';
 
 class Live {
@@ -23,8 +27,8 @@ export function receive(envelope: CloudEventEnvelope): void {
 	if (next !== live.fleet) live.fleet = next;
 }
 
-export function retryDelay(retryMs: number, failures: number): number {
-	return Math.min(MAX_RETRY_MS, retryMs * 2 ** Math.min(failures, 10));
+export function retryDelay(retryMs: number, failures: number, minMs = MIN_RETRY_MS): number {
+	return Math.min(MAX_RETRY_MS, Math.max(minMs, retryMs) * 2 ** Math.min(failures, 10));
 }
 
 export function wait(ms: number, signal: AbortSignal): Promise<void> {
@@ -55,19 +59,26 @@ async function run(signal: AbortSignal): Promise<void> {
 			if (res.status === 401 && (await sessionGone())) return;
 			if (res.ok && res.body && (res.headers.get('content-type') ?? '').includes('text/event-stream')) {
 				reportStreamRestored();
-				failures = 0;
 				live.opened += 1;
-				const parser = createSseParser();
-				const reader = res.body.pipeThrough(new TextDecoderStream()).getReader();
-				for (;;) {
-					const { value, done } = await reader.read();
-					if (done) break;
-					for (const frame of parser.push(value)) {
-						if (frame.id !== null) lastEventId = frame.id;
-						const envelope = toEnvelope(frame);
-						if (envelope) receive(envelope);
+				const openedAt = Date.now();
+				try {
+					const parser = createSseParser();
+					const reader = res.body.pipeThrough(new TextDecoderStream()).getReader();
+					for (;;) {
+						const { value, done } = await reader.read();
+						if (done) break;
+						for (const frame of parser.push(value)) {
+							if (frame.id !== null) lastEventId = frame.id;
+							const envelope = toEnvelope(frame);
+							if (envelope) {
+								failures = 0;
+								receive(envelope);
+							}
+						}
+						retry = parser.retry ?? retry;
 					}
-					retry = parser.retry ?? retry;
+				} finally {
+					if (Date.now() - openedAt >= timing.steadyMs) failures = 0;
 				}
 			}
 		} catch (err) {
@@ -76,7 +87,7 @@ async function run(signal: AbortSignal): Promise<void> {
 		}
 		if (signal.aborted) return;
 		reportStreamLost();
-		await wait(retryDelay(retry, failures), signal);
+		await wait(retryDelay(retry, failures, timing.minRetryMs), signal);
 		failures += 1;
 	}
 }

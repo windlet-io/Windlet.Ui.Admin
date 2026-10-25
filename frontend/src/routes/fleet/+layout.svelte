@@ -12,9 +12,11 @@
 	import { startClock } from '#lib/state/clock.svelte.js';
 	import { connectLive } from '#lib/state/live.svelte.js';
 	import { nodeNames } from '#lib/state/names.svelte.js';
-	import { fetchCurrentUser, session, setUser } from '#lib/state/session.svelte.js';
+	import { fetchCurrentUser, onSessionReturn, session, setUser } from '#lib/state/session.svelte.js';
 
 	let { children }: { children: Snippet } = $props();
+
+	onSessionReturn(connectLive);
 
 	let error = $state('');
 	let retrying = $state(false);
