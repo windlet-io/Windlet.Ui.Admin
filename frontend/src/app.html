@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+	<head>
+		<meta charset="utf-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1" />
+		<link rel="icon" href="%sveltekit.assets%/favicon.svg" type="image/svg+xml" />
+		<link rel="stylesheet" href="%sveltekit.assets%/shared.css" />
+		<script>
+			(function () {
+				var t = '';
+				try { t = localStorage.getItem('windlet-theme') || ''; } catch (e) {}
+				document.documentElement.setAttribute('data-theme', t === 'light' ? 'light' : 'dark');
+			})();
+		</script>
+		%sveltekit.head%
+	</head>
+	<body data-sveltekit-preload-data="hover">
+		<noscript>
+			<main>
+				<h1>Windlet admin</h1>
+				<p>The admin app of the Windlet platform requires JavaScript.</p>
+			</main>
+		</noscript>
+		<div style="display: contents">%sveltekit.body%</div>
+	</body>
+</html>

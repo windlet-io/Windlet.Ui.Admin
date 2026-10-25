@@ -1,1 +1,32 @@
 # Windlet.Ui.Admin
+
+Windlet.Ui.Admin is the platform owner's app for the Windlet fleet, served on `admin.windlet.io`: every node on the platform, fleet or hosted, with its state, devices, readings and the orders it runs. It is a client of the Windlet API like any agent: it reads the API's BEST surface, admin-scoped (`x-scope: admin`), through its own server under the admin's Hanko session, and shows a control only for a command the API's catalogue serves. The Windlet API lets in only the Hanko subjects on its `AdminSubjects` list. The plan is [behavioralstate/spec#129](https://github.com/behavioralstate/spec/issues/129); how it is built and shipped is the workspace's lifecycle, [`Windlet.Api/SDLC.md`](https://github.com/Amarcode-Studios/Windlet.Api/blob/main/SDLC.md), with this repository's own rules in [`.github/instructions/general.instructions.md`](.github/instructions/general.instructions.md).
+
+## Run locally
+
+The app is SvelteKit in `frontend/`, on Node 24 or newer. Its dev server is on port 5184, in Windlet's block of local ports (5180-5189).
+
+With fixtures, no API and no Hanko (`MOCK_MODE=true` signs you in as a fixed mock admin):
+
+```bash
+cd frontend
+npm ci
+cp .env.example .env
+npm run dev
+```
+
+Open http://localhost:5184/.
+
+Against the Windlet API, set `MOCK_MODE=false`, `WINDLET_API_URL` to the API's origin with no path (`http://localhost:5180` for a local `dotnet run`), and `HANKO_API_URL` and `VITE_HANKO_API_URL` to the Hanko project's API URL; the project must allow `http://localhost:5184` (DotQuanto Local does). `FLEET_TENANT_ID` names the platform's reserved tenant, `fleet-001` unless set. The signed-in Hanko subject must be on the API's `AdminSubjects`.
+
+## The gate
+
+```bash
+scripts/gate.sh all
+```
+
+runs, inside `frontend/`, install, `svelte-check --fail-on-warnings`, `vitest run`, `vite build` and the Docker image build, and ends in `GATE GREEN` or `GATE RED`. `check`, `test`, `build` and `image` run one step each. Every change goes to `main` through it and through the review gate, `/best-review`, before a push.
+
+## Deploy
+
+On a push to `main`, `.github/workflows/cicd.yaml` runs the gate, builds and pushes `ghcr.io/amarcode-studios/windlet-ui-admin:<sha>` with the Windlet Hanko project's URL, and opens the DotQuant.Iac pull request that moves the admin app's `deployment.yaml` to it. The container serves on port 3000 with the server environment above.

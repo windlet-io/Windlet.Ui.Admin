@@ -1,0 +1,39 @@
+export type NavId = 'fleet';
+
+export interface NavItem {
+	id: NavId;
+	label: string;
+	href: string;
+	isActive: (path: string) => boolean;
+}
+
+export const FLEET_HREF = '/fleet';
+
+export const NAV_ITEMS: NavItem[] = [{ id: 'fleet', label: 'Fleet', href: FLEET_HREF, isActive: (p) => /^\/fleet(\/|$)/.test(p) }];
+
+export function nodeHref(node: string): string {
+	return `${FLEET_HREF}/${encodeURIComponent(node)}`;
+}
+
+export function isHomePage(path: string): boolean {
+	return /^\/fleet\/?$/.test(path);
+}
+
+export interface Crumb {
+	label: string;
+	href: string;
+}
+
+export function breadcrumbOf(path: string): Crumb[] {
+	const segments = path.split('/').filter(Boolean).map(decodeURIComponent);
+	if (segments[0] !== 'fleet') return [];
+	const crumbs: Crumb[] = [{ label: 'Fleet', href: FLEET_HREF }];
+	if (segments[1]) crumbs.push({ label: segments[1], href: nodeHref(segments[1]) });
+	return crumbs;
+}
+
+export function backLinkOf(path: string): Crumb | null {
+	const crumbs = breadcrumbOf(path);
+	if (crumbs.length < 2) return null;
+	return crumbs[crumbs.length - 2] ?? null;
+}

@@ -1,0 +1,22 @@
+hanko-auth,
+hanko-profile {
+  --color: var(--color-text-primary);
+  --color-shade-1: var(--color-text-secondary);
+  --color-shade-2: var(--color-border);
+  --brand-color: var(--color-accent);
+  --brand-color-shade-1: var(--color-accent-hover);
+  --brand-contrast-color: var(--color-accent-contrast);
+  --background-color: var(--color-input-bg);
+  --error-color: var(--color-danger);
+  --link-color: var(--color-accent);
+  --border-radius: 6px;
+  --border-style: solid;
+  --border-width: 1px;
+  --font-family: var(--font-body);
+  --font-size: 16px;
+  --font-weight: 400;
+  --item-height: 40px;
+  --item-margin: 0.75rem 0;
+  --container-padding: 0;
+  --container-max-width: 100%;
+}

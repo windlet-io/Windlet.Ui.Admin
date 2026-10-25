@@ -1,0 +1,70 @@
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  gate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24.x'
+
+      - name: Gate
+        run: scripts/gate.sh all
+
+  image:
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GHCR_PAT }}
+
+      - name: Build and push the image
+        run: |
+          REPO_OWNER_LC=$(echo "${{ github.repository_owner }}" | tr '[:upper:]' '[:lower:]')
+          IMAGE=ghcr.io/${REPO_OWNER_LC}/windlet-ui-admin:${{ github.sha }}
+          docker build \
+            --build-arg VITE_HANKO_API_URL=https://09e6e30e-4afe-42d3-9f02-886ce11f9859.hanko.io \
+            --build-arg VITE_APP_VERSION=${{ github.sha }} \
+            -t $IMAGE frontend
+          docker push $IMAGE
+
+  update-iac:
+    needs: [gate, image]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: ${{ secrets.IAC_REPO }}
+          token: ${{ secrets.IAC_PAT }}
+          ref: ${{ secrets.IAC_BRANCH }}
+
+      - name: Update the image in deployment.yaml
+        run: |
+          REPO_OWNER_LC=$(echo "${{ github.repository_owner }}" | tr '[:upper:]' '[:lower:]')
+          FILE=upcloud/windlet/ui-admin/base/deployment.yaml
+          sed -i 's|^\([[:space:]]*\)image:.*|\1image: ghcr.io/'"$REPO_OWNER_LC"'/windlet-ui-admin:'"${{ github.sha }}"'|g' $FILE
+          grep 'image:' $FILE
+
+      - uses: peter-evans/create-pull-request@v7
+        with:
+          token: ${{ secrets.IAC_PAT }}
+          commit-message: "Update Windlet admin UI image to ${{ github.sha }}"
+          branch: update-windlet-admin-ui-image-${{ github.sha }}
+          base: ${{ secrets.IAC_BRANCH }}
+          title: "Update Windlet admin UI image to ${{ github.sha }}"
+          body: "Automated update of the Windlet admin UI image tag to ${{ github.sha }}"
+          committer: github-actions[bot] <github-actions[bot]@users.noreply.github.com>
+          author: github-actions[bot] <github-actions[bot]@users.noreply.github.com>
+          signoff: true
