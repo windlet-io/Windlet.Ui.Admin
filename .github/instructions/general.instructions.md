@@ -58,7 +58,7 @@ Everything is `noindex, nofollow` (header, meta and robots.txt). `navItems.ts` i
 
 - Stack: SvelteKit 3, Vite 8, Svelte 5, adapter-node 6, TypeScript 6, Node 24. Configuration is the `sveltekit({ … })` plugin's options in `vite.config.ts`; there is no `svelte.config.js`. The dev server is on 5184 (`strictPort`).
 - `src/routes/`: `/`, `/fleet`, `/fleet/[node]`, `/fleet/events`, `/session`, `/logout`, `/healthz`, `/api/health`; `fleet/+layout.svelte` is the shell and session flow.
-- `src/lib/components/`, `src/lib/state/` (rune modules: session, connectivity, theme, auth drawer), `src/lib/server/` (`fetchTyped`, `surface`, `proxy`, `reads`, `stream`, `mockData`, `mockStream`, `utils`), `src/lib/` (`apiTypes`, `adminEvents`, `fleetReadings`, `fleetView`, `loader.svelte`, `reread`, `sse`, `mockFixtures`, `mockTimeline`, `navItems`, `format`, `ids`, `fetchOwn`, `config`).
+- `src/lib/components/`, `src/lib/state/` (rune modules: session, connectivity, theme, auth drawer, `live` (the admin stream and its fold), `clock` (the second's tick the page's durations read) and `names` (a node's name by its id)), `src/lib/server/` (`fetchTyped`, `surface`, `proxy`, `reads`, `stream`, `mockData`, `mockStream`, `utils`), `src/lib/` (`apiTypes`, `adminEvents`, `fleetReadings`, `fleetView`, `recentIds`, `loader.svelte`, `reread`, `sse`, `mockFixtures`, `mockTimeline`, `navItems`, `format`, `ids`, `fetchOwn`, `config`).
 
 ## Layout
 

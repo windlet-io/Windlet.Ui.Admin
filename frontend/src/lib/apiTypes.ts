@@ -90,12 +90,6 @@ export interface FleetNodeDetail {
 	key: NodeKey | null;
 }
 
-export interface Receipt {
-	size: string;
-	price_per_second: number;
-	currency: string;
-}
-
 export interface CloudEventEnvelope {
 	id: string;
 	type: string;
