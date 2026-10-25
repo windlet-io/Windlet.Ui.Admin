@@ -38,7 +38,7 @@
 		<div class="stat-grid">
 			<StatTile label="State" value={NODE_STATE_LABEL[n.state]} sub={lastSeen(n, clock.now)} live={n.state === 'up'} />
 			<StatTile label="Registered" value={formatDate(n.registered_at)} sub={n.driver ? `driver ${n.driver}` : 'no driver reported'} />
-			<StatTile label="Devices busy / free" value={known ? `${known.occupancy.busy} / ${known.occupancy.free}` : '—'} sub={known ? 'held by an order / open' : NOT_KNOWN_WHILE_LOST} />
+			<StatTile label="Devices busy / free" value={known ? `${known.occupancy.busy} / ${known.occupancy.free}` : '—'} sub={known ? 'as the node reports it' : NOT_KNOWN_WHILE_LOST} />
 			<StatTile label="Orders running" value={known ? String(counts.running) : '—'} sub={known ? waitingNote(counts, 'on this node now') : NOT_KNOWN_WHILE_LOST} live={counts.running > 0} />
 		</div>
 

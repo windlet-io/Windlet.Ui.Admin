@@ -40,6 +40,28 @@ describe('the mock fleet as the API would read it at a moment of the script', ()
 		expect(state(31, MOCK_NODE_IDS.mig, MIG_INSTANCES.smallOne)).toBe('busy');
 	});
 
+	it('reports a busy device with the readings of one that works, and a free one with those of one that idles', () => {
+		const device = (seconds: number, id: string, device: string) => node(seconds, id)?.devices.find((d) => d.id === device);
+		const busy = device(20, MOCK_NODE_IDS.rtx5090, 'gpu-0')!;
+		expect(busy.availability?.state).toBe('busy');
+		expect(busy).toMatchObject({ utilisation_pct: 80, temperature_c: 58, power_w: 310 });
+		expect(busy.memory.free_bytes).toBeLessThan(busy.memory.total_bytes);
+		const free = device(41, MOCK_NODE_IDS.rtx5090, 'gpu-0')!;
+		expect(free.availability?.state).toBe('free');
+		expect(free).toMatchObject({ utilisation_pct: 0, temperature_c: 36, power_w: 24 });
+		expect(free.memory.free_bytes).toBe(free.memory.total_bytes);
+	});
+
+	it('reports a MIG instance by its memory alone, busy or free', () => {
+		const busy = node(19, MOCK_NODE_IDS.mig)?.devices.find((d) => d.id === MIG_INSTANCES.medium)!;
+		expect(busy.availability?.state).toBe('busy');
+		expect(busy.memory.free_bytes).toBeLessThan(busy.memory.total_bytes);
+		const free = node(31, MOCK_NODE_IDS.mig)?.devices.find((d) => d.id === MIG_INSTANCES.large)!;
+		expect(free.availability?.state).toBe('free');
+		expect(free.memory.free_bytes).toBe(free.memory.total_bytes);
+		for (const d of [busy, free]) expect([d.utilisation_pct, d.temperature_c, d.power_w]).toEqual([null, null, null]);
+	});
+
 	it('leaves the devices of a node lost as it last reported them, though its order ended', () => {
 		expect(node(100, MOCK_NODE_IDS.rtx4090)).toMatchObject({ state: 'lost', orders: [] });
 		expect(node(100, MOCK_NODE_IDS.rtx4090)?.devices[0]?.availability?.state).toBe('busy');
@@ -61,10 +83,8 @@ describe('the mock fleet as the API would read it at a moment of the script', ()
 		expect(node(100, MOCK_NODE_IDS.rtx3090)?.state).toBe('lost');
 	});
 
-	it('serves a node page with its truncation flag, true for one node only', () => {
-		const flags = [MOCK_NODE_IDS.mig, MOCK_NODE_IDS.rtx5090, MOCK_NODE_IDS.rtx4090, MOCK_NODE_IDS.rtx3090].map((id) => mockFleetNodeAt(id, T0, at(0))?.jobs_truncated);
-		expect(flags.filter(Boolean)).toHaveLength(1);
-		expect(flags.every((f) => typeof f === 'boolean')).toBe(true);
+	it('serves each node page with a truncation flag that is false, the fixtures having a few jobs', () => {
+		for (const id of [MOCK_NODE_IDS.mig, MOCK_NODE_IDS.rtx5090, MOCK_NODE_IDS.rtx4090, MOCK_NODE_IDS.rtx3090]) expect(mockFleetNodeAt(id, T0, at(0))?.jobs_truncated).toBe(false);
 	});
 
 	it('is what the stream tells after an earlier reading lays onto it: a page reading at one moment and folding the facts after equals a read at the later moment', () => {

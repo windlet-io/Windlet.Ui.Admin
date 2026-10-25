@@ -1,6 +1,6 @@
 import { applyAdminEvent, freshFleetLive, foldFleet, foldJobs, NODE_LOST_REASON, type FleetLive } from '#lib/adminEvents.js';
 import type { Device, FleetNode, FleetNodeDetail, FleetNodes } from '#lib/apiTypes.js';
-import { MOCK_NODE_IDS, mockDevices, mockFleet, mockFleetNodeDetail, type MockNodeKey } from '#lib/mockFixtures.js';
+import { MOCK_NODE_IDS, mockDevices, mockFleet, mockFleetNodeDetail, reportedAs, type MockNodeKey } from '#lib/mockFixtures.js';
 import { buildTimeline } from '#lib/mockTimeline.js';
 
 export const MOCK_T0 = Date.now();
@@ -33,7 +33,7 @@ function reported(node: FleetNode, base: FleetNode | undefined, devices: Device[
 	return devices.map((d) => {
 		const held = state.get(d.id);
 		if (!held) return d;
-		return { ...d, availability: held === 'busy' ? { state: 'busy', reason: 'running a workload' } : { state: 'free' } };
+		return reportedAs(d, held);
 	});
 }
 

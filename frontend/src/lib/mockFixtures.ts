@@ -138,6 +138,14 @@ export function mockDevices(node: MockNodeKey, load: DeviceLoad = STARTING_LOAD[
 	}
 }
 
+export function reportedAs(device: Device, state: 'busy' | 'free'): Device {
+	const total = device.memory.total_bytes;
+	const memory = { total_bytes: total, free_bytes: state === 'busy' ? Math.round(total * (device.slicing === 'mig' ? 0.55 : 0.65)) : total };
+	const availability: Device['availability'] = state === 'busy' ? { state: 'busy', reason: 'running a workload' } : { state: 'free' };
+	if (device.slicing === 'mig') return { ...device, availability, memory };
+	return { ...device, availability, memory, utilisation_pct: state === 'busy' ? 80 : 0, temperature_c: state === 'busy' ? 58 : 36, power_w: state === 'busy' ? 310 : 24 };
+}
+
 function memoryOf(id: string, load: DeviceLoad, totalGib: number, usedGib: number): Device['memory'] {
 	const used = load.busy.includes(id) ? usedGib : 0;
 	return { total_bytes: Math.round(totalGib * GIB), free_bytes: Math.round((totalGib - used) * GIB) };
@@ -239,5 +247,5 @@ export function mockNodeKey(node: MockNodeKey, now: number): NodeKey | null {
 export function mockFleetNodeDetail(id: string, now: number): FleetNodeDetail | null {
 	const key = (Object.keys(MOCK_NODE_IDS) as MockNodeKey[]).find((k) => MOCK_NODE_IDS[k] === id);
 	if (!key || !(MOCK_FLEET_NODES as string[]).includes(key)) return null;
-	return { node: mockNode(key, now), jobs: orderJobs(mockJobsOn(key, now)), jobs_truncated: key === 'rtx4090', key: mockNodeKey(key, now) };
+	return { node: mockNode(key, now), jobs: orderJobs(mockJobsOn(key, now)), jobs_truncated: false, key: mockNodeKey(key, now) };
 }
