@@ -23,15 +23,26 @@ describe('the mock fleet as the API would read it at a moment of the script', ()
 		expect(job).toMatchObject({ phase: 'ended', outcome: 'finished' });
 	});
 
-	it('has a placed order queued, pulling, then running, and its device as the node reports it, never from the order', () => {
+	it('has a placed order queued, pulling, then running, and its device as the node reports it: busy once it started, not before', () => {
 		const phase = (seconds: number) => node(seconds, MOCK_NODE_IDS.mig)?.orders.find((o) => o.order === MOCK_ORDERS.placed)?.phase;
 		expect([phase(10), phase(16), phase(19)]).toEqual(['queued', 'pulling', 'running']);
-		for (const seconds of [0, 10, 19, 31]) {
-			expect(node(seconds, MOCK_NODE_IDS.mig)?.devices.find((d) => d.id === MIG_INSTANCES.medium)?.availability?.state).toBe('free');
-			expect(node(seconds, MOCK_NODE_IDS.mig)?.devices.find((d) => d.id === MIG_INSTANCES.large)?.availability?.state).toBe('busy');
-		}
+		const medium = (seconds: number) => node(seconds, MOCK_NODE_IDS.mig)?.devices.find((d) => d.id === MIG_INSTANCES.medium)?.availability?.state;
+		expect([0, 10, 16, 17, 19, 31].map(medium)).toEqual(['free', 'free', 'free', 'free', 'busy', 'busy']);
 		expect(mockFleetNodeAt(MOCK_NODE_IDS.mig, T0, at(10))?.jobs.find((j) => j.order === MOCK_ORDERS.placed)).toMatchObject({ phase: 'queued', started_at: null });
 		expect(mockFleetNodeAt(MOCK_NODE_IDS.mig, T0, at(19))?.jobs.find((j) => j.order === MOCK_ORDERS.placed)).toMatchObject({ phase: 'running' });
+	});
+
+	it('reports a device free after its order ended and busy after another started on it', () => {
+		const state = (seconds: number, id: string, device: string) => node(seconds, id)?.devices.find((d) => d.id === device)?.availability?.state;
+		expect([0, 29, 31].map((s) => state(s, MOCK_NODE_IDS.mig, MIG_INSTANCES.large))).toEqual(['busy', 'busy', 'free']);
+		expect([0, 20, 39, 41].map((s) => state(s, MOCK_NODE_IDS.rtx5090, 'gpu-0'))).toEqual(['free', 'busy', 'busy', 'free']);
+		expect([0, 27, 29, 54, 56].map((s) => state(s, MOCK_NODE_IDS.mig, MIG_INSTANCES.smallTwo))).toEqual(['free', 'free', 'busy', 'busy', 'free']);
+		expect(state(31, MOCK_NODE_IDS.mig, MIG_INSTANCES.smallOne)).toBe('busy');
+	});
+
+	it('leaves the devices of a node lost as it last reported them, though its order ended', () => {
+		expect(node(100, MOCK_NODE_IDS.rtx4090)).toMatchObject({ state: 'lost', orders: [] });
+		expect(node(100, MOCK_NODE_IDS.rtx4090)?.devices[0]?.availability?.state).toBe('busy');
 	});
 
 	it('shows a node that enrolled with its devices once it is up, and a page for it', () => {

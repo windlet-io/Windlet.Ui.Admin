@@ -1,5 +1,5 @@
-import { applyAdminEvent, freshFleetLive, foldFleet, foldJobs, type FleetLive } from '#lib/adminEvents.js';
-import type { FleetNode, FleetNodeDetail, FleetNodes } from '#lib/apiTypes.js';
+import { applyAdminEvent, freshFleetLive, foldFleet, foldJobs, NODE_LOST_REASON, type FleetLive } from '#lib/adminEvents.js';
+import type { Device, FleetNode, FleetNodeDetail, FleetNodes } from '#lib/apiTypes.js';
 import { MOCK_NODE_IDS, mockDevices, mockFleet, mockFleetNodeDetail, type MockNodeKey } from '#lib/mockFixtures.js';
 import { buildTimeline } from '#lib/mockTimeline.js';
 
@@ -16,13 +16,34 @@ function keyOf(node: FleetNode): MockNodeKey | undefined {
 	return (Object.keys(MOCK_NODE_IDS) as MockNodeKey[]).find((k) => MOCK_NODE_IDS[k] === node.node_id);
 }
 
-function settled(node: FleetNode, now: number): FleetNode {
+const ENDS = new Set(['JobFinished', 'JobFailed', 'JobStopped']);
+
+function reported(node: FleetNode, base: FleetNode | undefined, devices: Device[], live: FleetLive): Device[] {
+	const deviceOf = new Map<string, string>();
+	for (const o of base?.orders ?? []) if (o.device) deviceOf.set(o.order, o.device);
+	const state = new Map<string, 'busy' | 'free'>();
+	for (const fact of live.facts) {
+		if (!('node_id' in fact) || fact.node_id !== node.node_id || !('order' in fact)) continue;
+		if ((fact.type === 'JobPlaced' || fact.type === 'JobStarted') && fact.device) deviceOf.set(fact.order, fact.device);
+		const device = deviceOf.get(fact.order);
+		if (!device) continue;
+		if (fact.type === 'JobStarted') state.set(device, 'busy');
+		else if (ENDS.has(fact.type) && !('reason' in fact && fact.reason === NODE_LOST_REASON)) state.set(device, 'free');
+	}
+	return devices.map((d) => {
+		const held = state.get(d.id);
+		if (!held) return d;
+		return { ...d, availability: held === 'busy' ? { state: 'busy', reason: 'running a workload' } : { state: 'free' } };
+	});
+}
+
+function settled(node: FleetNode, base: FleetNode | undefined, live: FleetLive, now: number): FleetNode {
 	const key = keyOf(node);
 	const arrived = node.devices.length === 0 && node.state !== 'registered' && key !== undefined;
 	const devices = arrived ? mockDevices(key) : node.devices;
 	return {
 		...node,
-		devices,
+		devices: reported(node, base, devices, live),
 		driver: node.driver ?? (arrived ? '580.95' : null),
 		observed_at: node.observed_at ?? (arrived ? new Date(now).toISOString() : null)
 	};
@@ -30,7 +51,8 @@ function settled(node: FleetNode, now: number): FleetNode {
 
 export function mockFleetAt(t0 = MOCK_T0, now = Date.now()): FleetNodes {
 	const live = happened(t0, now);
-	return { nodes: foldFleet(mockFleet(now), live, 0).map((n) => settled(n, now)) };
+	const base = mockFleet(now);
+	return { nodes: foldFleet(base, live, 0).map((n) => settled(n, base.find((b) => b.node_id === n.node_id), live, now)) };
 }
 
 export function mockFleetNodeAt(id: string, t0 = MOCK_T0, now = Date.now()): FleetNodeDetail | null {
