@@ -17,12 +17,15 @@ export class OwnResource<T> {
 	private seenOpen: number | null = null;
 	private openedDuringLoad = false;
 	private generation = 0;
-	private readonly reread = new Reread<{ of: number; data: T }>(
-		async () => ({ of: this.generation, data: await fetchOwn<T>(this.path) }),
-		({ of, data }) => {
+	private readonly reread = new Reread<{ of: number; at: number; data: T }>(
+		async () => {
+			const at = live.fleet.seq;
+			return { of: this.generation, at, data: await fetchOwn<T>(this.path) };
+		},
+		({ of, at, data }) => {
 			if (of !== this.generation) return;
 			this.data = data;
-			this.readAt = live.fleet.seq;
+			this.readAt = at;
 			this.error = '';
 		},
 		(err) => {
@@ -35,6 +38,13 @@ export class OwnResource<T> {
 		$effect(() => {
 			const opened = live.opened;
 			untrack(() => this.reopened(opened));
+		});
+		$effect(() => {
+			const trimmed = live.fleet.trimmedSeq;
+			const read = this.readAt;
+			untrack(() => {
+				if (!this.loading && this.data !== null && trimmed > read) void this.refresh();
+			});
 		});
 	}
 
@@ -58,10 +68,11 @@ export class OwnResource<T> {
 			return;
 		}
 		try {
+			const at = live.fleet.seq;
 			const data = await fetchOwn<T>(path);
 			onLoaded?.(data);
 			this.data = data;
-			this.readAt = live.fleet.seq;
+			this.readAt = at;
 		} catch (err) {
 			if (err instanceof OwnFetchError && err.status === 401) void recheckSession();
 			this.error =

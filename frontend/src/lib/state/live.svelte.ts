@@ -43,9 +43,12 @@ async function run(signal: AbortSignal): Promise<void> {
 			const headers: Record<string, string> = { Accept: 'text/event-stream' };
 			if (lastEventId) headers['Last-Event-ID'] = lastEventId;
 			const res = await fetch(STREAM_PATH, { headers, cache: 'no-store', credentials: 'include', signal });
-			if (res.status === 401 || res.status === 403) {
+			if (res.status === 401) {
 				void recheckSession();
-			} else if (res.ok && res.body && (res.headers.get('content-type') ?? '').includes('text/event-stream')) {
+				return;
+			}
+			if (res.status === 403) return;
+			if (res.ok && res.body && (res.headers.get('content-type') ?? '').includes('text/event-stream')) {
 				reportStreamRestored();
 				live.opened += 1;
 				const parser = createSseParser();
@@ -73,8 +76,11 @@ async function run(signal: AbortSignal): Promise<void> {
 
 export function connectLive(): void {
 	if (typeof window === 'undefined' || controller) return;
-	controller = new AbortController();
-	void run(controller.signal);
+	const mine = new AbortController();
+	controller = mine;
+	void run(mine.signal).finally(() => {
+		if (controller === mine) controller = null;
+	});
 }
 
 export function disconnectLive(): void {
