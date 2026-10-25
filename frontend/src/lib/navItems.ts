@@ -24,11 +24,11 @@ export interface Crumb {
 	href: string;
 }
 
-export function breadcrumbOf(path: string): Crumb[] {
+export function breadcrumbOf(path: string, nameOf: (id: string) => string = (id) => id): Crumb[] {
 	const segments = path.split('/').filter(Boolean).map(decodeURIComponent);
 	if (segments[0] !== 'fleet') return [];
 	const crumbs: Crumb[] = [{ label: 'Fleet', href: FLEET_HREF }];
-	if (segments[1]) crumbs.push({ label: segments[1], href: nodeHref(segments[1]) });
+	if (segments[1]) crumbs.push({ label: nameOf(segments[1]), href: nodeHref(segments[1]) });
 	return crumbs;
 }
 

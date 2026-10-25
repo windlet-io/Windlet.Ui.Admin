@@ -26,8 +26,8 @@ rules, and what its reviewer (`.claude/skills/best-reviewer`) reads with it.
 ```
 /                                   resolves the session: signed in, to /fleet; otherwise the sign-in prompt (noindex)
 /session                            GET: { isAuthenticated, subject?, userEmail?, mockMode } from locals
-/fleet                              the fleet's home page; GET (not a navigation): { nodes } from get-fleet
-/fleet/[node]                       GET: one node's page from get-fleet-node, by the node's id
+/fleet                              the fleet: every node with owner, state, last seen, devices (a MIG card as one card with its instances), busy and free, running orders; live from the stream. GET (not a navigation): { nodes } from get-fleet
+/fleet/[node]                       one node: devices with readings, running and recent jobs, its key's label, created and last used; the breadcrumb and title show its name. GET: get-fleet-node, by the node's id
 /fleet/events                       GET: the admin event stream (SSE), proxied
 /logout                             Hanko logout, full reload to /
 /healthz                            liveness, never touches Hanko or the API
@@ -52,13 +52,13 @@ Everything is `noindex, nofollow` (header, meta and robots.txt). `navItems.ts` i
 
 ## Read-model contract (`src/lib/apiTypes.ts`)
 
-`FleetNode` (`node_id`, `name`, `owner` fleet or hosted with its account, `state`, `driver`, `registered_at`, `observed_at`, `devices` as the node reported them, `orders` it runs), `FleetNodeDetail` (`node`, `jobs`, `key`) and the admin events (`#lib/adminEvents.ts`: the account stream's job facts and `NodeStateChanged` with `account` and `node_id` added, `NodeRegistered`, `NodeReadingsReported`). The fold (`foldFleet`, `foldFleetNode`) lays only what arrived after the page's reading over it, by sequence, so a reconnect never replays what the reading holds. The shapes are proposed on spec#129; the API builds them and the fixtures are amended with them.
+`FleetNode` (`node_id`, `name`, `owner` fleet or hosted with its account, `state`, `driver`, `registered_at`, `observed_at`, `devices` as the node reported them, `orders` it runs), `FleetNodeDetail` (`node`, `jobs`, `key`) and the admin events (`#lib/adminEvents.ts`: the account stream's job facts and `NodeStateChanged` with `account` and `node_id` added, `NodeRegistered`, `NodeReadingsReported`). The fold (`foldFleet`, `foldFleetNode`) lays only what arrived after the page's reading over it, by sequence, so a reconnect never replays what the reading holds. Readings are the one part kept apart (`#lib/fleetReadings.ts`: parse, apply and fold of `NodeReadingsReported`): if telemetry may not be an event, that module is replaced by a re-read of `get-fleet-node` and nothing else changes. A node is shown as its name wherever one is read (`#lib/state/names.svelte.ts`), by its id in the route. The shapes are proposed on spec#129; the API builds them and the fixtures are amended with them.
 
 ## Project structure
 
 - Stack: SvelteKit 3, Vite 8, Svelte 5, adapter-node 6, TypeScript 6, Node 24. Configuration is the `sveltekit({ … })` plugin's options in `vite.config.ts`; there is no `svelte.config.js`. The dev server is on 5184 (`strictPort`).
 - `src/routes/`: `/`, `/fleet`, `/fleet/[node]`, `/fleet/events`, `/session`, `/logout`, `/healthz`, `/api/health`; `fleet/+layout.svelte` is the shell and session flow.
-- `src/lib/components/`, `src/lib/state/` (rune modules: session, connectivity, theme, auth drawer), `src/lib/server/` (`fetchTyped`, `surface`, `proxy`, `reads`, `stream`, `mockData`, `mockStream`, `utils`), `src/lib/` (`apiTypes`, `adminEvents`, `sse`, `mockFixtures`, `mockTimeline`, `navItems`, `format`, `ids`, `fetchOwn`, `config`).
+- `src/lib/components/`, `src/lib/state/` (rune modules: session, connectivity, theme, auth drawer), `src/lib/server/` (`fetchTyped`, `surface`, `proxy`, `reads`, `stream`, `mockData`, `mockStream`, `utils`), `src/lib/` (`apiTypes`, `adminEvents`, `fleetReadings`, `fleetView`, `loader.svelte`, `reread`, `sse`, `mockFixtures`, `mockTimeline`, `navItems`, `format`, `ids`, `fetchOwn`, `config`).
 
 ## Layout
 

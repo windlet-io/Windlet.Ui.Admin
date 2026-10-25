@@ -8,6 +8,10 @@
 	import { BRAND } from '#lib/config.js';
 	import { handlePromiseError } from '#lib/handlePromiseError.js';
 	import { breadcrumbOf, isHomePage } from '#lib/navItems.js';
+	import { nameOf } from '#lib/fleetView.js';
+	import { startClock } from '#lib/state/clock.svelte.js';
+	import { connectLive } from '#lib/state/live.svelte.js';
+	import { nodeNames } from '#lib/state/names.svelte.js';
 	import { fetchCurrentUser, session, setUser } from '#lib/state/session.svelte.js';
 
 	let { children }: { children: Snippet } = $props();
@@ -17,7 +21,7 @@
 
 	const path = $derived(page.url.pathname);
 	const home = $derived(isHomePage(path));
-	const crumbs = $derived(breadcrumbOf(path));
+	const crumbs = $derived(breadcrumbOf(path, (id) => nameOf(nodeNames.byId, id)));
 	const title = $derived(crumbs[crumbs.length - 1]?.label ?? BRAND);
 
 	async function resolveSession() {
@@ -25,6 +29,7 @@
 		try {
 			const user = await fetchCurrentUser();
 			setUser(user);
+			if (user.authenticated) connectLive();
 		} catch (e) {
 			handlePromiseError(e, 'Loading the session:');
 			error = 'Something went wrong while loading your session. Please try again.';
@@ -38,6 +43,7 @@
 	}
 
 	onMount(() => {
+		startClock();
 		void resolveSession();
 	});
 </script>

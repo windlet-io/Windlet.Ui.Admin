@@ -1,19 +1,17 @@
-import type { CloudEventEnvelope, Device, FleetJob, FleetNode, FleetNodeDetail, FleetOrder, FleetOwner, JobOutcome, JobPhase, NodeState } from './apiTypes';
+import type { CloudEventEnvelope, FleetJob, FleetNode, FleetNodeDetail, FleetOrder, FleetOwner, JobOutcome, JobPhase, NodeState } from './apiTypes';
 
 export const NODE_LOST_REASON = 'the node that ran it was lost';
 
 export const MAX_FACTS = 5000;
+
+import { applyReadings, EMPTY_READINGS, foldReadings, hasReadingsSince, parseReadings, type NodeReadingsEvent, type ReadingsState } from './fleetReadings';
+import type { Stamp } from './fleetReadings';
 
 const NODE_STATES: NodeState[] = ['registered', 'up', 'lost'];
 
 export const NODE_PROGRESS_TYPES = ['ImagePulling', 'ImagePulled', 'JobStarted', 'JobFinished', 'JobFailed', 'JobStopped', 'JobStopping'] as const;
 
 export type NodeProgressType = (typeof NODE_PROGRESS_TYPES)[number];
-
-interface Stamp {
-	id: string;
-	time: string;
-}
 
 export type JobQueuedEvent = Stamp & { type: 'JobQueued'; order: string; account: string; size: string | null; image: string | null };
 
@@ -25,32 +23,22 @@ export type NodeRegisteredEvent = Stamp & { type: 'NodeRegistered'; node_id: str
 
 export type NodeStateChangedEvent = Stamp & { type: 'NodeStateChanged'; node_id: string; node: string; state: NodeState };
 
-export type NodeReadingsEvent = Stamp & { type: 'NodeReadingsReported'; node_id: string; node: string; driver: string | null; devices: Device[]; observed_at: string };
-
 export type AdminFactEvent = JobQueuedEvent | JobPlacedEvent | JobProgressEvent | NodeRegisteredEvent | NodeStateChangedEvent;
 
 export type AdminEvent = AdminFactEvent | NodeReadingsEvent;
 
 export type AdminFact = AdminFactEvent & { seq: number };
 
-export type AdminReadings = NodeReadingsEvent & { seq: number };
-
 export interface FleetLive {
 	ids: ReadonlySet<string>;
 	facts: AdminFact[];
-	readings: Record<string, AdminReadings>;
+	readings: ReadingsState;
 	seq: number;
 }
 
-export const EMPTY_FLEET_LIVE: FleetLive = { ids: new Set(), facts: [], readings: {}, seq: 0 };
+export const EMPTY_FLEET_LIVE: FleetLive = { ids: new Set(), facts: [], readings: EMPTY_READINGS, seq: 0 };
 
 const text = (v: unknown): string | null => (typeof v === 'string' && v !== '' ? v : null);
-
-function isDevice(v: unknown): v is Device {
-	if (!v || typeof v !== 'object') return false;
-	const d = v as Record<string, unknown>;
-	return typeof d.id === 'string' && typeof d.name === 'string' && !!d.memory && typeof d.memory === 'object';
-}
 
 function ownerOf(v: unknown): FleetOwner | null {
 	if (!v || typeof v !== 'object') return null;
@@ -75,13 +63,7 @@ export function parseAdminEvent(envelope: CloudEventEnvelope): AdminEvent | null
 		const state = d.state;
 		return node_id && node && NODE_STATES.includes(state as NodeState) ? { ...stamp, type, node_id, node, state: state as NodeState } : null;
 	}
-	if (type === 'NodeReadingsReported') {
-		const node_id = text(d.node_id);
-		const node = text(d.node);
-		const observed_at = text(d.observed_at);
-		if (!node_id || !node || !observed_at || !Array.isArray(d.devices) || !d.devices.every(isDevice)) return null;
-		return { ...stamp, type, node_id, node, driver: text(d.driver), devices: d.devices, observed_at };
-	}
+	if (type === 'NodeReadingsReported') return parseReadings(envelope);
 	const order = text(d.order) ?? text(envelope.correlationid);
 	const account = text(d.account);
 	if (!order || !account) return null;
@@ -101,11 +83,7 @@ export function applyAdminEvent(state: FleetLive, envelope: CloudEventEnvelope):
 	if (!event) return state;
 	const ids = new Set(state.ids).add(envelope.id);
 	const seq = state.seq + 1;
-	if (event.type === 'NodeReadingsReported') {
-		const held = state.readings[event.node_id];
-		if (held && Date.parse(held.observed_at) > Date.parse(event.observed_at)) return { ...state, ids };
-		return { ...state, ids, seq, readings: { ...state.readings, [event.node_id]: { ...event, seq } } };
-	}
+	if (event.type === 'NodeReadingsReported') return applyReadings(state, event, ids);
 	const facts = [...state.facts, { ...event, seq }];
 	return { ...state, ids, seq, facts: facts.length > MAX_FACTS ? facts.slice(facts.length - MAX_FACTS) : facts };
 }
@@ -149,8 +127,7 @@ function foldOrders(node: FleetNode, fact: JobPlacedEvent | JobProgressEvent, ti
 
 export function foldFleet(rows: FleetNode[], live: FleetLive, since: number): FleetNode[] {
 	const facts = factsSince(live, since);
-	const readings = Object.values(live.readings).filter((r) => r.seq > since);
-	if (facts.length === 0 && readings.length === 0) return rows;
+	if (facts.length === 0 && !hasReadingsSince(live.readings, since)) return rows;
 	const nodes = new Map(rows.map((n) => [n.node_id, n]));
 	for (const fact of facts) {
 		if (fact.type === 'JobQueued') continue;
@@ -165,11 +142,7 @@ export function foldFleet(rows: FleetNode[], live: FleetLive, since: number): Fl
 		if (fact.type === 'NodeStateChanged') nodes.set(fact.node_id, { ...node, state: fact.state });
 		else nodes.set(fact.node_id, foldOrders(node, fact, fact.time));
 	}
-	for (const reading of readings) {
-		const node = nodes.get(reading.node_id);
-		if (node) nodes.set(reading.node_id, { ...node, driver: reading.driver, devices: reading.devices, observed_at: reading.observed_at });
-	}
-	return [...nodes.values()];
+	return foldReadings([...nodes.values()], live.readings, since);
 }
 
 const PHASE_RANK: Record<JobPhase, number> = { queued: 0, pulling: 1, running: 2, ended: 3 };

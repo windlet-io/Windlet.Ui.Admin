@@ -28,6 +28,12 @@ describe('navigation', () => {
 		expect(breadcrumbOf('/logout')).toEqual([]);
 	});
 
+	it("crumbs a node by the name the fleet read gave it, and by its id until it is read", () => {
+		const id = '00000000-0000-4000-8000-0000000001a1';
+		expect(breadcrumbOf(`/fleet/${id}`, (x) => (x === id ? 'fleet-a100-1' : x))[1]).toEqual({ label: 'fleet-a100-1', href: `/fleet/${id}` });
+		expect(breadcrumbOf(`/fleet/${id}`)[1]?.label).toBe(id);
+	});
+
 	it('links a node by its encoded name', () => {
 		expect(nodeHref('node-a1')).toBe('/fleet/node-a1');
 		expect(nodeHref('a/b')).toBe('/fleet/a%2Fb');

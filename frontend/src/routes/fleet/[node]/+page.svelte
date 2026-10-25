@@ -1,0 +1,107 @@
+<script lang="ts">
+	import { onMount } from 'svelte';
+	import type { FleetNodeDetail } from '#lib/apiTypes.js';
+	import { foldFleetNode } from '#lib/adminEvents.js';
+	import ContentCard from '#lib/components/ContentCard.svelte';
+	import DeviceCards from '#lib/components/DeviceCards.svelte';
+	import EmptyState from '#lib/components/EmptyState.svelte';
+	import JobTable from '#lib/components/JobTable.svelte';
+	import LoadState from '#lib/components/LoadState.svelte';
+	import OwnerCell from '#lib/components/OwnerCell.svelte';
+	import StatTile from '#lib/components/StatTile.svelte';
+	import { formatDate, formatTime } from '#lib/format.js';
+	import { NODE_STATE_LABEL, occupancy, seenAgo } from '#lib/fleetView.js';
+	import { OwnResource } from '#lib/loader.svelte.js';
+	import { clock } from '#lib/state/clock.svelte.js';
+	import { live } from '#lib/state/live.svelte.js';
+	import { rememberNodeNames } from '#lib/state/names.svelte.js';
+
+	const res = new OwnResource<FleetNodeDetail>();
+
+	onMount(() => {
+		void res.load(undefined, (data) => rememberNodeNames([data.node]));
+		return () => res.dispose();
+	});
+
+	const detail = $derived(res.data ? foldFleetNode(res.data, live.fleet, res.readAt) : null);
+	const occ = $derived(detail ? occupancy(detail.node.devices) : { busy: 0, free: 0 });
+</script>
+
+<LoadState loading={res.loading} anonymous={res.anonymous} error={res.error} onretry={() => res.load()} signInBody="The fleet is for the platform's admins." />
+
+{#if detail}
+	{@const n = detail.node}
+	<div class="page">
+		<div class="stat-grid">
+			<StatTile label="State" value={NODE_STATE_LABEL[n.state]} sub={`seen ${seenAgo(n.observed_at, clock.now)}`} live={n.state === 'up'} />
+			<StatTile label="Registered" value={formatDate(n.registered_at)} sub={n.driver ? `driver ${n.driver}` : 'no driver reported'} />
+			<StatTile label="Devices busy / free" value={`${occ.busy} / ${occ.free}`} sub="held by an order / open" />
+			<StatTile label="Orders running" value={String(n.orders.length)} sub="on this node now" live={n.orders.length > 0} />
+		</div>
+
+		<ContentCard title="Owner">
+			<OwnerCell owner={n.owner} />
+		</ContentCard>
+
+		<ContentCard title="Devices" subtitle={`${n.devices.length} reported by ${n.name}`}>
+			{#if n.devices.length === 0}
+				<EmptyState title="No device reported" description="Its devices show here once the node reports its first readings." />
+			{:else}
+				<DeviceCards devices={n.devices} />
+			{/if}
+		</ContentCard>
+
+		<ContentCard title="Jobs" subtitle="Running first, then the most recent">
+			{#if detail.jobs.length === 0}
+				<EmptyState title="Nothing has run here" description="An order placed on this node shows here, from queued to ended." />
+			{:else}
+				<JobTable jobs={detail.jobs} />
+			{/if}
+		</ContentCard>
+
+		<ContentCard title="Node key" subtitle="The key's label and use; never the key">
+			{#if detail.key}
+				<dl class="key">
+					<div><dt>Label</dt><dd class="mono">{detail.key.label}</dd></div>
+					<div><dt>Created</dt><dd>{formatTime(detail.key.created_at)}</dd></div>
+					<div><dt>Last used</dt><dd>{detail.key.last_used_at ? formatTime(detail.key.last_used_at) : 'never'}</dd></div>
+					{#if detail.key.revoked_at}<div><dt>Revoked</dt><dd>{formatTime(detail.key.revoked_at)}</dd></div>{/if}
+				</dl>
+			{:else}
+				<EmptyState title="No key held" description="The node has no key yet." />
+			{/if}
+		</ContentCard>
+	</div>
+{/if}
+
+<style>
+	.page {
+		display: grid;
+		grid-template-columns: minmax(0, 1fr);
+		gap: 12px;
+	}
+
+	.key {
+		margin: 0;
+		display: grid;
+		grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+		gap: 12px;
+	}
+
+	.key div {
+		display: flex;
+		flex-direction: column;
+		gap: 2px;
+	}
+
+	dt {
+		font-size: 0.72rem;
+		color: var(--color-text-muted);
+		text-transform: uppercase;
+		letter-spacing: 0.04em;
+	}
+
+	dd {
+		margin: 0;
+	}
+</style>
