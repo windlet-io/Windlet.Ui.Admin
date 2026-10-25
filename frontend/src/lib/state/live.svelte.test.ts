@@ -201,21 +201,22 @@ describe('the wait between attempts', () => {
 		expect(fetch).toHaveBeenCalledTimes(3);
 	});
 
-	it('goes back to the floor once the stream has delivered an event', async () => {
+	it('does not forget its failures for a stream that sent an event and closed, and backs off', async () => {
 		vi.useFakeTimers();
 		timing.minRetryMs = 1000;
-		let n = 0;
-		const fetch = serving([() => Promise.resolve(closing()), () => Promise.resolve(closing()), () => Promise.resolve(stream(`retry: 1\n\n${state(String(++n))}`)), () => Promise.resolve(stream(`retry: 1\n\n${state(String(++n + 1))}`)), forever]);
+		const speaks = (id: string) => () => Promise.resolve(stream(`retry: 1\n\n${state(id)}`));
+		const fetch = serving([speaks('1'), speaks('2'), speaks('3'), forever]);
 		connectLive();
-		await vi.advanceTimersByTimeAsync(3000);
-		expect(fetch).toHaveBeenCalledTimes(3);
-		await vi.advanceTimersByTimeAsync(999);
-		expect(fetch).toHaveBeenCalledTimes(3);
+		await vi.advanceTimersByTimeAsync(0);
+		await vi.advanceTimersByTimeAsync(1000);
+		expect(fetch).toHaveBeenCalledTimes(2);
+		await vi.advanceTimersByTimeAsync(1999);
+		expect(fetch).toHaveBeenCalledTimes(2);
 		await vi.advanceTimersByTimeAsync(1);
-		expect(fetch).toHaveBeenCalledTimes(4);
+		expect(fetch).toHaveBeenCalledTimes(3);
 	});
 
-	it('goes back to the floor once the stream has stayed open for ten seconds with nothing to say', async () => {
+	it('waits the base, not twice it, for the first failure after a stream that stayed open', async () => {
 		vi.useFakeTimers();
 		timing.minRetryMs = 1000;
 		let close!: () => void;
@@ -231,7 +232,8 @@ describe('the wait between attempts', () => {
 					{ status: 200, headers: { 'Content-Type': 'text/event-stream' } }
 				)
 			);
-		const fetch = serving([() => Promise.resolve(closing()), () => Promise.resolve(closing()), held, () => Promise.resolve(closing()), forever]);
+		const refused = () => Promise.resolve(new Response(null, { status: 403 }));
+		const fetch = serving([closing, closing, held, refused, refused, forever].map((f) => () => Promise.resolve(f())));
 		connectLive();
 		await vi.advanceTimersByTimeAsync(3000);
 		expect(fetch).toHaveBeenCalledTimes(3);
@@ -241,6 +243,10 @@ describe('the wait between attempts', () => {
 		expect(fetch).toHaveBeenCalledTimes(3);
 		await vi.advanceTimersByTimeAsync(1);
 		expect(fetch).toHaveBeenCalledTimes(4);
+		await vi.advanceTimersByTimeAsync(999);
+		expect(fetch).toHaveBeenCalledTimes(4);
+		await vi.advanceTimersByTimeAsync(1);
+		expect(fetch).toHaveBeenCalledTimes(5);
 	});
 });
 

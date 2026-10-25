@@ -52,6 +52,7 @@ async function run(signal: AbortSignal): Promise<void> {
 	let retry = DEFAULT_RETRY_MS;
 	let failures = 0;
 	while (!signal.aborted) {
+		let steady = false;
 		try {
 			const headers: Record<string, string> = { Accept: 'text/event-stream' };
 			if (lastEventId) headers['Last-Event-ID'] = lastEventId;
@@ -70,15 +71,12 @@ async function run(signal: AbortSignal): Promise<void> {
 						for (const frame of parser.push(value)) {
 							if (frame.id !== null) lastEventId = frame.id;
 							const envelope = toEnvelope(frame);
-							if (envelope) {
-								failures = 0;
-								receive(envelope);
-							}
+							if (envelope) receive(envelope);
 						}
 						retry = parser.retry ?? retry;
 					}
 				} finally {
-					if (Date.now() - openedAt >= timing.steadyMs) failures = 0;
+					steady = Date.now() - openedAt >= timing.steadyMs;
 				}
 			}
 		} catch (err) {
@@ -87,8 +85,9 @@ async function run(signal: AbortSignal): Promise<void> {
 		}
 		if (signal.aborted) return;
 		reportStreamLost();
+		if (steady) failures = 0;
 		await wait(retryDelay(retry, failures, timing.minRetryMs), signal);
-		failures += 1;
+		if (!steady) failures += 1;
 	}
 }
 
