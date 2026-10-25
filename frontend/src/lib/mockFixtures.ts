@@ -1,3 +1,4 @@
+import { orderJobs } from './adminEvents';
 import type { Device, FleetJob, FleetNode, FleetNodeDetail, FleetOrder, NodeKey } from './apiTypes';
 
 export const GIB = 1024 ** 3;
@@ -235,5 +236,5 @@ export function mockNodeKey(node: MockNodeKey, now: number): NodeKey | null {
 export function mockFleetNodeDetail(id: string, now: number): FleetNodeDetail | null {
 	const key = (Object.keys(MOCK_NODE_IDS) as MockNodeKey[]).find((k) => MOCK_NODE_IDS[k] === id);
 	if (!key || !(MOCK_FLEET_NODES as string[]).includes(key)) return null;
-	return { node: mockNode(key, now), jobs: mockJobsOn(key, now), key: mockNodeKey(key, now) };
+	return { node: mockNode(key, now), jobs: orderJobs(mockJobsOn(key, now)), key: mockNodeKey(key, now) };
 }

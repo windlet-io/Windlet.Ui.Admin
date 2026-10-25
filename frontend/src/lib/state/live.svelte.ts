@@ -1,5 +1,5 @@
 import type { CloudEventEnvelope } from '#lib/apiTypes.js';
-import { applyAdminEvent, EMPTY_FLEET_LIVE, type FleetLive } from '#lib/adminEvents.js';
+import { applyAdminEvent, freshFleetLive, type FleetLive } from '#lib/adminEvents.js';
 import { createSseParser, toEnvelope } from '#lib/sse.js';
 import { reportStreamLost, reportStreamRestored } from './connectivity.svelte';
 import { recheckSession } from './session.svelte';
@@ -8,7 +8,7 @@ const DEFAULT_RETRY_MS = 3000;
 const STREAM_PATH = '/fleet/events';
 
 class Live {
-	fleet = $state.raw<FleetLive>(EMPTY_FLEET_LIVE);
+	fleet = $state.raw<FleetLive>(freshFleetLive());
 	opened = $state(0);
 }
 
@@ -81,5 +81,5 @@ export function disconnectLive(): void {
 	controller?.abort();
 	controller = null;
 	lastEventId = null;
-	live.fleet = { ...EMPTY_FLEET_LIVE, seq: live.fleet.seq };
+	live.fleet = freshFleetLive(live.fleet.seq);
 }

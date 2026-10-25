@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { applyAdminEvent, EMPTY_FLEET_LIVE, foldFleet, parseAdminEvent } from './adminEvents';
+import { applyAdminEvent, freshFleetLive, foldFleet, parseAdminEvent } from './adminEvents';
 import { MOCK_NODE_IDS, MOCK_ORDERS, mockFleet } from './mockFixtures';
 import { buildTimeline } from './mockTimeline';
 
@@ -33,7 +33,7 @@ describe('the scripted admin stream', () => {
 	});
 
 	it('leaves the fleet, folded over its reading, with a node enrolled, one lost from the start, one lost during the stream with its order ended and the finished orders off the cards', () => {
-		const live = timeline.reduce((state, s) => applyAdminEvent(state, s.event), EMPTY_FLEET_LIVE);
+		const live = timeline.reduce((state, s) => applyAdminEvent(state, s.event), freshFleetLive());
 		const folded = foldFleet(mockFleet(T0), live, 0);
 		const by = (id: string) => folded.find((n) => n.node_id === id);
 		expect(by(MOCK_NODE_IDS.enrolling)).toMatchObject({ state: 'up', owner: { kind: 'fleet' } });
