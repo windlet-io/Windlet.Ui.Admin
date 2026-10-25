@@ -10,7 +10,7 @@
 	import OwnerCell from '#lib/components/OwnerCell.svelte';
 	import StatTile from '#lib/components/StatTile.svelte';
 	import { formatDate, formatTime } from '#lib/format.js';
-	import { NODE_STATE_LABEL, occupancy, seenAgo } from '#lib/fleetView.js';
+	import { NODE_STATE_LABEL, nodeOccupancy, seenAgo } from '#lib/fleetView.js';
 	import { OwnResource } from '#lib/loader.svelte.js';
 	import { clock } from '#lib/state/clock.svelte.js';
 	import { live } from '#lib/state/live.svelte.js';
@@ -24,7 +24,7 @@
 	});
 
 	const detail = $derived(res.data ? foldFleetNode(res.data, live.fleet, res.readAt) : null);
-	const occ = $derived(detail ? occupancy(detail.node.devices) : { busy: 0, free: 0 });
+	const occ = $derived(detail ? nodeOccupancy(detail.node) : null);
 </script>
 
 <LoadState loading={res.loading} anonymous={res.anonymous} error={res.error} onretry={() => res.load()} signInBody="The fleet is for the platform's admins." />
@@ -35,7 +35,7 @@
 		<div class="stat-grid">
 			<StatTile label="State" value={NODE_STATE_LABEL[n.state]} sub={`seen ${seenAgo(n.observed_at, clock.now)}`} live={n.state === 'up'} />
 			<StatTile label="Registered" value={formatDate(n.registered_at)} sub={n.driver ? `driver ${n.driver}` : 'no driver reported'} />
-			<StatTile label="Devices busy / free" value={`${occ.busy} / ${occ.free}`} sub="held by an order / open" />
+			<StatTile label="Devices busy / free" value={occ ? `${occ.busy} / ${occ.free}` : '—'} sub={occ ? 'held by an order / open' : 'not known while the node is lost'} />
 			<StatTile label="Orders running" value={String(n.orders.length)} sub="on this node now" live={n.orders.length > 0} />
 		</div>
 

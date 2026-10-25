@@ -86,16 +86,20 @@ export function occupancy(devices: Device[]): Occupancy {
 	return { busy, free: gpus.length - busy };
 }
 
+export function nodeOccupancy(node: FleetNode): Occupancy | null {
+	return node.state === 'lost' ? null : occupancy(node.devices);
+}
+
 export function fleetTotals(nodes: FleetNode[]): { nodes: number; up: number; lost: number; busy: number; free: number; orders: number } {
 	return nodes.reduce(
 		(t, n) => {
-			const o = occupancy(n.devices);
+			const o = nodeOccupancy(n) ?? { busy: 0, free: 0 };
 			return {
 				nodes: t.nodes + 1,
 				up: t.up + (n.state === 'up' ? 1 : 0),
 				lost: t.lost + (n.state === 'lost' ? 1 : 0),
 				busy: t.busy + o.busy,
-				free: t.free + (n.state === 'up' ? o.free : 0),
+				free: t.free + o.free,
 				orders: t.orders + n.orders.length
 			};
 		},

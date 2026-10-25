@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { FleetNode } from './apiTypes';
-import { cardMemoryBytes, elapsedSeconds, fleetTotals, groupDevices, nameOf, occupancy, ownerAccount, ownerLabel, profileOf, seenAgo, sortNodes } from './fleetView';
+import { cardMemoryBytes, elapsedSeconds, fleetTotals, groupDevices, nameOf, nodeOccupancy, occupancy, ownerAccount, ownerLabel, profileOf, seenAgo, sortNodes } from './fleetView';
 import { MIG_INSTANCES, MOCK_NODE_IDS, mockDevices, mockFleet, mockNode } from './mockFixtures';
 
 const NOW = Date.parse('2026-10-26T12:00:00Z');
@@ -51,6 +51,22 @@ describe('occupancy and totals', () => {
 
 	it('totals the fleet, counting free devices only on nodes that are up', () => {
 		expect(fleetTotals(fleet())).toEqual({ nodes: 4, up: 3, lost: 1, busy: 3, free: 3, orders: 3 });
+	});
+});
+
+describe('a lost node', () => {
+	const lostWithBusy = (): FleetNode => ({ ...mockNode('rtx4090', NOW), state: 'lost' });
+
+	it('has no busy or free to show, and an up node has', () => {
+		expect(nodeOccupancy(lostWithBusy())).toBeNull();
+		expect(nodeOccupancy(mockNode('rtx4090', NOW))).toEqual({ busy: 1, free: 0 });
+	});
+
+	it('adds nothing to the busy and free of the fleet, though the devices it last reported were busy', () => {
+		const up = fleetTotals([mockNode('rtx4090', NOW)]);
+		const lost = fleetTotals([lostWithBusy()]);
+		expect(up).toMatchObject({ busy: 1, free: 0 });
+		expect(lost).toMatchObject({ busy: 0, free: 0, lost: 1 });
 	});
 });
 

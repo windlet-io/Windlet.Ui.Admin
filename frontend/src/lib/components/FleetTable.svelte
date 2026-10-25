@@ -1,6 +1,6 @@
 <script lang="ts">
 	import type { FleetNode } from '#lib/apiTypes.js';
-	import { occupancy, seenAgo } from '#lib/fleetView.js';
+	import { nodeOccupancy, seenAgo } from '#lib/fleetView.js';
 	import { nodeHref } from '#lib/navItems.js';
 	import { clock } from '#lib/state/clock.svelte.js';
 	import DeviceSummary from './DeviceSummary.svelte';
@@ -25,14 +25,14 @@
 		</thead>
 		<tbody>
 			{#each nodes as node (node.node_id)}
-				{@const o = occupancy(node.devices)}
+				{@const o = nodeOccupancy(node)}
 				<tr>
 					<td data-label="Node"><a class="mono name" href={nodeHref(node.node_id)}>{node.name}</a></td>
 					<td data-label="Owner"><OwnerCell owner={node.owner} /></td>
 					<td data-label="State"><StateChip state={node.state} /></td>
 					<td data-label="Last seen" class="num">{seenAgo(node.observed_at, clock.now)}</td>
 					<td data-label="Devices"><DeviceSummary devices={node.devices} /></td>
-					<td data-label="Busy / free" class="num right">{o.busy} / {o.free}</td>
+					<td data-label="Busy / free" class="num right">{o ? `${o.busy} / ${o.free}` : '—'}</td>
 					<td data-label="Running orders">
 						{#if node.orders.length === 0}
 							<span class="muted">none</span>
