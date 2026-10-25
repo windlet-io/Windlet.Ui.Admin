@@ -4,10 +4,10 @@
 	import { cardMemoryBytes, groupDevices, NOT_KNOWN_WHILE_LOST, profileOf, readingsCaption } from '#lib/fleetView.js';
 	import { clock } from '#lib/state/clock.svelte.js';
 
-	let { node, readTime }: { node: FleetNode; readTime: number | null } = $props();
+	let { node }: { node: FleetNode } = $props();
 
 	const cards = $derived(groupDevices(node.devices));
-	const caption = $derived(readingsCaption(node, readTime, clock.now));
+	const caption = $derived(readingsCaption(node, clock.now));
 
 	const reading = (value: number | null, unit: string) => (value === null ? '—' : `${value}${unit}`);
 </script>

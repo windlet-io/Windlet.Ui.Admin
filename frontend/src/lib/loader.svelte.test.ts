@@ -247,28 +247,4 @@ describe('OwnResource', () => {
 		await Promise.resolve();
 		expect(calls.fetchOwn).toEqual(['/fleet']);
 	});
-
-	it('takes the time it asked, not the time it was answered, as the time of its read', async () => {
-		vi.useFakeTimers({ toFake: ['Date'] });
-		try {
-			const res = own();
-			vi.setSystemTime(1_000_000);
-			answers.next = () => {
-				vi.setSystemTime(1_005_000);
-				return Promise.resolve({ n: 1 });
-			};
-			await res.load();
-			expect(res.readTime).toBe(1_000_000);
-			vi.setSystemTime(2_000_000);
-			answers.next = () => {
-				vi.setSystemTime(2_007_000);
-				return Promise.resolve({ n: 2 });
-			};
-			await res.refresh();
-			expect(res.readTime).toBe(2_000_000);
-		} finally {
-			vi.useRealTimers();
-		}
-	});
 });
-

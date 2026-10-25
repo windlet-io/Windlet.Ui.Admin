@@ -1,5 +1,5 @@
 import { NODE_PROGRESS_TYPES, type AdminFact } from './adminEvents';
-import type { Device, FleetNode, FleetOrder, FleetOwner, NodeState } from './apiTypes';
+import type { Device, FleetNode, FleetOrder, FleetOwner, LiveOrderPhase, NodeState } from './apiTypes';
 import { formatLocale } from './format';
 
 export const NODE_STATE_LABEL: Record<NodeState, string> = {
@@ -99,20 +99,29 @@ export function knownWhileUp(node: FleetNode): KnownWhileUp | null {
 	return node.state === 'lost' ? null : { occupancy: occupancy(node.devices), orders: node.orders };
 }
 
-export function asOf(readTime: number | null, locale = formatLocale()): string | null {
-	if (readTime === null || readTime <= 0) return null;
-	return `as of ${new Intl.DateTimeFormat(locale, { hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23' }).format(new Date(readTime))}`;
+export function reportedAt(observedAt: string | null, locale = formatLocale()): string | null {
+	if (!observedAt) return null;
+	return `reported ${new Intl.DateTimeFormat(locale, { hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23' }).format(new Date(observedAt))}`;
 }
 
-export function lastSeen(node: Pick<FleetNode, 'state' | 'observed_at'>, now: number): string {
-	if (node.state === 'up') return 'live';
+export function lastSeen(node: Pick<FleetNode, 'state' | 'observed_at'>, now: number, locale?: string): string {
+	if (node.state === 'up') {
+		const reported = reportedAt(node.observed_at, locale);
+		return reported ? `live · ${reported}` : 'live';
+	}
 	if (node.state === 'registered' && node.observed_at === null) return 'not heard yet';
 	return `seen ${seenAgo(node.observed_at, now)}`;
 }
 
-export function readingsCaption(node: Pick<FleetNode, 'state' | 'observed_at' | 'devices'>, readTime: number | null, now: number, locale?: string): string | null {
+export function readingsCaption(node: Pick<FleetNode, 'state' | 'observed_at' | 'devices'>, now: number, locale?: string): string | null {
 	if (node.state === 'lost') return `last reported ${seenAgo(node.observed_at, now)}`;
-	return node.devices.length === 0 ? null : asOf(readTime, locale);
+	return node.devices.length === 0 ? null : reportedAt(node.observed_at, locale);
+}
+
+const ORDER_PHASE_LABEL: Record<LiveOrderPhase, string> = { queued: 'placed', pulling: 'pulling', running: 'running' };
+
+export function orderPhaseLabel(phase: LiveOrderPhase): string {
+	return ORDER_PHASE_LABEL[phase];
 }
 
 const FLEET_FACTS: ReadonlySet<string> = new Set(['JobQueued', 'JobPlaced', 'NodeRegistered', 'NodeStateChanged', ...NODE_PROGRESS_TYPES]);

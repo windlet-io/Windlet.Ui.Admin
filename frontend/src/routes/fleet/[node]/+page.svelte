@@ -49,7 +49,7 @@
 			{#if n.devices.length === 0}
 				<EmptyState title="No device reported" description="Its devices show here once the node reports its first readings." />
 			{:else}
-				<DeviceCards node={n} readTime={res.readTime} />
+				<DeviceCards node={n} />
 			{/if}
 		</ContentCard>
 

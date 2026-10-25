@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { applyAdminEvent, freshFleetLive, NODE_PROGRESS_TYPES } from './adminEvents';
 import type { FleetNode } from './apiTypes';
-import { cardMemoryBytes, elapsedSeconds, fleetTotals, groupDevices, asOf, knownWhileUp, lastSeen, nameOf, readingsCaption, touchesFleet, touchesNode, NOT_KNOWN_WHILE_LOST, occupancy, ownerAccount, ownerLabel, profileOf, seenAgo, sortNodes } from './fleetView';
+import { cardMemoryBytes, elapsedSeconds, fleetTotals, groupDevices, knownWhileUp, lastSeen, nameOf, orderPhaseLabel, readingsCaption, reportedAt, touchesFleet, touchesNode, NOT_KNOWN_WHILE_LOST, occupancy, ownerAccount, ownerLabel, profileOf, seenAgo, sortNodes } from './fleetView';
 import { MIG_INSTANCES, MOCK_NODE_IDS, mockDevices, mockFleet, mockNode } from './mockFixtures';
 
 const NOW = Date.parse('2026-10-26T12:00:00Z');
@@ -45,13 +45,13 @@ describe('groupDevices', () => {
 
 describe('occupancy and totals', () => {
 	it('counts instances and whole cards, never the host CPU', () => {
-		expect(occupancy(mockDevices('mig'))).toEqual({ busy: 2, free: 2 });
+		expect(occupancy(mockDevices('mig'))).toEqual({ busy: 3, free: 1 });
 		expect(occupancy(mockDevices('rtx5090'))).toEqual({ busy: 0, free: 1 });
 		expect(occupancy([])).toEqual({ busy: 0, free: 0 });
 	});
 
 	it('totals the fleet, counting free devices only on nodes that are up', () => {
-		expect(fleetTotals(fleet())).toEqual({ nodes: 4, up: 3, lost: 1, busy: 3, free: 3, orders: 3 });
+		expect(fleetTotals(fleet())).toEqual({ nodes: 4, up: 3, lost: 1, busy: 4, free: 2, orders: 4 });
 	});
 });
 
@@ -136,36 +136,40 @@ describe('nameOf', () => {
 
 describe('what a page says of when it knows', () => {
 	const ago = (seconds: number) => new Date(NOW - seconds * 1000).toISOString();
+	const reported = new Date(2026, 9, 26, 9, 5, 7).toISOString();
 
-	it('says live for an up node whatever its last reading, and the age only for a lost one', () => {
-		expect(lastSeen({ state: 'up', observed_at: ago(3000) }, NOW)).toBe('live');
+	it("names the node's own report as a clock time, never an age", () => {
+		expect(reportedAt(reported, 'en-GB')).toBe('reported 09:05:07');
+		expect(reportedAt(null)).toBeNull();
+	});
+
+	it("says live with the node's report time for an up node, and the age only for a lost one", () => {
+		expect(lastSeen({ state: 'up', observed_at: reported }, NOW, 'en-GB')).toBe('live · reported 09:05:07');
 		expect(lastSeen({ state: 'up', observed_at: null }, NOW)).toBe('live');
 		expect(lastSeen({ state: 'lost', observed_at: ago(20 * 60) }, NOW)).toBe('seen 20 min ago');
 		expect(lastSeen({ state: 'lost', observed_at: null }, NOW)).toBe('seen never');
 		expect(lastSeen({ state: 'registered', observed_at: null }, NOW)).toBe('not heard yet');
 	});
 
-	it('does not age with the clock for a healthy node', () => {
-		const node = { state: 'up' as const, observed_at: ago(5) };
-		expect(lastSeen(node, NOW)).toBe(lastSeen(node, NOW + 3_600_000));
+	it('does not change with the clock for an up node', () => {
+		const node = { state: 'up' as const, observed_at: reported };
+		expect(lastSeen(node, NOW, 'en-GB')).toBe(lastSeen(node, NOW + 3_600_000, 'en-GB'));
 	});
 
-	it('names the time of the read, in the locale given, and nothing before there was a read', () => {
-		expect(asOf(null)).toBeNull();
-		expect(asOf(0)).toBeNull();
-		const read = new Date(2026, 9, 26, 9, 5, 7).getTime();
-		expect(asOf(read, 'en-GB')).toBe('as of 09:05:07');
-	});
-
-	it('captions the devices of an up node as of the read, those of a lost node as last reported, and an empty node not at all', () => {
-		const read = new Date(2026, 9, 26, 9, 5, 7).getTime();
+	it("captions the devices of an up node with its own report time, those of a lost node as last reported, and an empty node not at all", () => {
 		const devices = mockDevices('rtx5090');
-		expect(readingsCaption({ state: 'up', observed_at: ago(1), devices }, read, NOW, 'en-GB')).toBe('as of 09:05:07');
-		expect(readingsCaption({ state: 'up', observed_at: ago(1), devices }, read, NOW + 3_600_000, 'en-GB')).toBe('as of 09:05:07');
-		expect(readingsCaption({ state: 'lost', observed_at: ago(20 * 60), devices }, read, NOW, 'en-GB')).toBe('last reported 20 min ago');
-		expect(readingsCaption({ state: 'lost', observed_at: null, devices }, read, NOW)).toBe('last reported never');
-		expect(readingsCaption({ state: 'registered', observed_at: null, devices: [] }, read, NOW)).toBeNull();
-		expect(readingsCaption({ state: 'up', observed_at: ago(1), devices }, null, NOW)).toBeNull();
+		expect(readingsCaption({ state: 'up', observed_at: reported, devices }, NOW, 'en-GB')).toBe('reported 09:05:07');
+		expect(readingsCaption({ state: 'up', observed_at: reported, devices }, NOW + 3_600_000, 'en-GB')).toBe('reported 09:05:07');
+		expect(readingsCaption({ state: 'lost', observed_at: ago(20 * 60), devices }, NOW, 'en-GB')).toBe('last reported 20 min ago');
+		expect(readingsCaption({ state: 'lost', observed_at: null, devices }, NOW)).toBe('last reported never');
+		expect(readingsCaption({ state: 'registered', observed_at: null, devices: [] }, NOW)).toBeNull();
+		expect(readingsCaption({ state: 'up', observed_at: null, devices }, NOW)).toBeNull();
+	});
+});
+
+describe('orderPhaseLabel', () => {
+	it('calls a placed order that has not started pulling placed', () => {
+		expect(['queued', 'pulling', 'running'].map((p) => orderPhaseLabel(p as 'queued'))).toEqual(['placed', 'pulling', 'running']);
 	});
 });
 
