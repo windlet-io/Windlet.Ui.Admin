@@ -16,7 +16,7 @@ With `MOCK_MODE=true` the server skips Hanko, signs you in as the fixed mock adm
 the app's statement of what the Windlet API must serve to an admin. Against the API, set `MOCK_MODE=false` and
 `WINDLET_API_URL` to its origin, with no path. The server reads the API's `/.well-known/best` and the fleet tenant's
 manifest once, and runs the queries, the commands and the event stream at the endpoints they name, each with the
-header `x-scope: admin` and the admin's Hanko session as a bearer.
+admin's Hanko session as a bearer; the API takes the admin lane from that credential.
 
 On Windows, `scripts/gate.sh all` cannot load the `.svelte.test.ts` files (vite's module runner), so the gate's
 check, test and build run in a `node:24` container from what is committed, and the image step on the host, all from

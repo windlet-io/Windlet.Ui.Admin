@@ -31,13 +31,8 @@ export async function fetchTyped<T>(fetchFn: typeof fetch, url: string, options?
 
 export type AuthEvent = { cookies: { get(name: string): string | undefined } };
 
-export const ADMIN_SCOPE_HEADER = 'x-scope';
-
-export const ADMIN_SCOPE = 'admin';
-
 export function withSession(event: AuthEvent, init?: HeadersInit): Headers {
 	const headers = new Headers(init ?? {});
-	headers.set(ADMIN_SCOPE_HEADER, ADMIN_SCOPE);
 	const jwt = event.cookies.get('hanko') ?? '';
 	if (jwt) headers.set('Authorization', `Bearer ${jwt}`);
 	return headers;

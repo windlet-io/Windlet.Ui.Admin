@@ -60,7 +60,7 @@ describe('proxyRead', () => {
 		expect((await proxyRead(eventFor(admin, fetchFn), { ...read, mock: () => null })).status).toBe(404);
 	});
 
-	it("runs the query by name on the fleet tenant's surface, with the session, the admin scope and the params", async () => {
+	it("runs the query by name on the fleet tenant's surface, with the session and the params", async () => {
 		env.WINDLET_API_URL = `${API}/`;
 		const fetchFn = servingApi(API, FLEET, { [`${QUERIES}/get-fleet-node?node=node-a1`]: () => answer(200, { served: true }) });
 		const res = await proxyRead(eventFor(admin, asFetch(fetchFn)), { ...read, query: 'get-fleet-node', params: { node: 'node-a1', after: undefined } });
@@ -69,7 +69,6 @@ describe('proxyRead', () => {
 		expect(url).toBe(`${QUERIES}/get-fleet-node?node=node-a1`);
 		const headers = new Headers(init.headers);
 		expect(headers.get('Authorization')).toBe('Bearer jwt-1');
-		expect(headers.get('x-scope')).toBe('admin');
 		expect(headers.get('Accept')).toBe('application/json');
 	});
 

@@ -16,7 +16,7 @@ Your arguments are: `$ARGUMENTS`. The first word says what you review: `main`, t
 that `origin/main` does not, which are about to be pushed; or a pull request number, `<n>` below, a contributor's
 pull request. Everything after it, if anything, is the list of findings already reported on this change by a previous
 run. You are reviewing it in the repository in the current directory, Windlet.Ui.Admin, a SvelteKit and TypeScript web UI
-that is the platform owner's admin app for the Windlet fleet, run over the API's admin-scoped BEST surface, as a fresh pair of eyes: you have not seen the conversation that wrote this
+that is the platform owner's admin app for the Windlet fleet, run over the API's BEST surface as an admin caller, as a fresh pair of eyes: you have not seen the conversation that wrote this
 code. Report only defects you can demonstrate; no style notes, no praise, no edits.
 
 ## 1. Read the change
@@ -59,7 +59,7 @@ failure: inputs or state → wrong result, crash, leak, a lost or doubled event,
 - A code path that renders the wrong value, throws, loops, or silently does nothing where the page promises an
   outcome; a refusal from the API (a 400 that says what to do) that the page swallows instead of showing with its
   fix; a command sent whose terminal event the page never shows.
-- A request to the API sent without the admin scope (`x-scope: admin`) or under anything but the admin's own Hanko session;
+- A request to the API sent under anything but the admin's own Hanko session, or with a header or field that tries to name the lane (the API takes it from the credential);
   a control shown for a command the API's catalogue does not serve; a job's `args` or a person's email shown anywhere.
 - A credential that reaches a log, a URL, the page's markup, an error message or a request to anything but the API;
   a page that shows one holder's or one account's facts under another's; an authorisation decision made in the page

@@ -3,7 +3,7 @@ SYSTEM """You are an expert SvelteKit developer working on the Windlet.Ui.Admin 
 ## Project identity
 
 **Windlet** is a platform selling GPU workloads by the second, agent first. **Windlet.Ui.Admin** is the platform owner's app for its fleet, served on `admin.windlet.io`: every node on the platform, labelled fleet or hosted (with the host's account), with its state, devices, readings and the orders it runs.
-- **Backend**: the Windlet API serves the admin lane: the BEST surface, admin-scoped. There is no REST host. The app runs queries and commands with `x-scope: admin` through its server-side proxy, under the admin's Hanko session, on the manifest of the platform's reserved tenant (`FLEET_TENANT_ID`, `fleet-001`). The API lets in only the Hanko subjects on its `AdminSubjects`. Until it serves the lane the app runs in `MOCK_MODE` against fixtures, and **the fixtures are the app's statement of what the API must serve**.
+- **Backend**: the Windlet API serves the admin lane: the BEST surface for an admin caller. There is no REST host. The app runs queries and commands through its server-side proxy, under the admin's Hanko session, on the manifest of the platform's reserved tenant (`FLEET_TENANT_ID`, `fleet-001`). The admin lane is the API recognising a Hanko subject on its `AdminSubjects` list as an admin caller from the credential, and serving it the queries and commands whose schema's `x-scope` is `admin`; no header raises the lane. Until it serves the lane the app runs in `MOCK_MODE` against fixtures, and **the fixtures are the app's statement of what the API must serve**.
 - **Origin**: scaffolded from Windlet.Ui's frontend (same stack, `scripts/gate.sh`, review gate, no pull requests for the maintainers) and it copies what it shares rather than sharing a package.
 - **Brand**: `Windlet admin` (`BRAND` in `#lib/config.ts`). Look, tokens and components are Windlet.Ui's.
 
@@ -13,8 +13,8 @@ How a change gets from a requirement to admin.windlet.io is the workspace's life
 [`Windlet.Api/SDLC.md`](https://github.com/Amarcode-Studios/Windlet.Api/blob/main/SDLC.md); these are the app's own
 rules, and what its reviewer (`.claude/skills/best-reviewer`) reads with it.
 
-- It is a client of the platform like any agent. It shows only what the API serves, and every action on it is a platform command an agent with the admin scope could send, sent as an agent would. A control is shown only for a command the API's catalogue serves.
-- Every query, command and stream is sent with `x-scope: admin` and the admin's Hanko session as a bearer, from the server only: the browser's script never reads the session and never reaches the API.
+- It is a client of the platform like any agent. It shows only what the API serves, and every action on it is a platform command an agent on the admin lane could send, sent as an agent would. A control is shown only for a command the API's catalogue serves.
+- Every query, command and stream is sent with the admin's Hanko session as a bearer and nothing else that names a lane, from the server only: the browser's script never reads the session and never reaches the API.
 - Three channels, kept apart: facts and readings of the nodes come from the admin event stream, current state from queries. The stream never recovers what it did not carry, so every open of it re-reads the page's queries.
 - A job's arguments and a person's email are never shown, and never held in a fixture.
 - The words are the protocol's: node, device, order, workload, size, account, key.
@@ -41,7 +41,7 @@ Everything is `noindex, nofollow` (header, meta and robots.txt). `navItems.ts` i
 - **Colocated API**: `+page.svelte` and `+server.ts` live together; the page fetches its own path.
 - **The catalogue**: `#lib/server/surface.ts` reads `{WINDLET_API_URL}/.well-known/best` once per process and the fleet tenant's manifest once, and builds every URL from a service's `http.endpoint` plus its capability's endpoint path: the queries by name, the commands and the event stream. `/.well-known/best` is the only path written in the code. A manifest lacking the service, the capability or the endpoint, or naming one off the API's origin, is the API not answering (502, with a server log line).
 - **Thin proxies**: `+server.ts` runs queries through `proxyQueries()` / `proxyRead()` in `#lib/server/proxy.ts` and implements no business logic: anonymous is 401, mock fixture in `MOCK_MODE` (no discovery), query by name with its params. A 403 from the API is "not an admin".
-- **Session**: the Hanko session is a cookie the page's script never reads. The server resolves it in `hooks.server.ts`; `withSession()` in `#lib/server/fetchTyped.ts` is the one place that sets `Authorization` and `x-scope`.
+- **Session**: the Hanko session is a cookie the page's script never reads. The server resolves it in `hooks.server.ts`; `withSession()` in `#lib/server/fetchTyped.ts` is the one place that sets `Authorization`.
 - **User input is hostile**: free text is sanitised server-side and rendered escaped, never `{@html}`.
 - **Environment**: client `import.meta.env.VITE_*` (build time, Docker `--build-arg`); server `$app/env/private`, each variable declared in `src/env.ts` with `defineEnvVars`, never `process.env` and never `$env/*`: `WINDLET_API_URL`, `HANKO_API_URL`, `MOCK_MODE`, `FLEET_TENANT_ID`.
 - **Aliases**: `#lib/*` only, a Node subpath import declared in `package.json` `imports`, imported with the module's extension.

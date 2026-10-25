@@ -59,7 +59,7 @@ describe('proxyEventStream', () => {
 		expect(fetchFn).not.toHaveBeenCalled();
 	});
 
-	it("relays the fleet tenant's stream, found in its manifest, with the session, the admin scope and the resume point", async () => {
+	it("relays the fleet tenant's stream, found in its manifest, with the session and the resume point", async () => {
 		env.WINDLET_API_URL = API;
 		const body = new ReadableStream<Uint8Array>({
 			start(c) {
@@ -75,7 +75,6 @@ describe('proxyEventStream', () => {
 		expect(url).toBe(STREAM);
 		const headers = new Headers(init.headers);
 		expect(headers.get('Authorization')).toBe('Bearer jwt-1');
-		expect(headers.get('x-scope')).toBe('admin');
 		expect(headers.get('Last-Event-ID')).toBe('6');
 	});
 

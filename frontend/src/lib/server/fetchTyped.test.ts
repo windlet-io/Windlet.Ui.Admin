@@ -5,32 +5,27 @@ const signedIn = { cookies: { get: (name: string) => (name === 'hanko' ? 'jwt-1'
 const signedOut = { cookies: { get: () => undefined } };
 
 describe('withSession', () => {
-	it("sends the admin's Hanko session as a bearer and asks for the admin scope", () => {
+	it("sends the admin's Hanko session as a bearer and keeps what the caller asked for", () => {
 		const headers = withSession(signedIn, { Accept: 'text/event-stream' });
 		expect(headers.get('Authorization')).toBe('Bearer jwt-1');
-		expect(headers.get('x-scope')).toBe('admin');
 		expect(headers.get('Accept')).toBe('text/event-stream');
 	});
 
-	it('asks for the admin scope even with no session, and sends no bearer', () => {
+	it('sends no bearer with no session, and names no lane', () => {
 		const headers = withSession(signedOut);
 		expect(headers.get('Authorization')).toBeNull();
-		expect(headers.get('x-scope')).toBe('admin');
-	});
-
-	it('lets no caller name another scope', () => {
-		expect(withSession(signedIn, { 'x-scope': 'tenant' }).get('x-scope')).toBe('admin');
+		expect([...headers.keys()]).toEqual([]);
 	});
 });
 
 describe('fetchRemoteApiWithAuth', () => {
-	it('sends the session and the scope on every request, and reads the answer as JSON', async () => {
+	it('sends the session on every request, and reads the answer as JSON', async () => {
 		const fetchFn = vi.fn(async () => new Response(JSON.stringify({ nodes: [] }), { status: 200 }));
 		const body = await fetchRemoteApiWithAuth<{ nodes: unknown[] }>(signedIn, fetchFn as unknown as typeof fetch, 'https://api.example/q');
 		expect(body).toEqual({ nodes: [] });
 		const [, init] = fetchFn.mock.calls[0] as unknown as [string, RequestInit];
 		const headers = new Headers(init.headers);
-		expect(headers.get('x-scope')).toBe('admin');
+		expect([...headers.keys()].sort()).toEqual(['accept', 'authorization']);
 		expect(headers.get('Authorization')).toBe('Bearer jwt-1');
 		expect(headers.get('Accept')).toBe('application/json');
 	});
