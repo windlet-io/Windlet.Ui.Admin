@@ -31,8 +31,12 @@ export async function fetchTyped<T>(fetchFn: typeof fetch, url: string, options?
 
 export type AuthEvent = { cookies: { get(name: string): string | undefined } };
 
+const LANE_HEADER = /^x-(scope|lane)/i;
+
 export function withSession(event: AuthEvent, init?: HeadersInit): Headers {
 	const headers = new Headers(init ?? {});
+	headers.delete('Authorization');
+	for (const name of [...headers.keys()]) if (LANE_HEADER.test(name)) headers.delete(name);
 	const jwt = event.cookies.get('hanko') ?? '';
 	if (jwt) headers.set('Authorization', `Bearer ${jwt}`);
 	return headers;

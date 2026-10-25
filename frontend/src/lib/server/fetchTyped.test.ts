@@ -11,6 +11,18 @@ describe('withSession', () => {
 		expect(headers.get('Accept')).toBe('text/event-stream');
 	});
 
+	it('is the one that names the caller: it drops any Authorization and any lane header the caller supplied, then sets the bearer from the cookie', () => {
+		const supplied = { Authorization: 'Bearer someone-else', 'X-Scope': 'admin', 'x-lane': 'admin', Accept: 'application/json' };
+		const headers = withSession(signedIn, supplied);
+		expect(headers.get('Authorization')).toBe('Bearer jwt-1');
+		expect([...headers.keys()].sort()).toEqual(['accept', 'authorization']);
+	});
+
+	it('sends nothing as the caller with no session, whatever the caller supplied', () => {
+		const headers = withSession(signedOut, { Authorization: 'Bearer someone-else', 'x-scope': 'admin' });
+		expect([...headers.keys()]).toEqual([]);
+	});
+
 	it('sends no bearer with no session, and names no lane', () => {
 		const headers = withSession(signedOut);
 		expect(headers.get('Authorization')).toBeNull();
