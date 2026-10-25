@@ -26,13 +26,15 @@ rules, and what its reviewer (`.claude/skills/best-reviewer`) reads with it.
 ```
 /                                   resolves the session: signed in, to /fleet; otherwise the sign-in prompt (noindex)
 /session                            GET: { isAuthenticated, subject?, userEmail?, mockMode } from locals
-/fleet                              the fleet's home page
+/fleet                              the fleet's home page; GET (not a navigation): { nodes } from get-fleet
+/fleet/[node]                       GET: one node's page from get-fleet-node, by the node's id
+/fleet/events                       GET: the admin event stream (SSE), proxied
 /logout                             Hanko logout, full reload to /
 /healthz                            liveness, never touches Hanko or the API
 /api/health                         { ok } for the connectivity probe: pings the API origin's /healthz (always ok in MOCK_MODE)
 ```
 
-Everything is `noindex, nofollow` (header, meta and robots.txt). `navItems.ts` is the one list of the rail (desktop) and the bottom nav (phone). A deep page gets the breadcrumb and ContextNav's "< Back"; node names are validated by `^[a-z0-9][a-z0-9-]{0,63}$` before any call.
+Everything is `noindex, nofollow` (header, meta and robots.txt). `navItems.ts` is the one list of the rail (desktop) and the bottom nav (phone). A deep page gets the breadcrumb and ContextNav's "< Back"; a node is addressed by its id (a node name is unique only in its account), validated by `^[A-Za-z0-9][A-Za-z0-9-]{0,63}$` before any call.
 
 ## Architecture patterns (copied from Windlet.Ui, keep them)
 
@@ -46,13 +48,17 @@ Everything is `noindex, nofollow` (header, meta and robots.txt). `navItems.ts` i
 
 ## Mock mode
 
-`MOCK_MODE=true` bypasses Hanko in `hooks.server.ts` with a fixed admin (`MOCK_USER`), serves `#lib/server/mockData.ts` from every server route, and the root layout's `mockMode` shows a "Mock" chip.
+`MOCK_MODE=true` bypasses Hanko in `hooks.server.ts` with a fixed admin (`MOCK_USER`), serves `#lib/server/mockData.ts` (built from `#lib/mockFixtures.ts`: a fleet node with a MIG card and its instances, another fleet node, a hosted node with its host account, a node lost, running and ended jobs, all with made-up names) from every server route, and replays `#lib/mockTimeline.ts` on the events route as the same SSE frames, honouring `Last-Event-ID`; the header's `mockMode` shows a "Mock" chip. Fixtures never hold a real node name, a key, an account of a real person, an address, or a job's arguments or an email.
+
+## Read-model contract (`src/lib/apiTypes.ts`)
+
+`FleetNode` (`node_id`, `name`, `owner` fleet or hosted with its account, `state`, `driver`, `registered_at`, `observed_at`, `devices` as the node reported them, `orders` it runs), `FleetNodeDetail` (`node`, `jobs`, `key`) and the admin events (`#lib/adminEvents.ts`: the account stream's job facts and `NodeStateChanged` with `account` and `node_id` added, `NodeRegistered`, `NodeReadingsReported`). The fold (`foldFleet`, `foldFleetNode`) lays only what arrived after the page's reading over it, by sequence, so a reconnect never replays what the reading holds. The shapes are proposed on spec#129; the API builds them and the fixtures are amended with them.
 
 ## Project structure
 
 - Stack: SvelteKit 3, Vite 8, Svelte 5, adapter-node 6, TypeScript 6, Node 24. Configuration is the `sveltekit({ … })` plugin's options in `vite.config.ts`; there is no `svelte.config.js`. The dev server is on 5184 (`strictPort`).
-- `src/routes/`: `/`, `/fleet`, `/session`, `/logout`, `/healthz`, `/api/health`; `fleet/+layout.svelte` is the shell and session flow.
-- `src/lib/components/`, `src/lib/state/` (rune modules: session, connectivity, theme, auth drawer), `src/lib/server/` (`fetchTyped`, `surface`, `proxy`, `mockData`, `utils`), `src/lib/` (`navItems`, `format`, `ids`, `fetchOwn`, `config`).
+- `src/routes/`: `/`, `/fleet`, `/fleet/[node]`, `/fleet/events`, `/session`, `/logout`, `/healthz`, `/api/health`; `fleet/+layout.svelte` is the shell and session flow.
+- `src/lib/components/`, `src/lib/state/` (rune modules: session, connectivity, theme, auth drawer), `src/lib/server/` (`fetchTyped`, `surface`, `proxy`, `reads`, `stream`, `mockData`, `mockStream`, `utils`), `src/lib/` (`apiTypes`, `adminEvents`, `sse`, `mockFixtures`, `mockTimeline`, `navItems`, `format`, `ids`, `fetchOwn`, `config`).
 
 ## Layout
 

@@ -1,0 +1,107 @@
+export type ComputeApi = 'cuda' | 'rocm' | 'one-api' | 'metal' | 'vulkan' | 'cpu';
+
+export interface Compute {
+	api: ComputeApi | string;
+	version?: string;
+}
+
+export interface DeviceAvailability {
+	state: 'free' | 'busy';
+	until?: string;
+	reason?: string;
+}
+
+export type Isolation = 'process' | 'container' | 'user-namespace' | 'vm';
+
+export interface Device {
+	id: string;
+	vendor: string;
+	name: string;
+	memory: { total_bytes: number; free_bytes: number };
+	compute: Compute[];
+	temperature_c: number | null;
+	power_w: number | null;
+	utilisation_pct: number | null;
+	slicing?: 'none' | 'mig';
+	isolation?: Isolation;
+	availability?: DeviceAvailability;
+}
+
+export type NodeState = 'registered' | 'up' | 'lost';
+
+export type FleetOwner = { kind: 'fleet' } | { kind: 'hosted'; account: string };
+
+export type LiveOrderPhase = 'pulling' | 'running';
+
+export interface FleetOrder {
+	order: string;
+	account: string;
+	size: string | null;
+	phase: LiveOrderPhase;
+	device: string | null;
+	started_at: string | null;
+}
+
+export interface FleetNode {
+	node_id: string;
+	name: string;
+	owner: FleetOwner;
+	state: NodeState;
+	driver: string | null;
+	registered_at: string;
+	observed_at: string | null;
+	devices: Device[];
+	orders: FleetOrder[];
+}
+
+export interface FleetNodes {
+	nodes: FleetNode[];
+}
+
+export type JobPhase = 'queued' | 'pulling' | 'running' | 'ended';
+
+export type JobOutcome = 'finished' | 'failed' | 'stopped' | 'lost';
+
+export interface FleetJob {
+	order: string;
+	account: string;
+	size: string | null;
+	phase: JobPhase;
+	device: string | null;
+	image: string | null;
+	queued_at: string;
+	placed_at: string | null;
+	started_at: string | null;
+	ended_at: string | null;
+	outcome: JobOutcome | null;
+	reason: string | null;
+}
+
+export interface NodeKey {
+	label: string;
+	created_at: string | null;
+	last_used_at: string | null;
+	revoked_at: string | null;
+}
+
+export interface FleetNodeDetail {
+	node: FleetNode;
+	jobs: FleetJob[];
+	key: NodeKey | null;
+}
+
+export interface Receipt {
+	size: string;
+	price_per_second: number;
+	currency: string;
+}
+
+export interface CloudEventEnvelope {
+	id: string;
+	type: string;
+	time: string;
+	source?: string;
+	subject?: string;
+	correlationid?: string;
+	data: Record<string, unknown>;
+}

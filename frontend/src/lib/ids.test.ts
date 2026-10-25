@@ -1,19 +1,14 @@
 import { describe, expect, it } from 'vitest';
-import { isNodeName, isOrderId } from './ids';
+import { isNodeId } from './ids';
 
 describe('ids', () => {
-	it('takes a node name in the protocol name shape', () => {
-		expect(isNodeName('node-a1')).toBe(true);
-		expect(isNodeName('fleet-a100-1')).toBe(true);
-		expect(isNodeName('Node-A1')).toBe(false);
-		expect(isNodeName('-node')).toBe(false);
-		expect(isNodeName('../etc')).toBe(false);
-	});
-
-	it('takes an order id as a token of the backend', () => {
-		expect(isOrderId('0f3c1a9e-1111-4222-8333-444455556666')).toBe(true);
-		expect(isOrderId('')).toBe(false);
-		expect(isOrderId('../etc')).toBe(false);
-		expect(isOrderId('a'.repeat(65))).toBe(false);
+	it("takes a node id as the market's token for a node, never a name", () => {
+		expect(isNodeId('00000000-0000-4000-8000-0000000001a1')).toBe(true);
+		expect(isNodeId('fleet-a100-1')).toBe(true);
+		expect(isNodeId('')).toBe(false);
+		expect(isNodeId('../etc')).toBe(false);
+		expect(isNodeId('a/b')).toBe(false);
+		expect(isNodeId('a'.repeat(65))).toBe(false);
+		expect(isNodeId(undefined)).toBe(false);
 	});
 });
