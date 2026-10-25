@@ -2,9 +2,10 @@ import type { CloudEventEnvelope } from '#lib/apiTypes.js';
 import { applyAdminEvent, freshFleetLive, type FleetLive } from '#lib/adminEvents.js';
 import { createSseParser, toEnvelope } from '#lib/sse.js';
 import { reportStreamLost, reportStreamRestored } from './connectivity.svelte';
-import { recheckSession } from './session.svelte';
+import { recheckSession, session } from './session.svelte';
 
 const DEFAULT_RETRY_MS = 3000;
+const MAX_RETRY_MS = 60_000;
 const STREAM_PATH = '/fleet/events';
 
 class Live {
@@ -22,34 +23,39 @@ export function receive(envelope: CloudEventEnvelope): void {
 	if (next !== live.fleet) live.fleet = next;
 }
 
-function wait(ms: number, signal: AbortSignal): Promise<void> {
+export function retryDelay(retryMs: number, failures: number): number {
+	return Math.min(MAX_RETRY_MS, retryMs * 2 ** Math.min(failures, 10));
+}
+
+export function wait(ms: number, signal: AbortSignal): Promise<void> {
 	return new Promise((resolve) => {
-		const timer = setTimeout(resolve, ms);
-		signal.addEventListener(
-			'abort',
-			() => {
-				clearTimeout(timer);
-				resolve();
-			},
-			{ once: true }
-		);
+		const done = () => {
+			clearTimeout(timer);
+			signal.removeEventListener('abort', done);
+			resolve();
+		};
+		const timer = setTimeout(done, ms);
+		signal.addEventListener('abort', done, { once: true });
 	});
+}
+
+async function sessionGone(): Promise<boolean> {
+	await recheckSession();
+	return session.expired;
 }
 
 async function run(signal: AbortSignal): Promise<void> {
 	let retry = DEFAULT_RETRY_MS;
+	let failures = 0;
 	while (!signal.aborted) {
 		try {
 			const headers: Record<string, string> = { Accept: 'text/event-stream' };
 			if (lastEventId) headers['Last-Event-ID'] = lastEventId;
 			const res = await fetch(STREAM_PATH, { headers, cache: 'no-store', credentials: 'include', signal });
-			if (res.status === 401) {
-				void recheckSession();
-				return;
-			}
-			if (res.status === 403) return;
+			if (res.status === 401 && (await sessionGone())) return;
 			if (res.ok && res.body && (res.headers.get('content-type') ?? '').includes('text/event-stream')) {
 				reportStreamRestored();
+				failures = 0;
 				live.opened += 1;
 				const parser = createSseParser();
 				const reader = res.body.pipeThrough(new TextDecoderStream()).getReader();
@@ -70,7 +76,8 @@ async function run(signal: AbortSignal): Promise<void> {
 		}
 		if (signal.aborted) return;
 		reportStreamLost();
-		await wait(retry, signal);
+		await wait(retryDelay(retry, failures), signal);
+		failures += 1;
 	}
 }
 

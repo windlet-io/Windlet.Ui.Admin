@@ -1,15 +1,20 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-const calls = vi.hoisted(() => ({ recheck: 0 }));
+const calls = vi.hoisted(() => ({ recheck: 0, expired: false }));
 
 vi.mock('./session.svelte', () => ({
+	session: {
+		get expired() {
+			return calls.expired;
+		}
+	},
 	recheckSession: () => {
 		calls.recheck += 1;
 		return Promise.resolve();
 	}
 }));
 
-const { connectLive, disconnectLive, live } = await import('./live.svelte');
+const { connectLive, disconnectLive, live, retryDelay, wait } = await import('./live.svelte');
 const { connectivity, reportStreamRestored } = await import('./connectivity.svelte');
 const { formatSseFrame } = await import('#lib/sse.js');
 
@@ -26,6 +31,18 @@ function stream(text: string): Response {
 	return new Response(body, { status: 200, headers: { 'Content-Type': 'text/event-stream' } });
 }
 
+const held = () =>
+	Promise.resolve(
+		new Response(
+			new ReadableStream<Uint8Array>({
+				start(c) {
+					c.enqueue(new TextEncoder().encode('retry: 1\n\n'));
+				}
+			}),
+			{ status: 200, headers: { 'Content-Type': 'text/event-stream' } }
+		)
+	);
+
 const forever = () => new Promise<Response>(() => {});
 
 function serving(answers: (() => Promise<Response>)[]) {
@@ -37,6 +54,7 @@ function serving(answers: (() => Promise<Response>)[]) {
 
 beforeEach(() => {
 	calls.recheck = 0;
+	calls.expired = false;
 	reportStreamRestored();
 });
 
@@ -44,6 +62,7 @@ afterEach(() => {
 	disconnectLive();
 	vi.unstubAllGlobals();
 	vi.restoreAllMocks();
+	vi.useRealTimers();
 });
 
 describe('the live stream', () => {
@@ -97,18 +116,41 @@ describe('the live stream', () => {
 		expect(live.fleet.facts.map((f) => f.seq)).toEqual([before + 3]);
 	});
 
-	it('does not loop on a 403, and reports no loss of the stream', async () => {
-		const fetch = serving([() => Promise.resolve(new Response(null, { status: 403 })), forever]);
+	it('reports the stream lost on a 403 and tries again with a longer wait each time, up to a cap', async () => {
+		vi.useFakeTimers();
+		const fetch = serving([() => Promise.resolve(new Response(null, { status: 403 })), () => Promise.resolve(new Response(null, { status: 403 })), () => Promise.resolve(new Response(null, { status: 403 })), forever]);
 		connectLive();
-		await vi.waitFor(() => expect(fetch).toHaveBeenCalledTimes(1));
-		await new Promise((r) => setTimeout(r, 30));
+		await vi.advanceTimersByTimeAsync(0);
 		expect(fetch).toHaveBeenCalledTimes(1);
-		expect(connectivity.stream).toBe(false);
+		expect(connectivity.stream).toBe(true);
+		await vi.advanceTimersByTimeAsync(2999);
+		expect(fetch).toHaveBeenCalledTimes(1);
+		await vi.advanceTimersByTimeAsync(1);
+		expect(fetch).toHaveBeenCalledTimes(2);
+		await vi.advanceTimersByTimeAsync(5999);
+		expect(fetch).toHaveBeenCalledTimes(2);
+		await vi.advanceTimersByTimeAsync(1);
+		expect(fetch).toHaveBeenCalledTimes(3);
 		expect(calls.recheck).toBe(0);
 	});
 
-	it('checks the session once on a 401, stops, and reports no loss of the stream', async () => {
+	it('on a 401 with the session still good, reports the stream lost and keeps trying', async () => {
+		vi.useFakeTimers();
+		const fetch = serving([() => Promise.resolve(new Response(null, { status: 401 })), held, forever]);
+		const before = live.opened;
+		connectLive();
+		await vi.advanceTimersByTimeAsync(0);
+		expect(calls.recheck).toBe(1);
+		expect(connectivity.stream).toBe(true);
+		await vi.advanceTimersByTimeAsync(3000);
+		expect(fetch).toHaveBeenCalledTimes(2);
+		expect(live.opened).toBe(before + 1);
+		expect(connectivity.stream).toBe(false);
+	});
+
+	it('on a 401 with the session gone, stops and reports no loss, so signing in is what starts it again', async () => {
 		const fetch = serving([() => Promise.resolve(new Response(null, { status: 401 })), forever]);
+		calls.expired = true;
 		connectLive();
 		await vi.waitFor(() => expect(calls.recheck).toBe(1));
 		await new Promise((r) => setTimeout(r, 30));
@@ -116,11 +158,13 @@ describe('the live stream', () => {
 		expect(connectivity.stream).toBe(false);
 	});
 
-	it('can be connected again once a refusal stopped it', async () => {
+	it('can be connected again once a gone session stopped it', async () => {
 		const fetch = serving([() => Promise.resolve(new Response(null, { status: 401 })), () => Promise.resolve(stream('retry: 1\n\n')), forever]);
+		calls.expired = true;
 		connectLive();
 		await vi.waitFor(() => expect(calls.recheck).toBe(1));
 		await new Promise((r) => setTimeout(r, 10));
+		calls.expired = false;
 		const before = live.opened;
 		connectLive();
 		await vi.waitFor(() => expect(live.opened).toBe(before + 1));
@@ -133,5 +177,32 @@ describe('the live stream', () => {
 		connectLive();
 		await vi.waitFor(() => expect(connectivity.stream).toBe(true));
 		expect(fetch).toHaveBeenCalledTimes(1);
+	});
+});
+
+describe('retryDelay', () => {
+	it('doubles the wait with each failure in a row and never passes a minute', () => {
+		expect([0, 1, 2, 3].map((n) => retryDelay(3000, n))).toEqual([3000, 6000, 12_000, 24_000]);
+		expect(retryDelay(3000, 5)).toBe(60_000);
+		expect(retryDelay(3000, 500)).toBe(60_000);
+	});
+});
+
+describe('wait', () => {
+	it('lets go of its abort listener when the timer fires, and of its timer when aborted', async () => {
+		vi.useFakeTimers();
+		const signal = new AbortController().signal;
+		const removed = vi.spyOn(signal, 'removeEventListener');
+		const added = vi.spyOn(signal, 'addEventListener');
+		const done = wait(100, signal);
+		await vi.advanceTimersByTimeAsync(100);
+		await done;
+		expect(added).toHaveBeenCalledTimes(1);
+		expect(removed).toHaveBeenCalledWith('abort', added.mock.calls[0]![1]);
+		const controller = new AbortController();
+		const aborted = wait(60_000, controller.signal);
+		controller.abort();
+		await aborted;
+		expect(vi.getTimerCount()).toBe(0);
 	});
 });
