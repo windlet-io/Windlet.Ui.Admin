@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { FleetNode } from './apiTypes';
-import { cardMemoryBytes, elapsedSeconds, fleetTotals, groupDevices, nameOf, nodeOccupancy, occupancy, ownerAccount, ownerLabel, profileOf, seenAgo, sortNodes } from './fleetView';
+import { cardMemoryBytes, elapsedSeconds, fleetTotals, groupDevices, nameOf, nodeOccupancy, occupancy, runningOrders, ownerAccount, ownerLabel, profileOf, seenAgo, sortNodes } from './fleetView';
 import { MIG_INSTANCES, MOCK_NODE_IDS, mockDevices, mockFleet, mockNode } from './mockFixtures';
 
 const NOW = Date.parse('2026-10-26T12:00:00Z');
@@ -66,7 +66,10 @@ describe('a lost node', () => {
 		const up = fleetTotals([mockNode('rtx4090', NOW)]);
 		const lost = fleetTotals([lostWithBusy()]);
 		expect(up).toMatchObject({ busy: 1, free: 0 });
-		expect(lost).toMatchObject({ busy: 0, free: 0, lost: 1 });
+		expect(lost).toMatchObject({ busy: 0, free: 0, lost: 1, orders: 0 });
+		expect(up.orders).toBe(1);
+		expect(runningOrders(lostWithBusy())).toEqual([]);
+		expect(runningOrders(mockNode('rtx4090', NOW))).toHaveLength(1);
 	});
 });
 

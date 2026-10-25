@@ -90,6 +90,10 @@ export function nodeOccupancy(node: FleetNode): Occupancy | null {
 	return node.state === 'lost' ? null : occupancy(node.devices);
 }
 
+export function runningOrders(node: FleetNode): FleetNode['orders'] {
+	return node.state === 'lost' ? [] : node.orders;
+}
+
 export function fleetTotals(nodes: FleetNode[]): { nodes: number; up: number; lost: number; busy: number; free: number; orders: number } {
 	return nodes.reduce(
 		(t, n) => {
@@ -100,7 +104,7 @@ export function fleetTotals(nodes: FleetNode[]): { nodes: number; up: number; lo
 				lost: t.lost + (n.state === 'lost' ? 1 : 0),
 				busy: t.busy + o.busy,
 				free: t.free + o.free,
-				orders: t.orders + n.orders.length
+				orders: t.orders + runningOrders(n).length
 			};
 		},
 		{ nodes: 0, up: 0, lost: 0, busy: 0, free: 0, orders: 0 }

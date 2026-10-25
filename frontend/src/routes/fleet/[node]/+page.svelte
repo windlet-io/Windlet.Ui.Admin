@@ -10,7 +10,7 @@
 	import OwnerCell from '#lib/components/OwnerCell.svelte';
 	import StatTile from '#lib/components/StatTile.svelte';
 	import { formatDate, formatTime } from '#lib/format.js';
-	import { NODE_STATE_LABEL, nodeOccupancy, seenAgo } from '#lib/fleetView.js';
+	import { NODE_STATE_LABEL, nodeOccupancy, runningOrders, seenAgo } from '#lib/fleetView.js';
 	import { OwnResource } from '#lib/loader.svelte.js';
 	import { clock } from '#lib/state/clock.svelte.js';
 	import { live } from '#lib/state/live.svelte.js';
@@ -36,7 +36,7 @@
 			<StatTile label="State" value={NODE_STATE_LABEL[n.state]} sub={`seen ${seenAgo(n.observed_at, clock.now)}`} live={n.state === 'up'} />
 			<StatTile label="Registered" value={formatDate(n.registered_at)} sub={n.driver ? `driver ${n.driver}` : 'no driver reported'} />
 			<StatTile label="Devices busy / free" value={occ ? `${occ.busy} / ${occ.free}` : '—'} sub={occ ? 'held by an order / open' : 'not known while the node is lost'} />
-			<StatTile label="Orders running" value={String(n.orders.length)} sub="on this node now" live={n.orders.length > 0} />
+			<StatTile label="Orders running" value={String(runningOrders(n).length)} sub="on this node now" live={runningOrders(n).length > 0} />
 		</div>
 
 		<ContentCard title="Owner">
@@ -47,7 +47,7 @@
 			{#if n.devices.length === 0}
 				<EmptyState title="No device reported" description="Its devices show here once the node reports its first readings." />
 			{:else}
-				<DeviceCards devices={n.devices} />
+				<DeviceCards devices={n.devices} state={n.state} />
 			{/if}
 		</ContentCard>
 

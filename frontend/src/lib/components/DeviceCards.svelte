@@ -1,9 +1,9 @@
 <script lang="ts">
-	import type { Device } from '#lib/apiTypes.js';
+	import type { Device, NodeState } from '#lib/apiTypes.js';
 	import { formatBytes, formatCompute } from '#lib/format.js';
 	import { cardMemoryBytes, groupDevices, profileOf } from '#lib/fleetView.js';
 
-	let { devices }: { devices: Device[] } = $props();
+	let { devices, state }: { devices: Device[]; state: NodeState } = $props();
 
 	const cards = $derived(groupDevices(devices));
 
@@ -40,7 +40,9 @@
 								<td data-label="Temp" class="num right">{reading(d.temperature_c, ' °C')}</td>
 								<td data-label="Power" class="num right">{reading(d.power_w, ' W')}</td>
 								<td data-label="Availability">
-									{#if d.availability?.state === 'busy'}
+									{#if state === 'lost'}
+										<span class="muted">—</span>
+									{:else if d.availability?.state === 'busy'}
 										<span class="status-line warning"><span class="status-dot warning"></span>Busy</span>
 									{:else}
 										<span class="status-line success"><span class="status-dot success"></span>Free</span>
