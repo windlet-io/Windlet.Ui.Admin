@@ -28,7 +28,7 @@ vi.mock('./state/session.svelte', () => ({
 
 const { OwnResource } = await import('./loader.svelte');
 const { live } = await import('./state/live.svelte');
-const { freshFleetLive } = await import('./adminEvents');
+const { freshFleetLive, applyAdminEvent } = await import('./adminEvents');
 
 type Page = { n: number };
 
@@ -44,6 +44,26 @@ function own(): InstanceType<typeof OwnResource<Page>> {
 	flushSync();
 	return res;
 }
+
+function ownFollowingFacts(touches: Parameters<InstanceType<typeof OwnResource<Page>>['rereadOnFacts']>[0]): InstanceType<typeof OwnResource<Page>> {
+	let res!: InstanceType<typeof OwnResource<Page>>;
+	roots.push(
+		$effect.root(() => {
+			res = new OwnResource<Page>();
+			res.rereadOnFacts(touches);
+		})
+	);
+	flushSync();
+	return res;
+}
+
+let n = 0;
+function tell(type: string, data: Record<string, unknown>): void {
+	live.fleet = applyAdminEvent(live.fleet, { id: `e${++n}`, type, time: '2026-10-26T12:00:00Z', data });
+	flushSync();
+}
+
+const placed = (node_id: string) => tell('JobPlaced', { order: `o-${n}`, account: 'a', node_id, device: 'gpu-0' });
 
 function told(count: number): void {
 	live.fleet = { ...live.fleet, seq: live.fleet.seq + count };
@@ -185,4 +205,47 @@ describe('OwnResource', () => {
 		await stale;
 		expect(res.data).toEqual({ n: 3 });
 	});
+
+	it('reads again on a fact that touches what it shows, and not on one that does not', async () => {
+		const res = ownFollowingFacts((fact) => 'node_id' in fact && fact.node_id === 'mine');
+		answers.next = () => Promise.resolve({ n: 1 });
+		await res.load();
+		calls.fetchOwn.length = 0;
+		answers.next = () => Promise.resolve({ n: 2 });
+		placed('other');
+		tell('JobQueued', { order: 'o-q', account: 'a' });
+		await Promise.resolve();
+		expect(calls.fetchOwn).toEqual([]);
+		placed('mine');
+		await vi.waitFor(() => expect(res.data).toEqual({ n: 2 }));
+		expect(calls.fetchOwn).toEqual(['/fleet']);
+		expect(res.readAt).toBe(live.fleet.seq);
+	});
+
+	it('coalesces the facts told while a read is out into one more read', async () => {
+		const res = ownFollowingFacts(() => true);
+		answers.next = () => Promise.resolve({ n: 1 });
+		await res.load();
+		calls.fetchOwn.length = 0;
+		let release!: (v: unknown) => void;
+		answers.next = () => new Promise((r) => (release = r));
+		placed('x');
+		await Promise.resolve();
+		placed('y');
+		placed('z');
+		answers.next = () => Promise.resolve({ n: 3 });
+		release({ n: 2 });
+		await vi.waitFor(() => expect(res.data).toEqual({ n: 3 }));
+		expect(calls.fetchOwn).toHaveLength(2);
+	});
+
+	it('does not read again on the facts it was started after', async () => {
+		placed('mine');
+		const res = ownFollowingFacts(() => true);
+		answers.next = () => Promise.resolve({ n: 1 });
+		await res.load();
+		await Promise.resolve();
+		expect(calls.fetchOwn).toEqual(['/fleet']);
+	});
 });
+

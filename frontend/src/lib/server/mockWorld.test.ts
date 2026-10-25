@@ -1,0 +1,58 @@
+import { describe, expect, it } from 'vitest';
+import { applyAdminEvent, foldFleet, freshFleetLive } from '#lib/adminEvents.js';
+import { MIG_INSTANCES, MOCK_NODE_IDS, MOCK_ORDERS } from '#lib/mockFixtures.js';
+import { buildTimeline } from '#lib/mockTimeline.js';
+import { mockFleetAt, mockFleetNodeAt } from './mockWorld';
+
+const T0 = Date.parse('2026-10-26T12:00:00Z');
+const at = (seconds: number) => T0 + seconds * 1000;
+
+const node = (seconds: number, id: string) => mockFleetAt(T0, at(seconds)).nodes.find((n) => n.node_id === id);
+
+describe('the mock fleet as the API would read it at a moment of the script', () => {
+	it('is the fixtures before anything has happened', () => {
+		const nodes = mockFleetAt(T0, at(0)).nodes;
+		expect(nodes.map((n) => n.node_id)).toEqual([MOCK_NODE_IDS.mig, MOCK_NODE_IDS.rtx5090, MOCK_NODE_IDS.rtx4090, MOCK_NODE_IDS.rtx3090]);
+		expect(node(0, MOCK_NODE_IDS.mig)?.orders.map((o) => o.order)).toEqual([MOCK_ORDERS.onLarge, MOCK_ORDERS.onSmall]);
+	});
+
+	it('has an order off its node and its device free once it ended, and the job ended on the node page', () => {
+		const mig = node(31, MOCK_NODE_IDS.mig);
+		expect(mig?.orders.map((o) => o.order)).toEqual([MOCK_ORDERS.onSmall, 'o-9102']);
+		expect(mig?.devices.find((d) => d.id === MIG_INSTANCES.large)?.availability?.state).toBe('free');
+		expect(mig?.devices.find((d) => d.id === MIG_INSTANCES.smallOne)?.availability?.state).toBe('busy');
+		const job = mockFleetNodeAt(MOCK_NODE_IDS.mig, T0, at(31))?.jobs.find((j) => j.order === MOCK_ORDERS.onLarge);
+		expect(job).toMatchObject({ phase: 'ended', outcome: 'finished' });
+	});
+
+	it('shows a node that enrolled with its devices once it is up, and a page for it', () => {
+		expect(node(8, MOCK_NODE_IDS.enrolling)).toMatchObject({ state: 'registered', devices: [] });
+		const up = node(13, MOCK_NODE_IDS.enrolling);
+		expect(up?.state).toBe('up');
+		expect(up?.devices.map((d) => d.name)).toContain('NVIDIA RTX A6000');
+		expect(up?.observed_at).not.toBeNull();
+		expect(mockFleetNodeAt(MOCK_NODE_IDS.enrolling, T0, at(13))?.key?.label).toBe('fleet-a6000-2');
+		expect(mockFleetNodeAt(MOCK_NODE_IDS.enrolling, T0, at(0))).toBeNull();
+	});
+
+	it('has the hosted node lost with its order lost, and the other lost node still lost', () => {
+		expect(node(100, MOCK_NODE_IDS.rtx4090)).toMatchObject({ state: 'lost', orders: [] });
+		expect(mockFleetNodeAt(MOCK_NODE_IDS.rtx4090, T0, at(100))?.jobs.find((j) => j.order === MOCK_ORDERS.onHosted)).toMatchObject({ outcome: 'lost' });
+		expect(node(100, MOCK_NODE_IDS.rtx3090)?.state).toBe('lost');
+	});
+
+	it('is what the stream tells after an earlier reading lays onto it: a page reading at one moment and folding the facts after equals a read at the later moment', () => {
+		const state = (nodes: ReturnType<typeof mockFleetAt>['nodes']) => nodes.map((n) => ({ id: n.node_id, state: n.state, orders: n.orders.map((o) => [o.order, o.phase]) }));
+		const windows: [number, number][] = [
+			[0, 100],
+			[10, 60],
+			[25, 75]
+		];
+		for (const [from, to] of windows) {
+			const later = buildTimeline(T0).filter((s) => s.at > from * 1000 && s.at <= to * 1000);
+			const live = later.reduce((l, s) => applyAdminEvent(l, s.event), freshFleetLive());
+			const folded = foldFleet(mockFleetAt(T0, at(from)).nodes, live, 0);
+			expect(state(folded)).toEqual(state(mockFleetAt(T0, at(to)).nodes));
+		}
+	});
+});

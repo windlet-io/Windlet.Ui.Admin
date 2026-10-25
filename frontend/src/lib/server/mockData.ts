@@ -1,14 +1,14 @@
 import type { FleetNodeDetail, FleetNodes } from '#lib/apiTypes.js';
-import { mockFleet, mockFleetNodeDetail } from '#lib/mockFixtures.js';
+import { mockFleetAt, mockFleetNodeAt } from './mockWorld';
 
 export { isMockMode } from './utils';
 
 export const MOCK_USER = { subject: 'mock-admin', userEmail: '' };
 
-export function mockFleetNodes(now = Date.now()): FleetNodes {
-	return { nodes: mockFleet(now) };
+export function mockFleetNodes(): FleetNodes {
+	return mockFleetAt();
 }
 
-export function mockFleetNode(id: string, now = Date.now()): FleetNodeDetail | null {
-	return mockFleetNodeDetail(id, now);
+export function mockFleetNode(id: string): FleetNodeDetail | null {
+	return mockFleetNodeAt(id);
 }

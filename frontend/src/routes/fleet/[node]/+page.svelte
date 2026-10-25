@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
+	import { page } from '$app/state';
 	import type { FleetNodeDetail } from '#lib/apiTypes.js';
 	import { foldFleetNode } from '#lib/adminEvents.js';
 	import ContentCard from '#lib/components/ContentCard.svelte';
@@ -17,6 +18,7 @@
 	import { rememberNodeNames } from '#lib/state/names.svelte.js';
 
 	const res = new OwnResource<FleetNodeDetail>();
+	res.rereadOnFacts((fact) => 'node_id' in fact && fact.node_id === page.params.node);
 
 	onMount(() => {
 		void res.load(undefined, (data) => rememberNodeNames([data.node]));

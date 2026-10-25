@@ -1,6 +1,6 @@
 import type { CloudEventEnvelope } from './apiTypes';
 import { NODE_LOST_REASON } from './adminEvents';
-import { MIG_INSTANCES, MOCK_ACCOUNTS, MOCK_NODE_IDS, MOCK_NODE_NAMES, MOCK_ORDERS, mockDevices, type DeviceLoad, type MockNodeKey } from './mockFixtures';
+import { MIG_INSTANCES, MOCK_ACCOUNTS, MOCK_NODE_IDS, MOCK_NODE_NAMES, MOCK_ORDERS, type MockNodeKey } from './mockFixtures';
 
 export interface TimedEvent {
 	at: number;
@@ -10,9 +10,6 @@ export interface TimedEvent {
 export const MOCK_SOURCE = 'io.windlet.platform';
 
 const S = 1000;
-
-const READING_EVERY = 5;
-const READINGS_UNTIL = 90;
 
 const FIRST = { order: 'o-9101', account: MOCK_ACCOUNTS.renterThree, size: 'small', image: 'ghcr.io/example/render:latest', node: 'rtx5090' as MockNodeKey, device: 'gpu-0' };
 const FIRST_RUN = { queued: 6, placed: 8, pulling: 9, pulled: 13, started: 14, finished: 40 };
@@ -38,27 +35,6 @@ function facts(run: Run, at: { queued: number; placed: number; pulling: number; 
 	];
 }
 
-function readings(node: MockNodeKey, load: (second: number) => DeviceLoad, from: number): Step[] {
-	const steps: Step[] = [];
-	for (let second = from; second <= READINGS_UNTIL; second += READING_EVERY) {
-		steps.push({
-			at: second * S,
-			type: 'NodeReadingsReported',
-			data: { node_id: MOCK_NODE_IDS[node], node: MOCK_NODE_NAMES[node], driver: '580.95', devices: mockDevices(node, load(second)), observed_at: '' },
-			correlationid: MOCK_NODE_IDS[node]
-		});
-	}
-	return steps;
-}
-
-const migBusy = (second: number): string[] => [
-	...(second < 30 ? [MIG_INSTANCES.large] : []),
-	MIG_INSTANCES.smallOne,
-	...(second >= SECOND_RUN.started && second < SECOND_RUN.failed ? [MIG_INSTANCES.smallTwo] : [])
-];
-
-const wave = (second: number) => 60 + ((second * 7) % 35);
-
 export function buildTimeline(t0: number): TimedEvent[] {
 	const steps: Step[] = [
 		{
@@ -68,7 +44,6 @@ export function buildTimeline(t0: number): TimedEvent[] {
 			correlationid: MOCK_NODE_IDS.enrolling
 		},
 		{ at: ENROLLING.up * S, type: 'NodeStateChanged', data: { node_id: MOCK_NODE_IDS.enrolling, node: MOCK_NODE_NAMES.enrolling, state: 'up' }, correlationid: MOCK_NODE_IDS.enrolling },
-		...readings('enrolling', () => ({ busy: [], utilisation: 0 }), ENROLLING.up + 2),
 		...facts(FIRST, FIRST_RUN),
 		{ at: FIRST_RUN.finished * S, type: 'JobFinished', data: { job: FIRST.order, order: FIRST.order, account: FIRST.account, node_id: MOCK_NODE_IDS[FIRST.node], peer: MOCK_NODE_NAMES[FIRST.node], exit_code: 0 }, correlationid: FIRST.order },
 		...facts(SECOND, SECOND_RUN),
@@ -90,9 +65,6 @@ export function buildTimeline(t0: number): TimedEvent[] {
 			data: { job: MOCK_ORDERS.onLarge, order: MOCK_ORDERS.onLarge, account: MOCK_ACCOUNTS.renterOne, node_id: MOCK_NODE_IDS.mig, peer: MOCK_NODE_NAMES.mig, exit_code: 0 },
 			correlationid: MOCK_ORDERS.onLarge
 		},
-		...readings('mig', (second) => ({ busy: migBusy(second), utilisation: wave(second) }), 1),
-		...readings('rtx5090', (second) => ({ busy: second >= FIRST_RUN.started && second < FIRST_RUN.finished ? ['gpu-0'] : [], utilisation: wave(second) }), 2),
-		...readings('rtx4090', (second) => ({ busy: second < HOSTED_LOST ? ['gpu-0'] : [], utilisation: wave(second + 3) }), 3).filter((s) => s.at < HOSTED_LOST * S),
 		{ at: HOSTED_LOST * S, type: 'NodeStateChanged', data: { node_id: MOCK_NODE_IDS.rtx4090, node: MOCK_NODE_NAMES.rtx4090, state: 'lost' }, correlationid: MOCK_NODE_IDS.rtx4090 },
 		{
 			at: HOSTED_LOST * S,
@@ -106,8 +78,7 @@ export function buildTimeline(t0: number): TimedEvent[] {
 		.sort((a, b) => a.step.at - b.step.at || a.i - b.i)
 		.map(({ step }, n) => {
 			const time = new Date(t0 + step.at).toISOString();
-			const data = step.type === 'NodeReadingsReported' ? { ...step.data, observed_at: time } : step.data;
-			const event: CloudEventEnvelope = { id: String(n + 1), type: step.type, time, source: MOCK_SOURCE, data };
+			const event: CloudEventEnvelope = { id: String(n + 1), type: step.type, time, source: MOCK_SOURCE, data: step.data };
 			if (step.correlationid) event.correlationid = step.correlationid;
 			return { at: step.at, event };
 		});

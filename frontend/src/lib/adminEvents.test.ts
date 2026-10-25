@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { applyAdminEvent, freshFleetLive, foldFleet, foldFleetNode, foldJobs, MAX_FACTS, MAX_IDS, orderJobs, trimmedPast, NODE_LOST_REASON, parseAdminEvent, type FleetLive } from './adminEvents';
 import type { CloudEventEnvelope, FleetNode } from './apiTypes';
-import { MIG_INSTANCES, MOCK_ACCOUNTS, MOCK_NODE_IDS, mockDevices, mockFleet, mockFleetNodeDetail } from './mockFixtures';
+import { MIG_INSTANCES, MOCK_ACCOUNTS, MOCK_NODE_IDS, mockFleet, mockFleetNodeDetail } from './mockFixtures';
 
 const NOW = Date.parse('2026-10-26T12:00:00Z');
 const at = (s: number) => new Date(NOW + s * 1000).toISOString();
@@ -31,23 +31,12 @@ describe('parseAdminEvent', () => {
 		expect(parseAdminEvent(e)).toMatchObject({ order: 'o-7' });
 	});
 
-	it('refuses a reading whose devices lack what the page reads of them', () => {
-		const good = mockDevices('rtx5090')[0]!;
-		const reading = (device: unknown) => parseAdminEvent(event('NodeReadingsReported', { node_id: MIG, node: 'n', observed_at: at(0), devices: [device] }));
-		expect(reading(good)).not.toBeNull();
-		expect(reading({ ...good, compute: undefined })).toBeNull();
-		expect(reading({ ...good, compute: [{ version: '1' }] })).toBeNull();
-		expect(reading({ ...good, memory: { total_bytes: 1 } })).toBeNull();
-		expect(reading({ ...good, memory: { total_bytes: '1', free_bytes: 1 } })).toBeNull();
-		expect(reading({ ...good, memory: undefined })).toBeNull();
-	});
-
-	it('refuses what lacks the account or the node a fleet page needs, or is of another type', () => {
+	it('refuses what lacks the account or the node a fleet page needs, or is of another type, node readings included, since telemetry is never an event', () => {
 		expect(parseAdminEvent(event('JobPlaced', { order: 'o-1', node_id: MIG }))).toBeNull();
 		expect(parseAdminEvent(event('JobPlaced', { order: 'o-1', account: 'a' }))).toBeNull();
 		expect(parseAdminEvent(event('NodeStateChanged', { node_id: MIG, node: 'n', state: 'sleeping' }))).toBeNull();
 		expect(parseAdminEvent(event('NodeRegistered', { node_id: MIG, node: 'n', owner: { kind: 'hosted' } }))).toBeNull();
-		expect(parseAdminEvent(event('NodeReadingsReported', { node_id: MIG, node: 'n', observed_at: at(0), devices: [{ id: 1 }] }))).toBeNull();
+		expect(parseAdminEvent(event('NodeReadingsReported', { node_id: MIG, node: 'n', observed_at: at(0), devices: [] }))).toBeNull();
 		expect(parseAdminEvent(event('OrderChanged', told('o-1', MIG)))).toBeNull();
 	});
 });
@@ -66,15 +55,6 @@ describe('applyAdminEvent', () => {
 		expect(live.ids.size).toBe(0);
 	});
 
-	it("keeps only a node's latest readings, and not one older than the one it holds", () => {
-		const devices = mockDevices('rtx5090');
-		const newer = event('NodeReadingsReported', { node_id: MIG, node: 'n', driver: '1', devices, observed_at: at(10) }, 10);
-		const older = event('NodeReadingsReported', { node_id: MIG, node: 'n', driver: '2', devices, observed_at: at(5) }, 5);
-		const live = feed(newer, older);
-		expect(live.readings[MIG]?.driver).toBe('1');
-		expect(live.facts).toEqual([]);
-	});
-
 	it('keeps the newest facts when a long-open page has been told more than it holds', () => {
 		let live = freshFleetLive();
 		for (let i = 0; i < MAX_FACTS + 3; i++) live = applyAdminEvent(live, event('NodeStateChanged', { node_id: MIG, node: 'n', state: i % 2 ? 'up' : 'lost' }, i, `e${i}`));
@@ -84,11 +64,10 @@ describe('applyAdminEvent', () => {
 		expect(live.trimmedSeq).toBe(3);
 	});
 
-	it('holds a bounded window of the ids it has seen, readings included, so a long-open page does not grow', () => {
+	it('holds a bounded window of the ids it has seen, so a long-open page does not grow', () => {
 		let live = freshFleetLive();
-		const devices = mockDevices('rtx5090');
 		for (let i = 0; i < MAX_IDS + 10; i++) {
-			live = applyAdminEvent(live, event('NodeReadingsReported', { node_id: MIG, node: 'n', driver: '1', devices, observed_at: at(i) }, i, `r${i}`));
+			live = applyAdminEvent(live, event('NodeStateChanged', { node_id: MIG, node: 'n', state: i % 2 ? 'up' : 'lost' }, i, `r${i}`));
 		}
 		expect(live.ids.size).toBe(MAX_IDS);
 		expect(live.ids.has('r0')).toBe(false);
@@ -167,26 +146,6 @@ describe('foldFleet', () => {
 		expect(find(foldFleet(rows(), live, 0), MIG).orders.find((o) => o.order === 'o-9001')?.phase).toBe('running');
 	});
 
-	it("replaces a node's devices, driver and last seen with the readings told after the reading, and leaves its state alone", () => {
-		const devices = mockDevices('rtx5090', { busy: ['gpu-0'], utilisation: 93 });
-		const live = feed(event('NodeReadingsReported', { node_id: HOSTED, node: 'n', driver: '999', devices, observed_at: at(30) }, 30));
-		const node = find(foldFleet(rows(), live, 0), HOSTED);
-		expect(node).toMatchObject({ driver: '999', observed_at: at(30), state: 'up' });
-		expect(node.devices).toBe(devices);
-		const read = find(foldFleet(rows(), live, live.seq), HOSTED);
-		expect(read.driver).not.toBe('999');
-	});
-
-	it('does not lay a reading older than the one the query holds over it', () => {
-		const devices = mockDevices('rtx5090', { busy: ['gpu-0'], utilisation: 93 });
-		const base = rows();
-		const held = find(base, HOSTED).observed_at as string;
-		const older = feed(event('NodeReadingsReported', { node_id: HOSTED, node: 'n', driver: '1', devices, observed_at: new Date(Date.parse(held) - 5000).toISOString() }));
-		expect(find(foldFleet(base, older, 0), HOSTED)).toBe(find(base, HOSTED));
-		const newer = feed(event('NodeReadingsReported', { node_id: HOSTED, node: 'n', driver: '1', devices, observed_at: new Date(Date.parse(held) + 5000).toISOString() }));
-		expect(find(foldFleet(base, newer, 0), HOSTED).devices).toBe(devices);
-	});
-
 	it('leaves the nodes it was not told about as they were read', () => {
 		const base = rows();
 		const live = feed(event('NodeStateChanged', { node_id: HOSTED, node: 'n', state: 'lost' }));
@@ -238,16 +197,6 @@ describe('foldJobs and foldFleetNode', () => {
 		const jobs = foldJobs(detail().jobs, live, MIG, 0);
 		expect(jobs.some((j) => j.order === 'o-other')).toBe(false);
 		expect(jobs[0]?.order).toBe('o-here');
-	});
-
-	it("carries a node's readings into its page, and its last seen into its key's last used unless the key is revoked", () => {
-		const devices = mockDevices('mig');
-		const live = feed(event('NodeReadingsReported', { node_id: MIG, node: 'n', driver: '1', devices, observed_at: at(15) }, 15));
-		const folded = foldFleetNode(detail(), live, 0);
-		expect(folded.node.observed_at).toBe(at(15));
-		expect(folded.key?.last_used_at).toBe(at(15));
-		const revoked = { ...detail(), key: { ...detail().key!, revoked_at: at(-1) } };
-		expect(foldFleetNode(revoked, live, 0).key?.last_used_at).toBe(detail().key?.last_used_at);
 	});
 
 	it('is the reading itself when nothing was told after it', () => {

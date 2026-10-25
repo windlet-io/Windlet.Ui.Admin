@@ -18,26 +18,27 @@ describe('the scripted admin stream', () => {
 		expect(JSON.stringify(timeline)).not.toMatch(/"args"|"email"/);
 	});
 
-	it('carries the readings of nodes and the facts of orders across accounts', () => {
+	it('carries the facts of nodes and orders across accounts, and no reading', () => {
 		const types = new Set(timeline.map((s) => s.event.type));
-		expect(types).toEqual(new Set(['NodeStateChanged', 'NodeReadingsReported', 'NodeRegistered', 'JobQueued', 'JobPlaced', 'ImagePulling', 'ImagePulled', 'JobStarted', 'JobFinished', 'JobFailed']));
+		expect(types).toEqual(new Set(['NodeStateChanged', 'NodeRegistered', 'JobQueued', 'JobPlaced', 'ImagePulling', 'ImagePulled', 'JobStarted', 'JobFinished', 'JobFailed']));
 		const accounts = new Set(timeline.map((s) => s.event.data.account).filter(Boolean));
 		expect(accounts.size).toBeGreaterThan(1);
 	});
 
-	it('tells nothing of a lost node, and no reading of a node after it was lost', () => {
+	it('tells nothing of a node lost from the start, and nothing of a node after it was lost but its end of orders', () => {
 		const about = (id: string) => timeline.filter((s) => s.event.data.node_id === id);
 		expect(about(MOCK_NODE_IDS.rtx3090)).toEqual([]);
-		const lostAt = about(MOCK_NODE_IDS.rtx4090).find((s) => s.event.type === 'NodeStateChanged' && s.event.data.state === 'lost')?.at ?? Infinity;
-		expect(about(MOCK_NODE_IDS.rtx4090).filter((s) => s.event.type === 'NodeReadingsReported' && s.at >= lostAt)).toEqual([]);
+		const lost = about(MOCK_NODE_IDS.rtx4090);
+		const lostAt = lost.find((s) => s.event.type === 'NodeStateChanged' && s.event.data.state === 'lost')?.at ?? Infinity;
+		expect(lost.filter((s) => s.at > lostAt)).toEqual([]);
 	});
 
-	it('leaves the fleet, folded over its reading, with a node enrolled, one lost from the start, one lost during the stream with its order ended and the finished orders off the cards', () => {
+	it('leaves the fleet, folded over the fixtures, with a node enrolled, one lost from the start, one lost during the stream with its order ended and the finished orders off the cards', () => {
 		const live = timeline.reduce((state, s) => applyAdminEvent(state, s.event), freshFleetLive());
 		const folded = foldFleet(mockFleet(T0), live, 0);
 		const by = (id: string) => folded.find((n) => n.node_id === id);
 		expect(by(MOCK_NODE_IDS.enrolling)).toMatchObject({ state: 'up', owner: { kind: 'fleet' } });
-		expect(by(MOCK_NODE_IDS.enrolling)?.devices.map((d) => d.name)).toContain('NVIDIA RTX A6000');
+		expect(by(MOCK_NODE_IDS.enrolling)?.devices).toEqual([]);
 		expect(by(MOCK_NODE_IDS.rtx3090)).toMatchObject({ state: 'lost', observed_at: mockFleet(T0).find((n) => n.node_id === MOCK_NODE_IDS.rtx3090)?.observed_at });
 		expect(by(MOCK_NODE_IDS.rtx4090)).toMatchObject({ state: 'lost', orders: [] });
 		expect(by(MOCK_NODE_IDS.mig)?.orders.map((o) => o.order)).toEqual([MOCK_ORDERS.onSmall]);

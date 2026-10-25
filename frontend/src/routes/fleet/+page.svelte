@@ -12,6 +12,7 @@
 	import { rememberNodeNames } from '#lib/state/names.svelte.js';
 
 	const res = new OwnResource<FleetNodes>();
+	res.rereadOnFacts(() => true);
 
 	onMount(() => {
 		void res.load(undefined, (data) => rememberNodeNames(data.nodes));

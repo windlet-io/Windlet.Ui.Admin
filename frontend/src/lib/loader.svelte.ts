@@ -2,6 +2,7 @@ import { untrack } from 'svelte';
 import { page } from '$app/state';
 import { fetchOwn, OwnFetchError } from './fetchOwn';
 import { handlePromiseError } from './handlePromiseError';
+import type { AdminFact } from './adminEvents';
 import { Reread } from './reread';
 import { live } from './state/live.svelte';
 import { recheckSession, whenSessionResolved } from './state/session.svelte';
@@ -44,6 +45,18 @@ export class OwnResource<T> {
 			const read = this.readAt;
 			untrack(() => {
 				if (!this.loading && this.data !== null && trimmed > read) void this.refresh();
+			});
+		});
+	}
+
+	rereadOnFacts(touches: (fact: AdminFact) => boolean): void {
+		let seen = untrack(() => live.fleet.seq);
+		$effect(() => {
+			const fleet = live.fleet;
+			untrack(() => {
+				const fresh = fleet.facts.filter((f) => f.seq > seen);
+				seen = fleet.seq;
+				if (fresh.some(touches)) void this.refresh();
 			});
 		});
 	}
