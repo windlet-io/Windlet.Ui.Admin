@@ -88,6 +88,12 @@ export function occupancy(devices: Device[]): Occupancy {
 	return { busy, free: gpus.length - busy };
 }
 
+export const JOBS_LIMIT = 200;
+
+export function jobsNote(detail: { jobs_truncated: boolean }): string | null {
+	return detail.jobs_truncated ? `Showing the newest ${JOBS_LIMIT} jobs` : null;
+}
+
 export const NOT_KNOWN_WHILE_LOST = 'not known while the node is lost';
 
 export interface KnownWhileUp {

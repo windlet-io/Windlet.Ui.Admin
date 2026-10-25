@@ -11,7 +11,7 @@
 	import OwnerCell from '#lib/components/OwnerCell.svelte';
 	import StatTile from '#lib/components/StatTile.svelte';
 	import { formatDate, formatTime } from '#lib/format.js';
-	import { knownWhileUp, lastSeen, NODE_STATE_LABEL, NOT_KNOWN_WHILE_LOST, orderCounts, touchesNode, waitingNote } from '#lib/fleetView.js';
+	import { jobsNote, knownWhileUp, lastSeen, NODE_STATE_LABEL, NOT_KNOWN_WHILE_LOST, orderCounts, touchesNode, waitingNote } from '#lib/fleetView.js';
 	import { OwnResource } from '#lib/loader.svelte.js';
 	import { clock } from '#lib/state/clock.svelte.js';
 	import { live } from '#lib/state/live.svelte.js';
@@ -59,6 +59,7 @@
 				<EmptyState title="Nothing has run here" description="An order placed on this node shows here, from queued to ended." />
 			{:else}
 				<JobTable jobs={detail.jobs} />
+				{#if jobsNote(detail)}<p class="muted note">{jobsNote(detail)}</p>{/if}
 			{/if}
 		</ContentCard>
 
@@ -82,6 +83,11 @@
 		display: grid;
 		grid-template-columns: minmax(0, 1fr);
 		gap: 12px;
+	}
+
+	.note {
+		margin: 8px 0 0;
+		font-size: 0.8rem;
 	}
 
 	.key {

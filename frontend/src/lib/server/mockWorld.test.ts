@@ -50,6 +50,12 @@ describe('the mock fleet as the API would read it at a moment of the script', ()
 		expect(node(100, MOCK_NODE_IDS.rtx3090)?.state).toBe('lost');
 	});
 
+	it('serves a node page with its truncation flag, true for one node only', () => {
+		const flags = [MOCK_NODE_IDS.mig, MOCK_NODE_IDS.rtx5090, MOCK_NODE_IDS.rtx4090, MOCK_NODE_IDS.rtx3090].map((id) => mockFleetNodeAt(id, T0, at(0))?.jobs_truncated);
+		expect(flags.filter(Boolean)).toHaveLength(1);
+		expect(flags.every((f) => typeof f === 'boolean')).toBe(true);
+	});
+
 	it('is what the stream tells after an earlier reading lays onto it: a page reading at one moment and folding the facts after equals a read at the later moment', () => {
 		const state = (nodes: ReturnType<typeof mockFleetAt>['nodes']) => nodes.map((n) => ({ id: n.node_id, state: n.state, orders: n.orders.map((o) => [o.order, o.phase]) }));
 		const windows: [number, number][] = [

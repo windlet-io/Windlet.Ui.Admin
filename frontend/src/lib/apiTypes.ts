@@ -87,6 +87,7 @@ export interface NodeKey {
 export interface FleetNodeDetail {
 	node: FleetNode;
 	jobs: FleetJob[];
+	jobs_truncated: boolean;
 	key: NodeKey | null;
 }
 

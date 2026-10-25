@@ -200,6 +200,13 @@ describe('foldJobs and foldFleetNode', () => {
 		expect(jobs[0]?.order).toBe('o-here');
 	});
 
+	it('keeps the truncation flag of the reading through the fold', () => {
+		const truncated = { ...detail(), jobs_truncated: true };
+		const live = feed(event('JobPlaced', told('o-new', MIG, { device: MIG_INSTANCES.smallTwo }), 2));
+		expect(foldFleetNode(truncated, live, 0).jobs_truncated).toBe(true);
+		expect(foldFleetNode(detail(), live, 0).jobs_truncated).toBe(false);
+	});
+
 	it('is the reading itself when nothing was told after it', () => {
 		const base = detail();
 		expect(foldFleetNode(base, freshFleetLive(), 0)).toMatchObject({ node: base.node, jobs: base.jobs, key: base.key });

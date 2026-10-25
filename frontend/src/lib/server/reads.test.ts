@@ -60,6 +60,7 @@ describe('readFleetNode', () => {
 		const page = (await (await readFleetNode(eventFor({ node: MOCK_NODE_IDS.mig }))).json()) as { node: { node_id: string }; jobs: unknown[]; key: unknown };
 		expect(page.node.node_id).toBe(MOCK_NODE_IDS.mig);
 		expect(page.jobs.length).toBeGreaterThan(0);
+		expect(typeof (page as { jobs_truncated?: unknown }).jobs_truncated).toBe('boolean');
 		expect((await readFleetNode(eventFor({ node: 'nothing-here' }))).status).toBe(404);
 	});
 

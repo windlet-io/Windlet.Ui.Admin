@@ -210,5 +210,5 @@ export function foldJobs(rows: FleetJob[], live: FleetLive, nodeId: string, sinc
 export function foldFleetNode(detail: FleetNodeDetail, live: FleetLive, since: number): FleetNodeDetail {
 	const [node] = foldFleet([detail.node], live, since);
 	const jobs = foldJobs(detail.jobs, live, detail.node.node_id, since);
-	return { node: node ?? detail.node, jobs, key: detail.key };
+	return { node: node ?? detail.node, jobs, jobs_truncated: detail.jobs_truncated, key: detail.key };
 }

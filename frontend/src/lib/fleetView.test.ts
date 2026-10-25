@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { applyAdminEvent, freshFleetLive, NODE_PROGRESS_TYPES } from './adminEvents';
 import type { FleetNode } from './apiTypes';
-import { cardMemoryBytes, elapsedSeconds, fleetTotals, groupDevices, knownWhileUp, lastSeen, nameOf, orderCounts, phaseLabel, waitingNote, readingsCaption, reportedAt, touchesFleet, touchesNode, NOT_KNOWN_WHILE_LOST, occupancy, ownerAccount, ownerLabel, profileOf, seenAgo, sortNodes } from './fleetView';
+import { cardMemoryBytes, elapsedSeconds, fleetTotals, groupDevices, knownWhileUp, lastSeen, nameOf, jobsNote, orderCounts, phaseLabel, waitingNote, readingsCaption, reportedAt, touchesFleet, touchesNode, NOT_KNOWN_WHILE_LOST, occupancy, ownerAccount, ownerLabel, profileOf, seenAgo, sortNodes } from './fleetView';
 import { MIG_INSTANCES, MOCK_NODE_IDS, mockDevices, mockFleet, mockNode } from './mockFixtures';
 
 const NOW = Date.parse('2026-10-26T12:00:00Z');
@@ -212,5 +212,12 @@ describe('which facts a page reads again for', () => {
 		for (const fact of facts(OTHER)) expect(touchesNode(fact, MINE)).toBe(false);
 		expect(touchesNode(queued(), MINE)).toBe(false);
 		expect(touchesNode(facts(MINE)[0]!, '')).toBe(false);
+	});
+});
+
+describe('jobsNote', () => {
+	it('says the list is the newest 200 only when the API says it is cut', () => {
+		expect(jobsNote({ jobs_truncated: true })).toBe('Showing the newest 200 jobs');
+		expect(jobsNote({ jobs_truncated: false })).toBeNull();
 	});
 });

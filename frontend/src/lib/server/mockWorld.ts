@@ -40,5 +40,5 @@ export function mockFleetNodeAt(id: string, t0 = MOCK_T0, now = Date.now()): Fle
 	const base = mockFleetNodeDetail(id, now);
 	const jobs = foldJobs(base?.jobs ?? [], live, id, 0);
 	const key = base?.key ?? { label: node.name, created_at: node.registered_at, last_used_at: node.observed_at, revoked_at: null };
-	return { node, jobs, key: { ...key, last_used_at: node.observed_at ?? key.last_used_at } };
+	return { node, jobs, jobs_truncated: base?.jobs_truncated ?? false, key: { ...key, last_used_at: node.observed_at ?? key.last_used_at } };
 }
