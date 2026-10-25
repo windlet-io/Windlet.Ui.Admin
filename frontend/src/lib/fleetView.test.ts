@@ -216,8 +216,8 @@ describe('which facts a page reads again for', () => {
 });
 
 describe('jobsNote', () => {
-	it('says the list is the newest 200 only when the API says it is cut', () => {
-		expect(jobsNote({ jobs_truncated: true })).toBe('Showing the newest 200 jobs');
+	it('says an ended job is left out only when the API says one is', () => {
+		expect(jobsNote({ jobs_truncated: true })).toBe('Showing every live job and the newest 200; older ended jobs are left out');
 		expect(jobsNote({ jobs_truncated: false })).toBeNull();
 	});
 });
