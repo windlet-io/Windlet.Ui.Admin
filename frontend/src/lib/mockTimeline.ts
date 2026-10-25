@@ -19,7 +19,6 @@ const FIRST_RUN = { queued: 6, placed: 8, pulling: 9, pulled: 13, started: 14, f
 const SECOND = { order: 'o-9102', account: MOCK_ACCOUNTS.renterTwo, size: 'small', image: 'ghcr.io/example/notebook:latest', node: 'mig' as MockNodeKey, device: MIG_INSTANCES.smallTwo };
 const SECOND_RUN = { queued: 20, placed: 22, pulling: 23, pulled: 27, started: 28, failed: 55 };
 const ENROLLING = { up: 12 };
-const REVIVED = { at: 3 };
 const HOSTED_LOST = 70;
 
 type Step = { at: number; type: string; data: Record<string, unknown>; correlationid?: string };
@@ -62,8 +61,6 @@ const wave = (second: number) => 60 + ((second * 7) % 35);
 
 export function buildTimeline(t0: number): TimedEvent[] {
 	const steps: Step[] = [
-		{ at: REVIVED.at * S, type: 'NodeStateChanged', data: { node_id: MOCK_NODE_IDS.rtx3090, node: MOCK_NODE_NAMES.rtx3090, state: 'up' }, correlationid: MOCK_NODE_IDS.rtx3090 },
-		...readings('rtx3090', () => ({ busy: [], utilisation: 0 }), REVIVED.at + 2),
 		{
 			at: 5 * S,
 			type: 'NodeRegistered',
