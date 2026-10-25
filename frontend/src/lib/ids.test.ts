@@ -4,7 +4,7 @@ import { isNodeName, isOrderId } from './ids';
 describe('ids', () => {
 	it('takes a node name in the protocol name shape', () => {
 		expect(isNodeName('node-a1')).toBe(true);
-		expect(isNodeName('verda-a6000-1')).toBe(true);
+		expect(isNodeName('fleet-a100-1')).toBe(true);
 		expect(isNodeName('Node-A1')).toBe(false);
 		expect(isNodeName('-node')).toBe(false);
 		expect(isNodeName('../etc')).toBe(false);

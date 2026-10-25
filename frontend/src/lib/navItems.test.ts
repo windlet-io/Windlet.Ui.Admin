@@ -7,7 +7,7 @@ describe('navigation', () => {
 		const [fleet] = NAV_ITEMS;
 		expect(fleet?.isActive('/fleet')).toBe(true);
 		expect(fleet?.isActive('/fleet/')).toBe(true);
-		expect(fleet?.isActive('/fleet/verda-a6000-1')).toBe(true);
+		expect(fleet?.isActive('/fleet/fleet-a100-1')).toBe(true);
 		expect(fleet?.isActive('/fleetwood')).toBe(false);
 		expect(fleet?.isActive('/')).toBe(false);
 	});
