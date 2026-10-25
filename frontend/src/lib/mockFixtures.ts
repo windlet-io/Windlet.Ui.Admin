@@ -45,7 +45,8 @@ export const MOCK_ORDERS = {
 	lostWithNode: 'o-9004',
 	finished: 'o-9005',
 	failed: 'o-9006',
-	stopped: 'o-9007'
+	stopped: 'o-9007',
+	placed: 'o-9008'
 } as const;
 
 const MINUTE = 60_000;
@@ -98,7 +99,7 @@ export interface DeviceLoad {
 const IDLE: DeviceLoad = { busy: [], utilisation: 0 };
 
 export const STARTING_LOAD: Record<MockNodeKey, DeviceLoad> = {
-	mig: { busy: [MIG_INSTANCES.large, MIG_INSTANCES.smallOne], utilisation: 71 },
+	mig: { busy: [MIG_INSTANCES.large, MIG_INSTANCES.medium, MIG_INSTANCES.smallOne], utilisation: 71 },
 	rtx5090: IDLE,
 	rtx4090: { busy: ['gpu-0'], utilisation: 88 },
 	rtx3090: IDLE,
@@ -147,7 +148,8 @@ export function mockOrdersOn(node: MockNodeKey, now: number): FleetOrder[] {
 		case 'mig':
 			return [
 				{ order: MOCK_ORDERS.onLarge, account: MOCK_ACCOUNTS.renterOne, size: 'medium', phase: 'running', device: MIG_INSTANCES.large, started_at: iso(now - 8 * MINUTE) },
-				{ order: MOCK_ORDERS.onSmall, account: MOCK_ACCOUNTS.renterTwo, size: 'small', phase: 'pulling', device: MIG_INSTANCES.smallOne, started_at: null }
+				{ order: MOCK_ORDERS.onSmall, account: MOCK_ACCOUNTS.renterTwo, size: 'small', phase: 'pulling', device: MIG_INSTANCES.smallOne, started_at: null },
+				{ order: MOCK_ORDERS.placed, account: MOCK_ACCOUNTS.renterThree, size: 'small', phase: 'queued', device: MIG_INSTANCES.medium, started_at: null }
 			];
 		case 'rtx4090':
 			return [{ order: MOCK_ORDERS.onHosted, account: MOCK_ACCOUNTS.renterOne, size: 'small', phase: 'running', device: 'gpu-0', started_at: iso(now - 3 * MINUTE) }];
@@ -201,6 +203,7 @@ export function mockJobsOn(node: MockNodeKey, now: number): FleetJob[] {
 	switch (node) {
 		case 'mig':
 			return [
+				job(MOCK_ORDERS.placed, MOCK_ACCOUNTS.renterThree, { phase: 'queued', device: MIG_INSTANCES.medium, queued_at: ago(0.6), placed_at: ago(0.2), started_at: null, ended_at: null, outcome: null }),
 				job(MOCK_ORDERS.onSmall, MOCK_ACCOUNTS.renterTwo, { phase: 'pulling', device: MIG_INSTANCES.smallOne, queued_at: ago(1), placed_at: ago(0.5), started_at: null, ended_at: null, outcome: null }),
 				job(MOCK_ORDERS.onLarge, MOCK_ACCOUNTS.renterOne, { size: 'medium', phase: 'running', device: MIG_INSTANCES.large, queued_at: ago(9), placed_at: ago(8.5), started_at: ago(8), ended_at: null, outcome: null }),
 				job(MOCK_ORDERS.finished, MOCK_ACCOUNTS.renterThree, { size: 'medium', device: MIG_INSTANCES.medium, queued_at: ago(95), placed_at: ago(94), started_at: ago(93), ended_at: ago(61) }),

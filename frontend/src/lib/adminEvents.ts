@@ -120,7 +120,7 @@ function foldOrders(node: FleetNode, fact: JobPlacedEvent | JobProgressEvent, ti
 	const held = node.orders.find((o) => o.order === fact.order);
 	if (fact.type === 'JobStopping') return node;
 	if (fact.type === 'JobPlaced') {
-		return { ...node, orders: withOrder(node.orders, { order: fact.order, account: fact.account, size: fact.size, phase: 'pulling', device: fact.device, started_at: held?.started_at ?? null }) };
+		return { ...node, orders: withOrder(node.orders, { order: fact.order, account: fact.account, size: fact.size, phase: held?.phase ?? 'queued', device: fact.device, started_at: held?.started_at ?? null }) };
 	}
 	const running = fact.type === 'JobStarted' || held?.phase === 'running';
 	return {
@@ -195,7 +195,7 @@ export function foldJobs(rows: FleetJob[], live: FleetLive, nodeId: string, sinc
 			reason: null
 		};
 		let job: FleetJob = { ...base, device: fact.device ?? base.device };
-		if (fact.type === 'JobPlaced') job = { ...advance(job, 'pulling'), size: fact.size ?? job.size, image: fact.image ?? job.image, placed_at: job.placed_at ?? fact.time };
+		if (fact.type === 'JobPlaced') job = { ...job, size: fact.size ?? job.size, image: fact.image ?? job.image, placed_at: job.placed_at ?? fact.time };
 		else if (fact.type === 'ImagePulling' || fact.type === 'ImagePulled') job = advance(job, 'pulling');
 		else if (fact.type === 'JobStarted') job = { ...advance(job, 'running'), started_at: job.started_at ?? fact.time };
 		else if (isEnd(fact.type)) {

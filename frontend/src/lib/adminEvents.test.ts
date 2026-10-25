@@ -129,7 +129,8 @@ describe('foldFleet', () => {
 		const started = event('JobStarted', told('o-new', MOCK_NODE_IDS.rtx5090, { device: 'gpu-0' }), 5);
 		const ended = event('JobFinished', told('o-new', MOCK_NODE_IDS.rtx5090), 20);
 		const ordersOn = (live: FleetLive) => find(foldFleet(rows(), live, 0), MOCK_NODE_IDS.rtx5090).orders;
-		expect(ordersOn(feed(placed))).toEqual([{ order: 'o-new', account: MOCK_ACCOUNTS.renterThree, size: 'small', phase: 'pulling', device: 'gpu-0', started_at: null }]);
+		expect(ordersOn(feed(placed))).toEqual([{ order: 'o-new', account: MOCK_ACCOUNTS.renterThree, size: 'small', phase: 'queued', device: 'gpu-0', started_at: null }]);
+		expect(ordersOn(feed(placed, event('ImagePulling', told('o-new', MOCK_NODE_IDS.rtx5090, { device: 'gpu-0' }), 2)))[0]).toMatchObject({ phase: 'pulling', size: 'small' });
 		expect(ordersOn(feed(placed, started))[0]).toMatchObject({ phase: 'running', size: 'small', started_at: at(5) });
 		expect(ordersOn(feed(placed, started, ended))).toEqual([]);
 	});
@@ -138,7 +139,7 @@ describe('foldFleet', () => {
 		const live = feed(event('JobStarted', told('o-9002', MIG, { device: MIG_INSTANCES.smallOne }), 3));
 		expect(find(foldFleet(rows(), live, 0), MIG).orders.find((o) => o.order === 'o-9002')).toMatchObject({ phase: 'running', size: 'small', started_at: at(3) });
 		const ended = feed(event('JobFailed', told('o-9002', MIG, { reason: NODE_LOST_REASON })));
-		expect(find(foldFleet(rows(), ended, 0), MIG).orders.map((o) => o.order)).toEqual(['o-9001']);
+		expect(find(foldFleet(rows(), ended, 0), MIG).orders.map((o) => o.order)).toEqual(['o-9001', 'o-9008']);
 	});
 
 	it('never lets a late pull put a running order back to pulling', () => {
@@ -160,7 +161,7 @@ describe('foldJobs and foldFleetNode', () => {
 	it("takes a placed order's queueing from its JobQueued, and its size and image from the placement", () => {
 		const live = feed(event('JobQueued', { order: 'o-new', account: MOCK_ACCOUNTS.renterThree, size: 'small', image: 'img' }, -4), event('JobPlaced', told('o-new', MIG, { device: MIG_INSTANCES.smallTwo, size: 'small', image: 'img' }), 1));
 		const [job] = foldJobs(detail().jobs, live, MIG, 0);
-		expect(job).toMatchObject({ order: 'o-new', size: 'small', image: 'img', phase: 'pulling', queued_at: at(-4), placed_at: at(1), started_at: null, ended_at: null, outcome: null });
+		expect(job).toMatchObject({ order: 'o-new', size: 'small', image: 'img', phase: 'queued', queued_at: at(-4), placed_at: at(1), started_at: null, ended_at: null, outcome: null });
 	});
 
 	it('runs a job from started to its end, naming a lost node as lost and any other failure as failed', () => {

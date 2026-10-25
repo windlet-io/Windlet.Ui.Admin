@@ -51,7 +51,7 @@ describe('the fleet fixtures', () => {
 
 	it('give a node page running and ended jobs, with an outcome and a reason for the ones that did not finish', () => {
 		const phases = mockJobsOn('mig', NOW).map((j) => j.phase);
-		expect(phases).toEqual(expect.arrayContaining(['pulling', 'running', 'ended']));
+		expect(phases).toEqual(expect.arrayContaining(['queued', 'pulling', 'running', 'ended']));
 		const lost = mockJobsOn('rtx3090', NOW)[0];
 		expect(lost).toMatchObject({ outcome: 'lost', reason: 'the node that ran it was lost' });
 		expect(mockJobsOn('mig', NOW).filter((j) => j.outcome === 'failed').every((j) => j.reason)).toBe(true);

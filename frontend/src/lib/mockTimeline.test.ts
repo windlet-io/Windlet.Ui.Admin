@@ -41,7 +41,7 @@ describe('the scripted admin stream', () => {
 		expect(by(MOCK_NODE_IDS.enrolling)?.devices).toEqual([]);
 		expect(by(MOCK_NODE_IDS.rtx3090)).toMatchObject({ state: 'lost', observed_at: mockFleet(T0).find((n) => n.node_id === MOCK_NODE_IDS.rtx3090)?.observed_at });
 		expect(by(MOCK_NODE_IDS.rtx4090)).toMatchObject({ state: 'lost', orders: [] });
-		expect(by(MOCK_NODE_IDS.mig)?.orders.map((o) => o.order)).toEqual([MOCK_ORDERS.onSmall]);
+		expect(by(MOCK_NODE_IDS.mig)?.orders.map((o) => o.order)).toEqual([MOCK_ORDERS.onSmall, MOCK_ORDERS.placed]);
 		expect(by(MOCK_NODE_IDS.rtx5090)?.orders).toEqual([]);
 	});
 });

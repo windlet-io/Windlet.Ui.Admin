@@ -31,7 +31,7 @@ export type NodeState = 'registered' | 'up' | 'lost';
 
 export type FleetOwner = { kind: 'fleet' } | { kind: 'hosted'; account: string };
 
-export type LiveOrderPhase = 'pulling' | 'running';
+export type LiveOrderPhase = 'queued' | 'pulling' | 'running';
 
 export interface FleetOrder {
 	order: string;

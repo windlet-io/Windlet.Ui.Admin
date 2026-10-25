@@ -15,6 +15,7 @@ const FIRST = { order: 'o-9101', account: MOCK_ACCOUNTS.renterThree, size: 'smal
 const FIRST_RUN = { queued: 6, placed: 8, pulling: 9, pulled: 13, started: 14, finished: 40 };
 const SECOND = { order: 'o-9102', account: MOCK_ACCOUNTS.renterTwo, size: 'small', image: 'ghcr.io/example/notebook:latest', node: 'mig' as MockNodeKey, device: MIG_INSTANCES.smallTwo };
 const SECOND_RUN = { queued: 20, placed: 22, pulling: 23, pulled: 27, started: 28, failed: 55 };
+const PLACED_RUN = { pulling: 15, pulled: 17, started: 18 };
 const ENROLLING = { up: 12 };
 const HOSTED_LOST = 70;
 
@@ -53,6 +54,16 @@ export function buildTimeline(t0: number): TimedEvent[] {
 			data: { job: SECOND.order, order: SECOND.order, account: SECOND.account, node_id: MOCK_NODE_IDS[SECOND.node], peer: MOCK_NODE_NAMES[SECOND.node], reason: 'the job exited with code 137' },
 			correlationid: SECOND.order
 		},
+		...[
+			['ImagePulling', PLACED_RUN.pulling],
+			['ImagePulled', PLACED_RUN.pulled],
+			['JobStarted', PLACED_RUN.started]
+		].map(([type, second]): Step => ({
+			at: Number(second) * S,
+			type: String(type),
+			data: { job: MOCK_ORDERS.placed, order: MOCK_ORDERS.placed, account: MOCK_ACCOUNTS.renterThree, node_id: MOCK_NODE_IDS.mig, peer: MOCK_NODE_NAMES.mig, device: MIG_INSTANCES.medium },
+			correlationid: MOCK_ORDERS.placed
+		})),
 		{
 			at: 6 * S,
 			type: 'JobStarted',
