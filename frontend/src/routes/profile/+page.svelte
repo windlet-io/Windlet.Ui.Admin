@@ -107,7 +107,7 @@
 									</svg>
 								</span>
 								<div class="credential-text">
-									<p class="credential-title"><span class="label">{agentName(res.data.key.label)}</span><span class="chip success">Active</span></p>
+									<p class="credential-title"><span class="label">{agentName(res.data.key.label)}</span></p>
 									<p class="credential-meta">Created {formatTime(res.data.key.created_at)}</p>
 								</div>
 								<div class="actions">
@@ -216,7 +216,7 @@
 	.credential-meta {
 		margin: 2px 0 0;
 		font-size: 0.8rem;
-		color: var(--color-text-lo);
+		color: var(--color-text-med);
 	}
 
 	.facts {
