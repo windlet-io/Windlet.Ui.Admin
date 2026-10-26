@@ -44,20 +44,23 @@
 		confirming = false;
 		revoking = true;
 		error = '';
+		let sent = !send;
 		try {
 			if (send) {
-				const sent = await fetch(PROFILE_HREF, { method: 'POST', credentials: 'include', headers: { Accept: 'application/json' } });
-				if (!sent.ok) {
-					if (sent.status === 401) void recheckSession();
-					const body = (await sent.json().catch(() => null)) as { error?: string } | null;
-					error = body?.error ?? `The revoke was not taken (HTTP ${sent.status}).`;
+				const answer = await fetch(PROFILE_HREF, { method: 'POST', credentials: 'include', headers: { Accept: 'application/json' } });
+				if (!answer.ok) {
+					if (answer.status === 401) void recheckSession();
+					const body = (await answer.json().catch(() => null)) as { error?: string } | null;
+					error = body?.error ?? `The revoke was not taken (HTTP ${answer.status}).`;
 					return;
 				}
+				sent = true;
 			}
 			await follow();
 		} catch (err) {
 			if (err instanceof OwnFetchError && err.status === 401) void recheckSession();
-			error = err instanceof OwnFetchError ? err.message : send ? 'The revoke could not be sent. Check your connection and try again.' : 'The key could not be read. Check your connection and try again.';
+			if (sent) notShowing = true;
+			error = err instanceof OwnFetchError ? err.message : sent ? 'The key could not be read. Check your connection and try again.' : 'The revoke could not be sent. Check your connection and try again.';
 		} finally {
 			revoking = false;
 		}
