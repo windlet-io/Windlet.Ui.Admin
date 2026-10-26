@@ -40,10 +40,11 @@ export function proxyRead<T>(event: RequestEvent, read: ProxyRead<T>): Promise<R
 	return proxyQueries<T>(event, { read: (run) => run<T>(read.query, read.params), mock: read.mock, timeoutMs: read.timeoutMs });
 }
 
+export const NOT_AN_ADMINISTRATOR = "This sign-in is not an administrator's. Sign in with an administrator's account.";
+
 export function refusalOf(err: unknown): Response {
 	const status = err instanceof FetchError ? err.status : 502;
-	if (status === 401) return json({ error: 'Sign in to see this.' }, 401);
-	if (status === 403) return json({ error: 'This account is not an admin of the platform.' }, 403);
+	if (status === 401 || status === 403) return json({ error: NOT_AN_ADMINISTRATOR }, 403);
 	if (status === 404) return json({ error: 'Not found.' }, 404);
 	if (status >= 400 && status < 500) return json({ error: apiErrorText(err as FetchError) ?? 'The Windlet API refused this request.' }, status);
 	return json({ error: 'The Windlet API did not answer. Try again in a moment.' }, 502);

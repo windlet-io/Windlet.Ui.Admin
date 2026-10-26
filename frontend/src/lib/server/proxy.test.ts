@@ -97,16 +97,18 @@ describe('proxyRead', () => {
 	it('tells a signed-in person who is not an admin from a missing page', async () => {
 		env.WINDLET_API_URL = API;
 		vi.spyOn(console, 'error').mockImplementation(() => {});
-		const forbidden = servingApi(API, { [`${QUERIES}/get-fleet`]: () => answer(403, {}) });
+		const forbidden = servingApi(API, { [`${QUERIES}/get-fleet`]: () => answer(401, {}) });
 		const res = await proxyRead(eventFor(admin, asFetch(forbidden)), read);
 		expect(res.status).toBe(403);
-		expect(await res.json()).toEqual({ error: 'This account is not an admin of the platform.' });
+		expect(await res.json()).toEqual({ error: "This sign-in is not an administrator's. Sign in with an administrator's account." });
 	});
 });
 
 describe('refusalOf', () => {
-	it('maps 401 to a sign-in prompt, 403 to not an admin and 404 to not found', async () => {
-		expect(await refusalOf(new FetchError(401, 'HTTP 401')).json()).toEqual({ error: 'Sign in to see this.' });
+	it('maps a 401 or 403 to a signed-in session not being an administrator, and 404 to not found', async () => {
+		const refused = refusalOf(new FetchError(401, 'HTTP 401'));
+		expect(refused.status).toBe(403);
+		expect(await refused.json()).toEqual({ error: "This sign-in is not an administrator's. Sign in with an administrator's account." });
 		expect(refusalOf(new FetchError(403, 'HTTP 403')).status).toBe(403);
 		expect(await refusalOf(new FetchError(404, 'HTTP 404')).json()).toEqual({ error: 'Not found.' });
 	});

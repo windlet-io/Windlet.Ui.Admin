@@ -16,8 +16,8 @@ With `MOCK_MODE=true` the server skips Hanko, signs you in as the fixed mock adm
 the app's statement of what the Windlet API must serve to an admin. The mock reads follow the scripted stream: a
 read at a moment is the fixtures with the facts told so far folded on, so a page that reads again after a fact sees
 what the stream said. Against the API, set `MOCK_MODE=false` and
-`WINDLET_API_URL` to its origin, with no path. The server reads the API's `/.well-known/best` once, and runs the queries, the commands and the event stream at the
-endpoints its `io.windlet.admin` service names (`{origin}/api/best/admin`), each with the admin's Hanko session as a
+`WINDLET_API_URL` to its origin, with no path. The server reads the API's admin manifest `/.well-known/best/admin` once, and runs the queries, the commands and the event stream at the
+endpoints its `io.windlet.admin` service names (`{origin}/api/best/tenants/platform-001`, the admin lane), each with the admin's Hanko session as a
 bearer; the API takes the caller from that credential.
 
 On Windows, `scripts/gate.sh all` cannot load the `.svelte.test.ts` files (vite's module runner), so the gate's

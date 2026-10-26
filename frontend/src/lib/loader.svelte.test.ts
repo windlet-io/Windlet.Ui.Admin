@@ -114,9 +114,9 @@ describe('OwnResource', () => {
 
 	it('says what a refusal of the load says, 403 and 404 included', async () => {
 		const res = own();
-		answers.next = () => Promise.reject(new OwnFetchError(403, 'This account is not an admin of the platform.'));
+		answers.next = () => Promise.reject(new OwnFetchError(403, "This sign-in is not an administrator's. Sign in with an administrator's account."));
 		await res.load();
-		expect(res.error).toBe('This account is not an admin of the platform.');
+		expect(res.error).toBe("This sign-in is not an administrator's. Sign in with an administrator's account.");
 		expect(res.data).toBeNull();
 	});
 

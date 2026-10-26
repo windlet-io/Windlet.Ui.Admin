@@ -110,6 +110,8 @@ describe('foldFleet', () => {
 		const enrolling = MOCK_NODE_IDS.enrolling;
 		const onboarded = foldFleet([...rows(), mockNode('enrolling', NOW)], feed(event('NodeStatusChanged', { node_id: enrolling, node: 'n', status: 'onboarded' })), 0);
 		expect(find(onboarded, enrolling)).toMatchObject({ status: 'onboarded', on_market: false, holds_key: true });
+		const started = foldFleet(rows(), feed(event('NodeStatusChanged', { node_id: enrolling, node: 'n', status: 'onboarding' })), 0);
+		expect(started.some((x) => x.node_id === enrolling)).toBe(false);
 	});
 
 	it('lays a node state told after the reading over the node, the last one winning', () => {

@@ -77,11 +77,11 @@ describe('proxyEventStream', () => {
 		expect(headers.get('Last-Event-ID')).toBe('6');
 	});
 
-	it("maps the API's 401 to a sign-in prompt, its 403 to not an admin and a failure to 502", async () => {
+	it("maps the API's 401 and 403 to a signed-in session not being an administrator and a failure to 502", async () => {
 		env.WINDLET_API_URL = API;
 		vi.spyOn(console, 'error').mockImplementation(() => {});
 		const streamAnswers = (status: number) => asFetch(servingApi(API, { [STREAM]: () => new Response('', { status }) }));
-		expect((await proxyEventStream(eventFor(admin, streamAnswers(401)))).status).toBe(401);
+		expect((await proxyEventStream(eventFor(admin, streamAnswers(401)))).status).toBe(403);
 		expect((await proxyEventStream(eventFor(admin, streamAnswers(403)))).status).toBe(403);
 		expect((await proxyEventStream(eventFor(admin, streamAnswers(500)))).status).toBe(502);
 		const down = asFetch(

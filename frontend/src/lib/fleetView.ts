@@ -160,7 +160,7 @@ export function waitingNote(counts: OrderCounts, otherwise: string): string {
 	return counts.waiting > 0 ? `${counts.waiting} placed or pulling` : otherwise;
 }
 
-const FLEET_FACTS: ReadonlySet<string> = new Set(['JobQueued', 'JobPlaced', 'NodeRegistered', 'NodeStateChanged', ...NODE_PROGRESS_TYPES]);
+const FLEET_FACTS: ReadonlySet<string> = new Set(['JobQueued', 'JobPlaced', 'NodeRegistered', 'NodeStateChanged', 'NodeStatusChanged', ...NODE_PROGRESS_TYPES]);
 
 export function touchesFleet(fact: AdminFact): boolean {
 	return FLEET_FACTS.has(fact.type);

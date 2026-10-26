@@ -17,8 +17,8 @@ describe('fetchOwn', () => {
 	});
 
 	it("throws the route's own words with its status when it refuses, and its own when it says nothing", async () => {
-		vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({ error: 'This account is not an admin of the platform.' }), { status: 403 })));
-		await expect(fetchOwn('/fleet')).rejects.toEqual(new OwnFetchError(403, 'This account is not an admin of the platform.'));
+		vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({ error: "This sign-in is not an administrator's. Sign in with an administrator's account." }), { status: 403 })));
+		await expect(fetchOwn('/fleet')).rejects.toEqual(new OwnFetchError(403, "This sign-in is not an administrator's. Sign in with an administrator's account."));
 		vi.stubGlobal('fetch', vi.fn(async () => new Response('', { status: 502 })));
 		await expect(fetchOwn('/fleet')).rejects.toMatchObject({ status: 502, message: 'HTTP 502' });
 	});
