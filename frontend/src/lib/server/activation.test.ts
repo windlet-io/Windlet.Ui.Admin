@@ -251,7 +251,7 @@ describe('deciding the request', () => {
 		}
 	});
 
-	it("passes on the API's refusal: a session off the admin list is not an admin", async () => {
+	it("passes on the API's refusal: a session of a project the admin lane does not take is not an admin", async () => {
 		env.WINDLET_API_URL = API;
 		const fetchFn = servingApi(API, { [COMMANDS]: () => answer(403, { error: { code: 'FORBIDDEN', message: 'Not an administrator.' } }) });
 		const res = await decideRegistration(postFor(asFetch(fetchFn), { action: 'approve', registrationId: REGISTRATION_ID, userCode: 'XKCD-7946' }));
