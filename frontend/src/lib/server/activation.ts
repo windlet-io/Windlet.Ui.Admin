@@ -13,6 +13,8 @@ import { getApiOrigin, isMockMode, json } from './utils';
 const REASON_MAX = 500;
 const NOT_A_CODE = 'That is not a code: eight letters and digits, like XXXX-XXXX.';
 const TOO_MANY = 'Too many wrong codes. Wait a few minutes, then try again.';
+const UNCONFIRMED = "The decision was sent and is not confirmed yet: the agent's next poll will read it once it is. Do not send it again.";
+const DECISION_TIMEOUT_MS = 30_000;
 
 const DECISIONS = {
 	approve: { type: 'ApproveAdminRegistration', dataschema: 'approve-admin-registration/1.0' },
@@ -25,7 +27,16 @@ function refusalOfActivation(event: RequestEvent, err: unknown): Response {
 	console.error(`[activation] ${event.url.pathname}: ${err instanceof Error ? err.message : String(err)}`);
 	if (err instanceof FetchError && err.status === 404) return json({ error: apiErrorText(err) ?? NO_PENDING_REGISTRATION }, 404);
 	if (err instanceof FetchError && err.status === 429) return json({ error: apiErrorText(err) ?? TOO_MANY }, 429);
+	if (err instanceof FetchError && err.status === 503 && apiErrorText(err)) return json({ error: apiErrorText(err) }, 503);
 	return refusalOf(err, event.cookies.get('hanko'));
+}
+
+function refusalOfDecision(event: RequestEvent, err: unknown): Response {
+	if (err instanceof FetchError && (err.status === 503 || err.status === 504)) {
+		console.error(`[activation] ${event.url.pathname}: ${err.message}`);
+		return json({ error: (err.status === 503 && apiErrorText(err)) || UNCONFIRMED, unconfirmed: true }, 503);
+	}
+	return refusalOfActivation(event, err);
 }
 
 export async function readRegistration(event: RequestEvent): Promise<Response> {
@@ -89,9 +100,9 @@ export async function decideRegistration(event: RequestEvent): Promise<Response>
 	const payload: Record<string, unknown> = { CorrelationId: registrationId, UserCode: formatUserCode(code) };
 	if (reason) payload.Reason = reason;
 	try {
-		const accepted = (await sendCloudEventCommand(event, createCloudEvent({ source: 'windlet-ui-admin', ...DECISIONS[action], payload }))) as Partial<CommandAccepted> | null;
+		const accepted = (await sendCloudEventCommand(event, createCloudEvent({ source: 'windlet-ui-admin', ...DECISIONS[action], payload }), DECISION_TIMEOUT_MS)) as Partial<CommandAccepted> | null;
 		return json({ id: accepted?.id ?? null, correlationId: accepted?.correlationId ?? registrationId }, 201);
 	} catch (err) {
-		return refusalOfActivation(event, err);
+		return refusalOfDecision(event, err);
 	}
 }

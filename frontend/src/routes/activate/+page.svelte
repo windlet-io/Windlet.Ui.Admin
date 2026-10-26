@@ -27,11 +27,13 @@
 	let sending = $state(false);
 	let decided = $state<Action | null>(null);
 	let decisionError = $state('');
+	let unconfirmed = $state(false);
 
 	async function lookup() {
 		lookupError = '';
 		decisionError = '';
 		registration = null;
+		unconfirmed = false;
 		const code = normaliseUserCode(codeInput);
 		if (!code) {
 			lookupError = 'A code is eight letters and digits, like XXXX-XXXX, as your agent showed it.';
@@ -65,7 +67,8 @@
 				decided = action;
 				return;
 			}
-			const body = (await res.json().catch(() => null)) as { error?: string } | null;
+			const body = (await res.json().catch(() => null)) as { error?: string; unconfirmed?: boolean } | null;
+			unconfirmed = body?.unconfirmed === true;
 			decisionError = body?.error ?? `The decision was not taken (HTTP ${res.status}).`;
 		} catch {
 			decisionError = 'The decision could not be sent. Check your connection and try again.';
@@ -154,10 +157,12 @@
 								<label class="reason-label" for="reason">Reason for denying (optional, recorded, never shown to the agent)</label>
 								<textarea id="reason" rows="2" maxlength="500" bind:value={reason}></textarea>
 								{#if decisionError}<p class="error" role="alert">{decisionError}</p>{/if}
-								<div class="actions">
-									<button class="btn-primary" type="button" disabled={sending} onclick={() => (confirming = true)}>{sending ? 'Sending…' : 'Approve'}</button>
-									<button class="btn-secondary" type="button" disabled={sending} onclick={() => decide('deny')}>Deny</button>
-								</div>
+								{#if !unconfirmed}
+									<div class="actions">
+										<button class="btn-primary" type="button" disabled={sending} onclick={() => (confirming = true)}>{sending ? 'Sending…' : 'Approve'}</button>
+										<button class="btn-secondary" type="button" disabled={sending} onclick={() => decide('deny')}>Deny</button>
+									</div>
+								{/if}
 							</div>
 						</ContentCard>
 					{/if}

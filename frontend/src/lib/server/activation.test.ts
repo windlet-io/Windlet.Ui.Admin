@@ -4,7 +4,8 @@ import { MOCK_REGISTRATION_ID } from '#lib/mockFixtures.js';
 import { decideRegistration, readRegistration } from './activation';
 import { forgetMockDecision } from './mockData';
 import { forgetSurfaces } from './surface';
-import { answer, asFetch, servingApi } from './testApi';
+import { NOT_AN_ADMINISTRATOR } from './proxy';
+import { answer, asFetch, rootManifest, servingApi, sessionToken } from './testApi';
 
 const env = vi.hoisted(() => ({ MOCK_MODE: '', WINDLET_API_URL: '' }));
 
@@ -25,24 +26,24 @@ const COMMANDS = `${DOOR}/commands`;
 const REGISTRATION_ID = '3f2b8c1e-5a7d-4e9f-8b6c-1d2e3f4a5b6c';
 const REGISTRATION = { registrationId: REGISTRATION_ID, agentLabel: 'ops agent', userCode: 'XKCD-7946', expiresAt: '2026-10-26T12:15:00Z', keyModel: 'single-key' };
 
-function getFor(fetchFn: typeof fetch, search: string, isAuthenticated = true): RequestEvent {
+function getFor(fetchFn: typeof fetch, search: string, isAuthenticated = true, token = 'jwt-1'): RequestEvent {
 	const url = new URL(`https://admin.windlet.example/activate${search}`);
 	return {
 		locals: { isAuthenticated, subject: 'hanko-admin-1', userEmail: '' },
 		url,
 		fetch: fetchFn,
-		cookies: { get: () => 'jwt-1' },
+		cookies: { get: () => token },
 		request: new Request(url)
 	} as unknown as RequestEvent;
 }
 
-function postFor(fetchFn: typeof fetch, body: unknown, isAuthenticated = true): RequestEvent {
+function postFor(fetchFn: typeof fetch, body: unknown, isAuthenticated = true, token = 'jwt-1'): RequestEvent {
 	const url = new URL('https://admin.windlet.example/activate');
 	return {
 		locals: { isAuthenticated, subject: 'hanko-admin-1', userEmail: '' },
 		url,
 		fetch: fetchFn,
-		cookies: { get: () => 'jwt-1' },
+		cookies: { get: () => token },
 		request: new Request(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: typeof body === 'string' ? body : JSON.stringify(body) })
 	} as unknown as RequestEvent;
 }
@@ -171,6 +172,70 @@ describe('deciding the request', () => {
 		const tooMany = await decideRegistration(postFor(asFetch(held), decide));
 		expect(tooMany.status).toBe(429);
 		expect(await tooMany.json()).toEqual({ error: 'Too many wrong codes: 5 in 15 minutes.' });
+	});
+
+	it('tells the admin a decision the API took but has not confirmed yet is sent, in its words, and never to try again', async () => {
+		env.WINDLET_API_URL = API;
+		const decide = { action: 'approve', registrationId: REGISTRATION_ID, userCode: 'XKCD-7946' };
+		const message = "The decision is not confirmed yet: the agent's next poll will read it once it is.";
+		const fetchFn = servingApi(API, { [COMMANDS]: () => answer(503, { error: { code: 'UNAVAILABLE', message } }) });
+		const res = await decideRegistration(postFor(asFetch(fetchFn), decide));
+		expect(res.status).toBe(503);
+		expect(await res.json()).toEqual({ error: message, unconfirmed: true });
+	});
+
+	it('waits for the API to confirm a decision longer than the API waits for the store', async () => {
+		env.WINDLET_API_URL = API;
+		vi.useFakeTimers();
+		try {
+			let aborted = false;
+			const fetchFn = vi.fn(async (url: string, init?: RequestInit) => {
+				if (url !== COMMANDS) return answer(200, rootManifest(API));
+				return new Promise<Response>((_, reject) =>
+					init?.signal?.addEventListener('abort', () => {
+						aborted = true;
+						reject(Object.assign(new Error('aborted'), { name: 'AbortError' }));
+					})
+				);
+			});
+			const pending = decideRegistration(postFor(asFetch(fetchFn), { action: 'approve', registrationId: REGISTRATION_ID, userCode: 'XKCD-7946' }));
+			await vi.advanceTimersByTimeAsync(25_000);
+			expect(aborted).toBe(false);
+			await vi.advanceTimersByTimeAsync(10_000);
+			const res = await pending;
+			expect(aborted).toBe(true);
+			expect(res.status).toBe(503);
+			expect(((await res.json()) as { unconfirmed: boolean }).unconfirmed).toBe(true);
+		} finally {
+			vi.useRealTimers();
+		}
+	});
+
+	it("says the API's words when the requests cannot be read for a moment", async () => {
+		env.WINDLET_API_URL = API;
+		const fetchFn = servingApi(API, { [LOOKUP]: () => answer(503, { error: { code: 'UNAVAILABLE', message: 'The admin registrations could not be read; try again.' } }) });
+		const res = await readRegistration(getFor(asFetch(fetchFn), '?code=XKCD-7946'));
+		expect(res.status).toBe(503);
+		expect(await res.json()).toEqual({ error: 'The admin registrations could not be read; try again.' });
+	});
+
+	it("tells a session the API refuses that it is not an administrator's while it is in date, and to sign in once it has expired", async () => {
+		env.WINDLET_API_URL = API;
+		const refused = () => answer(401, { error: { code: 'UNAUTHORIZED', message: 'No.' } });
+		const decide = { action: 'approve', registrationId: REGISTRATION_ID, userCode: 'XKCD-7946' };
+		const now = Date.now() / 1000;
+		const inDate = sessionToken(now + 3600);
+		const expired = sessionToken(now - 60);
+		const lookup = servingApi(API, { [LOOKUP]: refused });
+		const decision = servingApi(API, { [COMMANDS]: refused });
+		for (const res of [await readRegistration(getFor(asFetch(lookup), '?code=XKCD-7946', true, inDate)), await decideRegistration(postFor(asFetch(decision), decide, true, inDate))]) {
+			expect(res.status).toBe(403);
+			expect(await res.json()).toEqual({ error: NOT_AN_ADMINISTRATOR });
+		}
+		for (const res of [await readRegistration(getFor(asFetch(lookup), '?code=XKCD-7946', true, expired)), await decideRegistration(postFor(asFetch(decision), decide, true, expired))]) {
+			expect(res.status).toBe(401);
+			expect(await res.json()).toEqual({ error: 'Sign in to see this.' });
+		}
 	});
 
 	it("passes on the API's refusal: a session off the admin list is not an admin", async () => {
