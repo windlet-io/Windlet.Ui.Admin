@@ -18,7 +18,9 @@ export function sanitiseText(value: unknown, maxLength: number): string {
 
 const HIDDEN_CHARS = /(?![‌‍])[\p{Cf}\p{Cc}ᅟᅠ⠀ㅤﾠ]/gu;
 const SPACES = /\p{Zs}+/gu;
+const VISIBLE = /[\p{L}\p{N}\p{P}\p{S}]/u;
 
 export function cleanLabel(value: string): string {
-	return value.replace(HIDDEN_CHARS, '').replace(SPACES, ' ').trim();
+	const cleaned = value.replace(HIDDEN_CHARS, '').replace(SPACES, ' ').trim();
+	return VISIBLE.test(cleaned) ? cleaned : '';
 }

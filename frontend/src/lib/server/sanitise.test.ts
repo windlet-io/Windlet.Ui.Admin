@@ -29,6 +29,11 @@ describe('cleanLabel', () => {
 		expect(cleanLabel('​​')).toBe('');
 	});
 
+	it('reads a label with nothing to see left in it as empty', () => {
+		for (const label of ['‍', '‌‍', ' ‍ ', '͏', '឴', '️', '᠋']) expect(cleanLabel(label)).toBe('');
+		expect(cleanLabel('ops ‍')).toBe('ops ‍');
+	});
+
 	it('folds runs of spaces of any kind into one', () => {
 		expect(cleanLabel(' ops   agent　')).toBe('ops agent');
 	});
