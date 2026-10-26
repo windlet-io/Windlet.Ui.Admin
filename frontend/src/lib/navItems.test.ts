@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { backLinkOf, breadcrumbOf, isHomePage, nodeHref, NAV_ITEMS } from './navItems';
+import { backLinkOf, breadcrumbOf, isHomePage, nodeHref, NAV_ITEMS, userMenuLinks } from './navItems';
 
 describe('navigation', () => {
 	it('lists the admin space in one entry, lit on the fleet and on every node under it', () => {
@@ -42,5 +42,15 @@ describe('navigation', () => {
 	it('goes back from a node to the fleet and from the fleet nowhere', () => {
 		expect(backLinkOf('/fleet/node-a1')).toEqual({ label: 'Fleet', href: '/fleet' });
 		expect(backLinkOf('/fleet')).toBeNull();
+	});
+});
+
+describe('the user menu', () => {
+	it('offers the profile to a signed-in admin only, and keeps it out of the primary navigation', () => {
+		expect(userMenuLinks('authenticated')).toEqual([{ label: 'Profile', href: '/profile' }]);
+		expect(userMenuLinks('anonymous')).toEqual([]);
+		expect(userMenuLinks('pending')).toEqual([]);
+		expect(NAV_ITEMS.map((i) => i.href)).not.toContain('/profile');
+		expect(breadcrumbOf('/profile')).toEqual([]);
 	});
 });

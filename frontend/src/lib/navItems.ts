@@ -1,3 +1,5 @@
+import type { SessionState } from './state/session.svelte';
+
 export type NavId = 'fleet';
 
 export interface NavItem {
@@ -8,6 +10,7 @@ export interface NavItem {
 }
 
 export const FLEET_HREF = '/fleet';
+export const PROFILE_HREF = '/profile';
 
 export const NAV_ITEMS: NavItem[] = [{ id: 'fleet', label: 'Fleet', href: FLEET_HREF, isActive: (p) => /^\/fleet(\/|$)/.test(p) }];
 
@@ -36,4 +39,8 @@ export function backLinkOf(path: string): Crumb | null {
 	const crumbs = breadcrumbOf(path);
 	if (crumbs.length < 2) return null;
 	return crumbs[crumbs.length - 2] ?? null;
+}
+
+export function userMenuLinks(state: SessionState): { label: string; href: string }[] {
+	return state === 'authenticated' ? [{ label: 'Profile', href: PROFILE_HREF }] : [];
 }

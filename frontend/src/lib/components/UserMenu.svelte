@@ -1,10 +1,12 @@
 <script lang="ts">
 	import { page } from '$app/state';
+	import { userMenuLinks } from '#lib/navItems.js';
 	import { openAuthDrawer } from '#lib/state/authDrawer.svelte.js';
 	import { session } from '#lib/state/session.svelte.js';
 
 	let open = $state(false);
 
+	const links = $derived(userMenuLinks(session.state));
 	const isAnonymous = $derived(session.state === 'anonymous');
 	const initial = $derived((session.user?.email || (session.user?.authenticated ? 'W' : '?')).charAt(0).toUpperCase());
 	const name = $derived(session.user?.email || (session.mockMode ? 'Mock admin' : 'Signed in'));
@@ -43,6 +45,9 @@
 			{#if isAnonymous}
 				<button type="button" class="item accent" role="menuitem" onclick={() => { close(); openAuthDrawer(`${page.url.pathname}${page.url.search}`); }}>Sign in</button>
 			{:else if session.user}
+				{#each links as link (link.href)}
+					<a class="item" role="menuitem" href={link.href} onclick={close}>{link.label}</a>
+				{/each}
 				<a class="item danger" role="menuitem" href="/logout" data-sveltekit-reload onclick={close}>Log out</a>
 			{/if}
 		</div>
