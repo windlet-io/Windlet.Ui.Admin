@@ -17,7 +17,7 @@ let revoked = false;
 const MOCK_SELF: AdministratorEntry = {
 	adminId: '00000000-0000-4000-8000-000000000001',
 	email: 'someone@example.com',
-	keyLabel: 'Claude Code on a laptop',
+	keyLabel: 'An agent on a laptop',
 	keyCreatedAt: '2026-10-26T21:11:15.5963518Z',
 	self: true
 };

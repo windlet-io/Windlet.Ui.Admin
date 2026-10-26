@@ -14,7 +14,7 @@
 	import { formatTime } from '#lib/format.js';
 	import { OwnResource } from '#lib/loader.svelte.js';
 	import { PROFILE_HREF } from '#lib/navItems.js';
-	import { followUntilGone, pause } from '#lib/revokeFollow.js';
+	import { followUntilGone, outcomeOfFailure, outcomeOfRevoke, pause } from '#lib/revokeFollow.js';
 	import { ensureUserLoaded, recheckSession, session } from '#lib/state/session.svelte.js';
 
 	const res = new OwnResource<Profile>();
@@ -50,20 +50,20 @@
 		try {
 			if (send) {
 				const answer = await fetch(PROFILE_HREF, { method: 'POST', credentials: 'include', headers: { Accept: 'application/json' } });
-				if (!answer.ok) {
-					if (answer.status === 401) void recheckSession();
-					const body = (await answer.json().catch(() => null)) as { error?: string; unconfirmed?: boolean } | null;
-					error = body?.error ?? `The revoke was not taken (HTTP ${answer.status}).`;
-					if (answer.status === 503) void follow(true).catch(() => undefined);
-					if (body?.unconfirmed !== true) return;
-				}
+				const body = answer.ok ? null : ((await answer.json().catch(() => null)) as { error?: string; unconfirmed?: boolean } | null);
+				const outcome = outcomeOfRevoke(answer.status, body);
+				if (outcome.recheckSession) void recheckSession();
+				error = outcome.error;
+				if (outcome.follow === 'quietly') void follow(true).catch(() => undefined);
+				if (outcome.follow !== 'until-gone') return;
 				sent = true;
 			}
 			await follow();
 		} catch (err) {
 			if (err instanceof OwnFetchError && err.status === 401) void recheckSession();
-			if (sent) notShowing = true;
-			error = err instanceof OwnFetchError ? err.message : sent ? 'The key could not be read. Check your connection and try again.' : 'The revoke could not be sent. Check your connection and try again.';
+			const failure = outcomeOfFailure(sent, err instanceof OwnFetchError ? err.message : null);
+			notShowing = failure.notShowing;
+			error = failure.error;
 		} finally {
 			revoking = false;
 		}

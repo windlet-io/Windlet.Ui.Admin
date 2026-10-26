@@ -23,7 +23,7 @@ const DOOR = `${API}/api/best/tenants/platform-001`;
 const ADMINISTRATORS = `${DOOR}/queries/get-administrators`;
 const COMMANDS = `${DOOR}/commands`;
 
-const SELF = { adminId: '00000000-0000-4000-8000-000000000001', email: 'someone@example.com', keyLabel: 'Claude Code on a laptop', keyCreatedAt: '2026-10-26T21:11:15.5963518Z', self: true };
+const SELF = { adminId: '00000000-0000-4000-8000-000000000001', email: 'someone@example.com', keyLabel: 'An agent on a laptop', keyCreatedAt: '2026-10-26T21:11:15.5963518Z', self: true };
 const OTHER = { adminId: '00000000-0000-4000-8000-000000000002', email: 'other@example.com', keyLabel: 'Another admin agent', keyCreatedAt: '2026-10-25T08:00:00Z', self: false };
 
 function getFor(fetchFn: typeof fetch, isAuthenticated = true, token = 'jwt-1'): RequestEvent {
@@ -63,7 +63,7 @@ describe('reading the profile', () => {
 		const res = await readProfile(getFor(asFetch(fetchFn)));
 		expect(res.status).toBe(200);
 		const text = await res.text();
-		expect(JSON.parse(text)).toEqual({ key: { label: 'Claude Code on a laptop', created_at: '2026-10-26T21:11:15.5963518Z' } });
+		expect(JSON.parse(text)).toEqual({ key: { label: 'An agent on a laptop', created_at: '2026-10-26T21:11:15.5963518Z' } });
 		expect(text).not.toContain('example.com');
 		expect(text).not.toContain('Another admin agent');
 		const [, init] = fetchFn.mock.calls.find(([url]) => url === ADMINISTRATORS) as unknown as [string, RequestInit];
@@ -97,7 +97,7 @@ describe('reading the profile', () => {
 		const fetchFn = vi.fn();
 		const res = await readProfile(getFor(fetchFn as unknown as typeof fetch));
 		const text = await res.text();
-		expect(JSON.parse(text)).toEqual({ key: { label: 'Claude Code on a laptop', created_at: '2026-10-26T21:11:15.5963518Z' } });
+		expect(JSON.parse(text)).toEqual({ key: { label: 'An agent on a laptop', created_at: '2026-10-26T21:11:15.5963518Z' } });
 		expect(text).not.toContain('example.com');
 		expect(fetchFn).not.toHaveBeenCalled();
 	});

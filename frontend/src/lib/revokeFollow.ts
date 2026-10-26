@@ -36,3 +36,21 @@ export function pause(ms: number, signal?: AbortSignal): Promise<void> {
 		signal?.addEventListener('abort', done);
 	});
 }
+
+export interface RevokeOutcome {
+	error: string;
+	follow: 'until-gone' | 'quietly' | 'none';
+	recheckSession: boolean;
+}
+
+export function outcomeOfRevoke(status: number, body: { error?: string; unconfirmed?: boolean } | null): RevokeOutcome {
+	if (status >= 200 && status < 300) return { error: '', follow: 'until-gone', recheckSession: false };
+	const error = body?.error ?? `The revoke was not taken (HTTP ${status}).`;
+	const follow = body?.unconfirmed === true ? 'until-gone' : status === 503 ? 'quietly' : 'none';
+	return { error, follow, recheckSession: status === 401 };
+}
+
+export function outcomeOfFailure(sent: boolean, ownMessage: string | null): { error: string; notShowing: boolean } {
+	const fallback = sent ? 'The key could not be read. Check your connection and try again.' : 'The revoke could not be sent. Check your connection and try again.';
+	return { error: ownMessage ?? fallback, notShowing: sent };
+}
