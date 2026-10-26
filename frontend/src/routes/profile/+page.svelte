@@ -25,7 +25,7 @@
 	let error = $state('');
 	let following: AbortController | null = null;
 
-	async function follow() {
+	async function follow(quietly = false) {
 		following?.abort();
 		const controller = new AbortController();
 		following = controller;
@@ -35,7 +35,7 @@
 			error = '';
 			res.data = { key: null };
 			toast.success('Key revoked');
-		} else if (end === 'not-showing') {
+		} else if (end === 'not-showing' && !quietly) {
 			error = '';
 			notShowing = true;
 		}
@@ -54,6 +54,7 @@
 					if (answer.status === 401) void recheckSession();
 					const body = (await answer.json().catch(() => null)) as { error?: string; unconfirmed?: boolean } | null;
 					error = body?.error ?? `The revoke was not taken (HTTP ${answer.status}).`;
+					if (answer.status === 503) void follow(true).catch(() => undefined);
 					if (body?.unconfirmed !== true) return;
 				}
 				sent = true;
