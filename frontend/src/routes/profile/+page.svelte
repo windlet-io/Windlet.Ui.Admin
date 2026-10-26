@@ -98,26 +98,29 @@
 				</ContentCard>
 
 				{#if res.data}
-					<ContentCard title="Agent key" subtitle="The key your agent acts as you with; never the key itself">
+					<ContentCard title="Agent key" subtitle="The key an agent uses to act as you on the admin lane. The key itself is never shown.">
 						{#if res.data.key}
-							<div class="key">
-								<dl class="facts">
-									<div><dt>Label</dt><dd class="label">{agentName(res.data.key.label)}</dd></div>
-									<div><dt>Created</dt><dd>{formatTime(res.data.key.created_at)}</dd></div>
-								</dl>
-								{#if error}<p class="error" role="alert">{error}</p>{/if}
-								{#if notShowing}
-									<p class="pending" role="status">The revoke is not showing yet. Check again, or revoke again if it was not taken.</p>
-									<div class="actions">
+							<div class="credential">
+								<span class="credential-icon" aria-hidden="true">
+									<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+										<circle cx="8" cy="15" r="4" /><path d="M10.8 12.2 20 3M16 7l3 3M14 9l2 2" />
+									</svg>
+								</span>
+								<div class="credential-text">
+									<p class="credential-title"><span class="label">{agentName(res.data.key.label)}</span><span class="chip success">Active</span></p>
+									<p class="credential-meta">Created {formatTime(res.data.key.created_at)}</p>
+								</div>
+								<div class="actions">
+									{#if notShowing}
 										<button class="btn-secondary" type="button" disabled={revoking} onclick={() => settle(false)}>{revoking ? 'Checking…' : 'Check again'}</button>
 										<button class="btn-secondary revoke" type="button" disabled={revoking} onclick={() => (confirming = true)}>Revoke again</button>
-									</div>
-								{:else}
-									<div class="actions">
+									{:else}
 										<button class="btn-secondary revoke" type="button" disabled={revoking} onclick={() => (confirming = true)}>{revoking ? 'Revoking…' : 'Revoke'}</button>
-									</div>
-								{/if}
+									{/if}
+								</div>
 							</div>
+							{#if notShowing}<p class="pending" role="status">The revoke is not showing yet. Check again, or revoke again if it was not taken.</p>{/if}
+							{#if error}<p class="error" role="alert">{error}</p>{/if}
 						{:else}
 							{#if error}<p class="error" role="alert">{error}</p>{/if}
 							<EmptyState title="No agent holds your key" description="An agent is signed in by approving the code it shows on /activate.">
@@ -168,10 +171,52 @@
 		margin: 0 auto;
 	}
 
-	.key {
+	.credential {
 		display: flex;
-		flex-direction: column;
+		flex-wrap: wrap;
+		align-items: center;
 		gap: 12px;
+		padding: 12px;
+		border: 1px solid var(--color-border);
+		border-radius: var(--radius-card);
+		background: var(--color-surface-tint);
+	}
+
+	.credential-icon {
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
+		width: 36px;
+		height: 36px;
+		flex-shrink: 0;
+		border-radius: var(--radius-btn);
+		background: var(--color-row-active-bg);
+		color: var(--color-accent);
+	}
+
+	.credential-icon svg {
+		width: 20px;
+		height: 20px;
+	}
+
+	.credential-text {
+		flex: 1 1 160px;
+		min-width: 0;
+	}
+
+	.credential-title {
+		margin: 0;
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 8px;
+		overflow-wrap: anywhere;
+	}
+
+	.credential-meta {
+		margin: 2px 0 0;
+		font-size: 0.8rem;
+		color: var(--color-text-lo);
 	}
 
 	.facts {
@@ -214,10 +259,11 @@
 		display: flex;
 		flex-wrap: wrap;
 		gap: 8px;
+		flex: 1 1 100%;
 	}
 
 	.actions button {
-		flex: 1 1 140px;
+		flex: 1 1 120px;
 	}
 
 	.revoke {
@@ -227,7 +273,7 @@
 
 	.error,
 	.pending {
-		margin: 0;
+		margin: 10px 0 0;
 		font-size: 0.85rem;
 	}
 
@@ -240,6 +286,10 @@
 	}
 
 	@media (min-width: 641px) {
+		.actions {
+			flex: 0 0 auto;
+		}
+
 		.actions button {
 			flex: 0 0 auto;
 		}
