@@ -24,7 +24,43 @@
 		oncancel,
 		children
 	}: Props = $props();
+
+	let dialog = $state<HTMLDivElement | null>(null);
+	let cancelButton = $state<HTMLButtonElement | null>(null);
+
+	$effect(() => {
+		if (!show || !cancelButton) return;
+		const opener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+		cancelButton.focus();
+		return () => opener?.focus();
+	});
+
+	function onWindowKeydown(e: KeyboardEvent) {
+		if (!show) return;
+		if (e.key === 'Escape') {
+			e.preventDefault();
+			oncancel();
+			return;
+		}
+		if (e.key !== 'Tab' || !dialog) return;
+		const buttons = [...dialog.querySelectorAll<HTMLButtonElement>('button:not([disabled])')];
+		const first = buttons[0];
+		const last = buttons[buttons.length - 1];
+		if (!first || !last) return;
+		if (!dialog.contains(document.activeElement)) {
+			e.preventDefault();
+			first.focus();
+		} else if (e.shiftKey && document.activeElement === first) {
+			e.preventDefault();
+			last.focus();
+		} else if (!e.shiftKey && document.activeElement === last) {
+			e.preventDefault();
+			first.focus();
+		}
+	}
 </script>
+
+<svelte:window onkeydown={onWindowKeydown} />
 
 {#if show}
 	<div
@@ -40,16 +76,14 @@
 			aria-modal="true"
 			aria-label={title || message}
 			tabindex="-1"
-			onkeydown={(e) => {
-				if (e.key === 'Escape') oncancel();
-			}}
+			bind:this={dialog}
 		>
 			{#if title}<h3 class="title">{title}</h3>{/if}
 			<div class="message">
 				{#if children}{@render children()}{:else}{message}{/if}
 			</div>
 			<div class="actions">
-				<button type="button" class="btn-secondary" onclick={oncancel}>{cancelLabel}</button>
+				<button type="button" class="btn-secondary" bind:this={cancelButton} onclick={oncancel}>{cancelLabel}</button>
 				<button type="button" class={variant === 'danger' ? 'btn-primary danger' : 'btn-primary'} onclick={onconfirm}>{confirmLabel}</button>
 			</div>
 		</div>
@@ -87,6 +121,7 @@
 		font-size: 0.9rem;
 		line-height: 1.55;
 		color: var(--color-text-med);
+		overflow-wrap: anywhere;
 	}
 
 	.actions {

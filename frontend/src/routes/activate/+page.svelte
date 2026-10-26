@@ -3,7 +3,7 @@
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
 	import type { AdminRegistration } from '#lib/apiTypes.js';
-	import { ACTIVATE_HREF, activationHref, formatUserCode, minutesLeft, normaliseUserCode } from '#lib/activation.js';
+	import { ACTIVATE_HREF, activationHref, formatUserCode, normaliseUserCode } from '#lib/activation.js';
 	import ConfirmModal from '#lib/components/ConfirmModal.svelte';
 	import ContentCard from '#lib/components/ContentCard.svelte';
 	import Header from '#lib/components/Header.svelte';
@@ -12,7 +12,6 @@
 	import { fetchOwn } from '#lib/fetchOwn.js';
 	import { formatTime } from '#lib/format.js';
 	import { FLEET_HREF } from '#lib/navItems.js';
-	import { clock, startClock } from '#lib/state/clock.svelte.js';
 	import { ensureUserLoaded, whenSessionResolved } from '#lib/state/session.svelte.js';
 
 	type Action = 'approve' | 'deny';
@@ -28,9 +27,6 @@
 	let sending = $state(false);
 	let decided = $state<Action | null>(null);
 	let decisionError = $state('');
-
-	const left = $derived(registration ? minutesLeft(registration.expiresAt, clock.now) : 0);
-	const expired = $derived(registration !== null && left === 0);
 
 	async function lookup() {
 		lookupError = '';
@@ -79,7 +75,6 @@
 	}
 
 	onMount(async () => {
-		startClock();
 		codeInput = formatUserCode(normaliseUserCode(page.url.searchParams.get('code')));
 		void ensureUserLoaded();
 		anonymous = (await whenSessionResolved()) === 'anonymous';
@@ -150,23 +145,19 @@
 									<dt>Code</dt>
 									<dd class="mono">{registration.userCode}</dd>
 									<dt>Expires</dt>
-									<dd>{expired ? 'Expired' : `${formatTime(registration.expiresAt)}, in ${left === 1 ? 'less than a minute' : `${left} minutes`}`}</dd>
+									<dd>{formatTime(registration.expiresAt)}</dd>
 									<dt>Key</dt>
 									<dd>{registration.keyModel}</dd>
 								</dl>
 
-								{#if expired}
-									<p class="error" role="alert">This code has expired. Ask the agent to start again for a new one.</p>
-								{:else}
-									<p class="warning">Approving gives this agent an administrator's key: it reads the whole fleet and onboards, opens, closes and retires nodes as you, until you revoke it or approve another agent.</p>
-									<label class="reason-label" for="reason">Reason for denying (optional, recorded, never shown to the agent)</label>
-									<textarea id="reason" rows="2" maxlength="500" bind:value={reason}></textarea>
-									{#if decisionError}<p class="error" role="alert">{decisionError}</p>{/if}
-									<div class="actions">
-										<button class="btn-primary" type="button" disabled={sending} onclick={() => (confirming = true)}>{sending ? 'Sending…' : 'Approve'}</button>
-										<button class="btn-secondary" type="button" disabled={sending} onclick={() => decide('deny')}>Deny</button>
-									</div>
-								{/if}
+								<p class="warning">Approving gives this agent an administrator's key: it reads the whole fleet and onboards, opens, closes and retires nodes as you, until you revoke it or approve another agent.</p>
+								<label class="reason-label" for="reason">Reason for denying (optional, recorded, never shown to the agent)</label>
+								<textarea id="reason" rows="2" maxlength="500" bind:value={reason}></textarea>
+								{#if decisionError}<p class="error" role="alert">{decisionError}</p>{/if}
+								<div class="actions">
+									<button class="btn-primary" type="button" disabled={sending} onclick={() => (confirming = true)}>{sending ? 'Sending…' : 'Approve'}</button>
+									<button class="btn-secondary" type="button" disabled={sending} onclick={() => decide('deny')}>Deny</button>
+								</div>
 							</div>
 						</ContentCard>
 					{/if}

@@ -11,5 +11,7 @@ export function sanitiseText(value: unknown, maxLength: number): string {
 	if (typeof value !== 'string') return '';
 	if (!value.isWellFormed()) throw new UnencodableInputError();
 	const cleaned = value.normalize('NFC').replace(CONTROL_CHARS, '').trim();
-	return cleaned.length > maxLength ? cleaned.slice(0, maxLength) : cleaned;
+	if (cleaned.length <= maxLength) return cleaned;
+	const cut = cleaned.slice(0, maxLength);
+	return cut.isWellFormed() ? cut : cut.slice(0, -1);
 }

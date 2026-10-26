@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
+	import { page } from '$app/state';
 	import { authDrawer, openAuthDrawer } from '#lib/state/authDrawer.svelte.js';
 	import { recheckSession, session, startSessionProbe } from '#lib/state/session.svelte.js';
 
@@ -13,7 +14,7 @@
 {#if session.expired}
 	<div class="banner" role="status" aria-live="polite">
 		<span>Your session has expired: sign in again to see the fleet.</span>
-		<button type="button" class="signin" onclick={() => openAuthDrawer()}>Sign in</button>
+		<button type="button" class="signin" onclick={() => openAuthDrawer(`${page.url.pathname}${page.url.search}`)}>Sign in</button>
 	</div>
 {/if}
 

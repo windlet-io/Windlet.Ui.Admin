@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { page } from '$app/state';
 	import { openAuthDrawer } from '#lib/state/authDrawer.svelte.js';
 	import { session } from '#lib/state/session.svelte.js';
 
@@ -40,7 +41,7 @@
 			</div>
 			<div class="divider"></div>
 			{#if isAnonymous}
-				<button type="button" class="item accent" role="menuitem" onclick={() => { close(); openAuthDrawer(); }}>Sign in</button>
+				<button type="button" class="item accent" role="menuitem" onclick={() => { close(); openAuthDrawer(`${page.url.pathname}${page.url.search}`); }}>Sign in</button>
 			{:else if session.user}
 				<a class="item danger" role="menuitem" href="/logout" data-sveltekit-reload onclick={close}>Log out</a>
 			{/if}

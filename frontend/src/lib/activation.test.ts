@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { activationHref, formatUserCode, isRegistrationId, minutesLeft, normaliseUserCode, signInDestination } from './activation';
+import { activationHref, formatUserCode, isRegistrationId, normaliseUserCode, signInDestination } from './activation';
 
 describe('normaliseUserCode', () => {
 	it('accepts the code however the admin typed it', () => {
@@ -36,15 +36,5 @@ describe('signInDestination', () => {
 		expect(signInDestination('')).toBe('/fleet');
 		expect(signInDestination('https://evil.example/activate')).toBe('/fleet');
 		expect(signInDestination('/activate?code=XKCD-7946&next=//evil.example')).toBe('/fleet');
-	});
-});
-
-describe('minutesLeft', () => {
-	it('counts whole minutes up to the expiry, and none once it has passed', () => {
-		const now = Date.parse('2026-10-26T12:00:00Z');
-		expect(minutesLeft('2026-10-26T12:14:01Z', now)).toBe(15);
-		expect(minutesLeft('2026-10-26T12:00:30Z', now)).toBe(1);
-		expect(minutesLeft('2026-10-26T11:59:00Z', now)).toBe(0);
-		expect(minutesLeft('not a time', now)).toBe(0);
 	});
 });

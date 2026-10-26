@@ -135,6 +135,27 @@ describe('deciding the request', () => {
 		expect(fetchFn).not.toHaveBeenCalled();
 	});
 
+	it('refuses a reason that cannot be encoded before reaching the API', async () => {
+		env.WINDLET_API_URL = API;
+		const fetchFn = servingApi(API);
+		const res = await decideRegistration(postFor(asFetch(fetchFn), { action: 'deny', registrationId: REGISTRATION_ID, userCode: 'XKCD-7946', reason: 'half \ud83d' }));
+		expect(res.status).toBe(400);
+		expect(fetchFn).not.toHaveBeenCalled();
+	});
+
+	it("says the API's words when the request has left pending or the admin is held back", async () => {
+		env.WINDLET_API_URL = API;
+		const decide = { action: 'approve', registrationId: REGISTRATION_ID, userCode: 'XKCD-7946' };
+		const gone = servingApi(API, { [COMMANDS]: () => answer(404, { error: { code: 'NOT_FOUND', message: 'No pending admin registration for that code.' } }) });
+		const missing = await decideRegistration(postFor(asFetch(gone), decide));
+		expect(missing.status).toBe(404);
+		expect(await missing.json()).toEqual({ error: 'No pending admin registration for that code.' });
+		const held = servingApi(API, { [COMMANDS]: () => answer(429, { error: { code: 'RATE_LIMITED', message: 'Too many wrong codes: 5 in 15 minutes.' } }) });
+		const tooMany = await decideRegistration(postFor(asFetch(held), decide));
+		expect(tooMany.status).toBe(429);
+		expect(await tooMany.json()).toEqual({ error: 'Too many wrong codes: 5 in 15 minutes.' });
+	});
+
 	it("passes on the API's refusal: a session off the admin list is not an admin", async () => {
 		env.WINDLET_API_URL = API;
 		const fetchFn = servingApi(API, { [COMMANDS]: () => answer(403, { error: { code: 'FORBIDDEN', message: 'Not an administrator.' } }) });

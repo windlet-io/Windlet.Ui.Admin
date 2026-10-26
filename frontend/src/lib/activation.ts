@@ -27,8 +27,3 @@ export function activationHref(code: string): string {
 export function signInDestination(returnTo: string): string {
 	return LANDING_PATTERN.test(returnTo) ? returnTo : FLEET_HREF;
 }
-
-export function minutesLeft(expiresAt: string, now: number): number {
-	const left = Date.parse(expiresAt) - now;
-	return Number.isFinite(left) && left > 0 ? Math.ceil(left / 60_000) : 0;
-}
