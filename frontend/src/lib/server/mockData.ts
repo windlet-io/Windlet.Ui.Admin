@@ -1,4 +1,4 @@
-import type { AdminRegistration, CommandAccepted, FleetNodeDetail, FleetNodes } from '#lib/apiTypes.js';
+import type { AdministratorEntry, Administrators, AdminRegistration, CommandAccepted, FleetNodeDetail, FleetNodes } from '#lib/apiTypes.js';
 import { formatUserCode } from '#lib/activation.js';
 import { MOCK_AGENT_LABEL, MOCK_REGISTRATION_ID, MOCK_USER_CODE } from '#lib/mockFixtures.js';
 import { mockFleetAt, mockFleetNodeAt } from './mockWorld';
@@ -12,6 +12,36 @@ export const NO_PENDING_REGISTRATION = 'No pending request for that code. It may
 const REGISTRATION_TTL_MS = 15 * 60_000;
 
 let decided: 'approve' | 'deny' | null = null;
+let revoked = false;
+
+const MOCK_SELF: AdministratorEntry = {
+	adminId: '00000000-0000-4000-8000-000000000001',
+	email: 'someone@example.com',
+	keyLabel: 'Claude Code on a laptop',
+	keyCreatedAt: '2026-10-26T21:11:15.5963518Z',
+	self: true
+};
+
+const MOCK_OTHER: AdministratorEntry = {
+	adminId: '00000000-0000-4000-8000-000000000002',
+	email: 'other@example.com',
+	keyLabel: 'Another admin agent',
+	keyCreatedAt: '2026-10-25T08:00:00Z',
+	self: false
+};
+
+export function forgetMockRevoke(): void {
+	revoked = false;
+}
+
+export function mockAdministrators(): Administrators {
+	return { administrators: revoked ? [MOCK_OTHER] : [MOCK_SELF, MOCK_OTHER] };
+}
+
+export function mockRevoke(): CommandAccepted {
+	revoked = true;
+	return { id: crypto.randomUUID(), correlationId: MOCK_SELF.adminId };
+}
 
 export function forgetMockDecision(): void {
 	decided = null;

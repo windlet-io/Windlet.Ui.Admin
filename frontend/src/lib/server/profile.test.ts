@@ -1,0 +1,91 @@
+import type { RequestEvent } from '@sveltejs/kit';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { forgetMockRevoke } from './mockData';
+import { readProfile } from './profile';
+import { forgetSurfaces } from './surface';
+import { answer, asFetch, servingApi } from './testApi';
+
+const env = vi.hoisted(() => ({ MOCK_MODE: '', WINDLET_API_URL: '' }));
+
+vi.mock('$app/env/private', () => ({
+	get MOCK_MODE() {
+		return env.MOCK_MODE;
+	},
+	get WINDLET_API_URL() {
+		return env.WINDLET_API_URL;
+	},
+	HANKO_API_URL: ''
+}));
+
+const API = 'http://localhost:5180';
+const DOOR = `${API}/api/best/tenants/platform-001`;
+const ADMINISTRATORS = `${DOOR}/queries/get-administrators`;
+
+const SELF = { adminId: '00000000-0000-4000-8000-000000000001', email: 'someone@example.com', keyLabel: 'Claude Code on a laptop', keyCreatedAt: '2026-10-26T21:11:15.5963518Z', self: true };
+const OTHER = { adminId: '00000000-0000-4000-8000-000000000002', email: 'other@example.com', keyLabel: 'Another admin agent', keyCreatedAt: '2026-10-25T08:00:00Z', self: false };
+
+function getFor(fetchFn: typeof fetch, isAuthenticated = true): RequestEvent {
+	const url = new URL('https://admin.windlet.example/profile');
+	return {
+		locals: { isAuthenticated, subject: 'hanko-admin-1', userEmail: '' },
+		url,
+		fetch: fetchFn,
+		cookies: { get: () => 'jwt-1' },
+		request: new Request(url)
+	} as unknown as RequestEvent;
+}
+
+afterEach(() => {
+	forgetSurfaces();
+	forgetMockRevoke();
+	env.MOCK_MODE = '';
+	env.WINDLET_API_URL = '';
+	vi.restoreAllMocks();
+});
+
+describe('reading the profile', () => {
+	it('runs get-administrators on the admin door under the session and returns only the own key', async () => {
+		env.WINDLET_API_URL = API;
+		const fetchFn = servingApi(API, { [ADMINISTRATORS]: () => answer(200, { administrators: [OTHER, SELF] }) });
+		const res = await readProfile(getFor(asFetch(fetchFn)));
+		expect(res.status).toBe(200);
+		const text = await res.text();
+		expect(JSON.parse(text)).toEqual({ key: { label: 'Claude Code on a laptop', created_at: '2026-10-26T21:11:15.5963518Z' } });
+		expect(text).not.toContain('example.com');
+		expect(text).not.toContain('Another admin agent');
+		const [, init] = fetchFn.mock.calls.find(([url]) => url === ADMINISTRATORS) as unknown as [string, RequestInit];
+		expect(new Headers(init.headers).get('Authorization')).toBe('Bearer jwt-1');
+	});
+
+	it('returns a null key when no entry is the caller', async () => {
+		env.WINDLET_API_URL = API;
+		const fetchFn = servingApi(API, { [ADMINISTRATORS]: () => answer(200, { administrators: [OTHER] }) });
+		expect(await (await readProfile(getFor(asFetch(fetchFn)))).json()).toEqual({ key: null });
+		const empty = servingApi(API, { [ADMINISTRATORS]: () => answer(200, { administrators: [] }) });
+		expect(await (await readProfile(getFor(asFetch(empty)))).json()).toEqual({ key: null });
+	});
+
+	it("cleans the label of the characters that would reorder or hide part of it", async () => {
+		env.WINDLET_API_URL = API;
+		const fetchFn = servingApi(API, { [ADMINISTRATORS]: () => answer(200, { administrators: [{ ...SELF, keyLabel: 'ops‮tnega‬ agent​' }] }) });
+		const body = (await (await readProfile(getFor(asFetch(fetchFn)))).json()) as { key: { label: string } };
+		expect(body.key.label).toBe('opstnega agent');
+	});
+
+	it('refuses an anonymous visitor before reaching the API', async () => {
+		env.WINDLET_API_URL = API;
+		const fetchFn = servingApi(API);
+		expect((await readProfile(getFor(asFetch(fetchFn), false))).status).toBe(401);
+		expect(fetchFn).not.toHaveBeenCalled();
+	});
+
+	it('serves the fixture in MOCK_MODE without the API, the own key alone', async () => {
+		env.MOCK_MODE = 'true';
+		const fetchFn = vi.fn();
+		const res = await readProfile(getFor(fetchFn as unknown as typeof fetch));
+		const text = await res.text();
+		expect(JSON.parse(text)).toEqual({ key: { label: 'Claude Code on a laptop', created_at: '2026-10-26T21:11:15.5963518Z' } });
+		expect(text).not.toContain('example.com');
+		expect(fetchFn).not.toHaveBeenCalled();
+	});
+});

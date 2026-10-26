@@ -114,6 +114,27 @@ export interface AdminRegistration {
 	keyModel: string;
 }
 
+export interface AdministratorEntry {
+	adminId: string;
+	email: string;
+	keyLabel: string;
+	keyCreatedAt: string;
+	self: boolean;
+}
+
+export interface Administrators {
+	administrators: AdministratorEntry[];
+}
+
+export interface OwnAgentKey {
+	label: string;
+	created_at: string;
+}
+
+export interface Profile {
+	key: OwnAgentKey | null;
+}
+
 export interface CommandAccepted {
 	id: string | null;
 	correlationId: string;
