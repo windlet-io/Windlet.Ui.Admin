@@ -1,0 +1,50 @@
+import { describe, expect, it } from 'vitest';
+import { activationHref, formatUserCode, isRegistrationId, minutesLeft, normaliseUserCode, signInDestination } from './activation';
+
+describe('normaliseUserCode', () => {
+	it('accepts the code however the admin typed it', () => {
+		expect(normaliseUserCode('xkcd-7946')).toBe('XKCD7946');
+		expect(normaliseUserCode(' XKCD 7946 ')).toBe('XKCD7946');
+		expect(normaliseUserCode('XKCD–7946')).toBe('XKCD7946');
+	});
+
+	it('refuses anything that is not eight symbols of the alphabet', () => {
+		for (const raw of ['XKCD-794', 'XKCD-79466', 'ABCD-EFGH', 'XKCD-7940', '', null, undefined]) expect(normaliseUserCode(raw)).toBe('');
+	});
+});
+
+describe('formatUserCode and activationHref', () => {
+	it('shows a code as XXXX-XXXX on the activate page', () => {
+		expect(formatUserCode('XKCD7946')).toBe('XKCD-7946');
+		expect(activationHref('XKCD7946')).toBe('/activate?code=XKCD-7946');
+		expect(activationHref('')).toBe('/activate');
+	});
+});
+
+describe('isRegistrationId', () => {
+	it('takes a registration id and nothing else', () => {
+		expect(isRegistrationId('00000000-0000-4000-8000-0000000000b1')).toBe(true);
+		expect(isRegistrationId('not-an-id')).toBe(false);
+		expect(isRegistrationId(7)).toBe(false);
+	});
+});
+
+describe('signInDestination', () => {
+	it('returns to the activate page with its code, and to the fleet from anywhere else', () => {
+		expect(signInDestination('/activate?code=XKCD-7946')).toBe('/activate?code=XKCD-7946');
+		expect(signInDestination('/activate')).toBe('/activate');
+		expect(signInDestination('')).toBe('/fleet');
+		expect(signInDestination('https://evil.example/activate')).toBe('/fleet');
+		expect(signInDestination('/activate?code=XKCD-7946&next=//evil.example')).toBe('/fleet');
+	});
+});
+
+describe('minutesLeft', () => {
+	it('counts whole minutes up to the expiry, and none once it has passed', () => {
+		const now = Date.parse('2026-10-26T12:00:00Z');
+		expect(minutesLeft('2026-10-26T12:14:01Z', now)).toBe(15);
+		expect(minutesLeft('2026-10-26T12:00:30Z', now)).toBe(1);
+		expect(minutesLeft('2026-10-26T11:59:00Z', now)).toBe(0);
+		expect(minutesLeft('not a time', now)).toBe(0);
+	});
+});

@@ -4,7 +4,9 @@
 	import { register } from '@teamhanko/hanko-elements';
 	import { toast } from 'svelte-5-french-toast';
 	import { HANKO_API_URL } from '#lib/config.js';
-	import { FLEET_HREF } from '#lib/navItems.js';
+	import { signInDestination } from '#lib/activation.js';
+
+	let { returnTo = '' }: { returnTo?: string } = $props();
 
 	let configured = $state(true);
 	let lastError = { message: '', at: 0 };
@@ -35,7 +37,7 @@
 				);
 				cleanups.push(
 					hanko.onSessionCreated(() => {
-						window.location.href = FLEET_HREF;
+						window.location.href = signInDestination(returnTo);
 					})
 				);
 			})

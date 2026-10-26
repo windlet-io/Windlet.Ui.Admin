@@ -1,0 +1,153 @@
+import type { RequestEvent } from '@sveltejs/kit';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { MOCK_REGISTRATION_ID } from '#lib/mockFixtures.js';
+import { decideRegistration, readRegistration } from './activation';
+import { forgetMockDecision } from './mockData';
+import { forgetSurfaces } from './surface';
+import { answer, asFetch, servingApi } from './testApi';
+
+const env = vi.hoisted(() => ({ MOCK_MODE: '', WINDLET_API_URL: '' }));
+
+vi.mock('$app/env/private', () => ({
+	get MOCK_MODE() {
+		return env.MOCK_MODE;
+	},
+	get WINDLET_API_URL() {
+		return env.WINDLET_API_URL;
+	},
+	HANKO_API_URL: ''
+}));
+
+const API = 'http://localhost:5180';
+const DOOR = `${API}/api/best/admin`;
+const LOOKUP = `${DOOR}/queries/get-admin-registration?userCode=XKCD-7946`;
+const COMMANDS = `${DOOR}/commands`;
+const REGISTRATION_ID = '3f2b8c1e-5a7d-4e9f-8b6c-1d2e3f4a5b6c';
+const REGISTRATION = { registrationId: REGISTRATION_ID, agentLabel: 'ops agent', userCode: 'XKCD-7946', expiresAt: '2026-10-26T12:15:00Z', keyModel: 'single-key' };
+
+function getFor(fetchFn: typeof fetch, search: string, isAuthenticated = true): RequestEvent {
+	const url = new URL(`https://admin.windlet.example/activate${search}`);
+	return {
+		locals: { isAuthenticated, subject: 'hanko-admin-1', userEmail: '' },
+		url,
+		fetch: fetchFn,
+		cookies: { get: () => 'jwt-1' },
+		request: new Request(url)
+	} as unknown as RequestEvent;
+}
+
+function postFor(fetchFn: typeof fetch, body: unknown, isAuthenticated = true): RequestEvent {
+	const url = new URL('https://admin.windlet.example/activate');
+	return {
+		locals: { isAuthenticated, subject: 'hanko-admin-1', userEmail: '' },
+		url,
+		fetch: fetchFn,
+		cookies: { get: () => 'jwt-1' },
+		request: new Request(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: typeof body === 'string' ? body : JSON.stringify(body) })
+	} as unknown as RequestEvent;
+}
+
+function sentOne(fetchFn: ReturnType<typeof servingApi>) {
+	const calls = fetchFn.mock.calls.filter(([url]) => url === COMMANDS);
+	expect(calls).toHaveLength(1);
+	const init = calls[0]?.[1] as RequestInit;
+	return { headers: new Headers(init.headers), body: JSON.parse(init.body as string) as { type: string; dataschema: string; data: Record<string, unknown> } };
+}
+
+afterEach(() => {
+	forgetSurfaces();
+	forgetMockDecision();
+	env.MOCK_MODE = '';
+	env.WINDLET_API_URL = '';
+	vi.restoreAllMocks();
+});
+
+describe('reading the request a code names', () => {
+	it('runs get-admin-registration on the admin door with the code as the agent shows it and the session', async () => {
+		env.WINDLET_API_URL = API;
+		const fetchFn = servingApi(API, { [LOOKUP]: () => answer(200, REGISTRATION) });
+		const res = await readRegistration(getFor(asFetch(fetchFn), '?code=xkcd7946'));
+		expect(res.status).toBe(200);
+		expect(await res.json()).toEqual(REGISTRATION);
+		const [, init] = fetchFn.mock.calls.find(([url]) => url === LOOKUP) as unknown as [string, RequestInit];
+		expect(new Headers(init.headers).get('Authorization')).toBe('Bearer jwt-1');
+	});
+
+	it('refuses an anonymous visitor and a code that is not one, before reaching the API', async () => {
+		env.WINDLET_API_URL = API;
+		const fetchFn = servingApi(API);
+		expect((await readRegistration(getFor(asFetch(fetchFn), '?code=XKCD-7946', false))).status).toBe(401);
+		expect((await readRegistration(getFor(asFetch(fetchFn), '?code=nope'))).status).toBe(400);
+		expect(fetchFn).not.toHaveBeenCalled();
+	});
+
+	it("says the API's words for a code that names nothing and for too many wrong codes", async () => {
+		env.WINDLET_API_URL = API;
+		const notFound = servingApi(API, { [LOOKUP]: () => answer(404, { error: { code: 'NOT_FOUND', message: 'No pending admin registration for that code.' } }) });
+		const missing = await readRegistration(getFor(asFetch(notFound), '?code=XKCD-7946'));
+		expect(missing.status).toBe(404);
+		expect(await missing.json()).toEqual({ error: 'No pending admin registration for that code.' });
+		const throttled = servingApi(API, { [LOOKUP]: () => answer(429, { error: { code: 'RATE_LIMITED', message: 'Too many wrong codes: 5 in 15 minutes.' } }) });
+		const tooMany = await readRegistration(getFor(asFetch(throttled), '?code=XKCD-7946'));
+		expect(tooMany.status).toBe(429);
+		expect(await tooMany.json()).toEqual({ error: 'Too many wrong codes: 5 in 15 minutes.' });
+	});
+
+	it('serves the fixture in MOCK_MODE for its code alone, without the API', async () => {
+		env.MOCK_MODE = 'true';
+		const fetchFn = vi.fn();
+		const res = await readRegistration(getFor(fetchFn as unknown as typeof fetch, '?code=XKCD-7946'));
+		expect(((await res.json()) as { registrationId: string }).registrationId).toBe(MOCK_REGISTRATION_ID);
+		expect((await readRegistration(getFor(fetchFn as unknown as typeof fetch, '?code=CDFG-HJKM'))).status).toBe(404);
+		expect(fetchFn).not.toHaveBeenCalled();
+	});
+});
+
+describe('deciding the request', () => {
+	it('sends approve-admin-registration on the admin door with the session, naming no administrator', async () => {
+		env.WINDLET_API_URL = API;
+		const fetchFn = servingApi(API, { [COMMANDS]: () => answer(201, { id: 'e-1', correlationId: REGISTRATION_ID }) });
+		const res = await decideRegistration(postFor(asFetch(fetchFn), { action: 'approve', registrationId: REGISTRATION_ID, userCode: 'xkcd7946', reason: 'ignored' }));
+		expect(res.status).toBe(201);
+		const command = sentOne(fetchFn);
+		expect(command.headers.get('Authorization')).toBe('Bearer jwt-1');
+		expect(command.body.type).toBe('ApproveAdminRegistration');
+		expect(command.body.dataschema).toBe('approve-admin-registration/1.0');
+		expect(command.body.data).toEqual({ CorrelationId: REGISTRATION_ID, UserCode: 'XKCD-7946' });
+	});
+
+	it('sends deny-admin-registration with the reason, cleaned', async () => {
+		env.WINDLET_API_URL = API;
+		const fetchFn = servingApi(API, { [COMMANDS]: () => answer(201, { id: 'e-2', correlationId: REGISTRATION_ID }) });
+		await decideRegistration(postFor(asFetch(fetchFn), { action: 'deny', registrationId: REGISTRATION_ID, userCode: 'XKCD-7946', reason: '  not mine\u0007 ' }));
+		const command = sentOne(fetchFn);
+		expect(command.body.dataschema).toBe('deny-admin-registration/1.0');
+		expect(command.body.data).toEqual({ CorrelationId: REGISTRATION_ID, UserCode: 'XKCD-7946', Reason: 'not mine' });
+	});
+
+	it('refuses an anonymous visitor and a malformed decision before reaching the API', async () => {
+		env.WINDLET_API_URL = API;
+		const fetchFn = servingApi(API);
+		const approve = { action: 'approve', registrationId: REGISTRATION_ID, userCode: 'XKCD-7946' };
+		expect((await decideRegistration(postFor(asFetch(fetchFn), approve, false))).status).toBe(401);
+		for (const body of ['not json', [], { ...approve, action: 'revoke' }, { ...approve, registrationId: 'x' }, { ...approve, userCode: 'nope' }, { action: 'deny', registrationId: REGISTRATION_ID, userCode: 'XKCD-7946', reason: 7 }])
+			expect((await decideRegistration(postFor(asFetch(fetchFn), body))).status).toBe(400);
+		expect(fetchFn).not.toHaveBeenCalled();
+	});
+
+	it("passes on the API's refusal: a session off the admin list is not an admin", async () => {
+		env.WINDLET_API_URL = API;
+		const fetchFn = servingApi(API, { [COMMANDS]: () => answer(403, { error: { code: 'FORBIDDEN', message: 'Not an administrator.' } }) });
+		const res = await decideRegistration(postFor(asFetch(fetchFn), { action: 'approve', registrationId: REGISTRATION_ID, userCode: 'XKCD-7946' }));
+		expect(res.status).toBe(403);
+	});
+
+	it('decides the fixture once in MOCK_MODE, then the code names nothing', async () => {
+		env.MOCK_MODE = 'true';
+		const fetchFn = vi.fn() as unknown as typeof fetch;
+		const approve = { action: 'approve', registrationId: MOCK_REGISTRATION_ID, userCode: 'XKCD-7946' };
+		expect((await decideRegistration(postFor(fetchFn, approve))).status).toBe(201);
+		expect((await decideRegistration(postFor(fetchFn, approve))).status).toBe(404);
+		expect((await readRegistration(getFor(fetchFn, '?code=XKCD-7946'))).status).toBe(404);
+	});
+});

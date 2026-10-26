@@ -1,10 +1,12 @@
 class AuthDrawerState {
 	open = $state(false);
+	returnTo = $state('');
 }
 
 export const authDrawer = new AuthDrawerState();
 
-export function openAuthDrawer(): void {
+export function openAuthDrawer(returnTo = ''): void {
+	authDrawer.returnTo = returnTo;
 	authDrawer.open = true;
 }
 

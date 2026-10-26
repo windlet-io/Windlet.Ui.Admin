@@ -105,3 +105,16 @@ export interface CloudEventEnvelope {
 	correlationid?: string;
 	data: Record<string, unknown>;
 }
+
+export interface AdminRegistration {
+	registrationId: string;
+	agentLabel: string;
+	userCode: string;
+	expiresAt: string;
+	keyModel: string;
+}
+
+export interface CommandAccepted {
+	id: string | null;
+	correlationId: string;
+}

@@ -25,7 +25,7 @@
 			</button>
 		</div>
 		<div class="body">
-			<HankoAuth />
+			<HankoAuth returnTo={authDrawer.returnTo} />
 		</div>
 	</div>
 {/if}

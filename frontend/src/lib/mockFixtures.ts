@@ -5,6 +5,10 @@ export const GIB = 1024 ** 3;
 
 export const MOCK_DRIVER = '580.95';
 
+export const MOCK_USER_CODE = 'XKCD7946';
+export const MOCK_REGISTRATION_ID = '00000000-0000-4000-8000-0000000000b1';
+export const MOCK_AGENT_LABEL = 'Claude on a fake laptop';
+
 export const MOCK_ACCOUNTS = {
 	hostOne: 'acct-host-01',
 	hostTwo: 'acct-host-02',
