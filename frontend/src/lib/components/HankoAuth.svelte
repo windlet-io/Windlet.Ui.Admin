@@ -53,7 +53,7 @@
 {#if configured}
 	<hanko-auth mode="login"></hanko-auth>
 {:else}
-	<p class="unconfigured">Sign-in is not configured here yet (no Windlet Hanko project). In development, run with MOCK_MODE=true.</p>
+	<p class="unconfigured">Sign-in is not configured here yet (no admin Hanko project). In development, run with MOCK_MODE=true.</p>
 {/if}
 
 <style>
