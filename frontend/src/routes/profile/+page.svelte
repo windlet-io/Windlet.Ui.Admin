@@ -36,6 +36,7 @@
 			res.data = { key: null };
 			toast.success('Key revoked');
 		} else if (end === 'not-showing') {
+			error = '';
 			notShowing = true;
 		}
 	}

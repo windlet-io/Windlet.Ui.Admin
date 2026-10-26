@@ -34,8 +34,7 @@ export async function revokeKey(event: RequestEvent): Promise<Response> {
 	} catch (err) {
 		console.error(`[profile] ${event.url.pathname}: ${err instanceof Error ? err.message : String(err)}`);
 		if (err instanceof FetchError && err.status === 504) return json({ error: REVOKE_UNCONFIRMED, unconfirmed: true }, 503);
-		if (err instanceof FetchError && err.status === 503 && apiErrorText(err)) return json({ error: apiErrorText(err), unconfirmed: true }, 503);
-		if (err instanceof FetchError && err.status === 404 && apiErrorText(err)) return json({ error: apiErrorText(err) }, 404);
+		if (err instanceof FetchError && (err.status === 404 || err.status === 503) && apiErrorText(err)) return json({ error: apiErrorText(err) }, err.status);
 		return refusalOf(err, event.cookies.get('hanko'));
 	}
 }

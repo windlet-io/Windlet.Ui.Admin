@@ -136,13 +136,14 @@ describe('revoking the key', () => {
 		}
 	});
 
-	it('says a revoke the API took and has not confirmed is to be followed, with its own words', async () => {
+	it("passes a 503's own words on as a refusal, since the API also answers 503 before it has sent the revoke", async () => {
 		env.WINDLET_API_URL = API;
-		const message = 'The revocation is not confirmed yet: the key stops working within moments.';
-		const fetchFn = servingApi(API, { [COMMANDS]: () => answer(503, { error: { code: 'UNAVAILABLE', message } }) });
-		const res = await revokeKey(postFor(asFetch(fetchFn)));
-		expect(res.status).toBe(503);
-		expect(await res.json()).toEqual({ error: message, unconfirmed: true });
+		for (const message of ['The administrators could not be read; try again in a moment.', 'The revocation is not confirmed yet: the key stops working within moments.']) {
+			const fetchFn = servingApi(API, { [COMMANDS]: () => answer(503, { error: { code: 'UNAVAILABLE', message } }) });
+			const res = await revokeKey(postFor(asFetch(fetchFn)));
+			expect(res.status).toBe(503);
+			expect(await res.json()).toEqual({ error: message });
+		}
 	});
 
 	it('says a revoke whose answer timed out at a gateway may have been taken and is to be followed', async () => {
