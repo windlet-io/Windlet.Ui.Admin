@@ -32,6 +32,7 @@
 		notShowing = false;
 		const end = await followUntilGone({ read: () => fetchOwn<Profile>(PROFILE_HREF), sleep: pause, now: Date.now, signal: controller.signal });
 		if (end === 'gone') {
+			error = '';
 			res.data = { key: null };
 			toast.success('Key revoked');
 		} else if (end === 'not-showing') {
@@ -50,9 +51,9 @@
 				const answer = await fetch(PROFILE_HREF, { method: 'POST', credentials: 'include', headers: { Accept: 'application/json' } });
 				if (!answer.ok) {
 					if (answer.status === 401) void recheckSession();
-					const body = (await answer.json().catch(() => null)) as { error?: string } | null;
+					const body = (await answer.json().catch(() => null)) as { error?: string; unconfirmed?: boolean } | null;
 					error = body?.error ?? `The revoke was not taken (HTTP ${answer.status}).`;
-					return;
+					if (body?.unconfirmed !== true) return;
 				}
 				sent = true;
 			}
@@ -104,9 +105,10 @@
 								</dl>
 								{#if error}<p class="error" role="alert">{error}</p>{/if}
 								{#if notShowing}
-									<p class="pending" role="status">The revoke was sent and is not showing yet.</p>
+									<p class="pending" role="status">The revoke is not showing yet. Check again, or revoke again if it was not taken.</p>
 									<div class="actions">
 										<button class="btn-secondary" type="button" disabled={revoking} onclick={() => settle(false)}>{revoking ? 'Checking…' : 'Check again'}</button>
+										<button class="btn-secondary revoke" type="button" disabled={revoking} onclick={() => (confirming = true)}>Revoke again</button>
 									</div>
 								{:else}
 									<div class="actions">

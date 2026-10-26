@@ -1,7 +1,7 @@
 import type { RequestEvent } from '@sveltejs/kit';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { forgetMockRevoke } from './mockData';
-import { readProfile, revokeKey } from './profile';
+import { readProfile, REVOKE_UNCONFIRMED, revokeKey } from './profile';
 import { NOT_AN_ADMINISTRATOR } from './proxy';
 import { forgetSurfaces } from './surface';
 import { answer, asFetch, servingApi, sessionToken } from './testApi';
@@ -134,6 +134,23 @@ describe('revoking the key', () => {
 			expect(res.status).toBe(status);
 			expect(await res.json()).toEqual({ error: 'No admin key is held for this administrator.' });
 		}
+	});
+
+	it('says a revoke the API took and has not confirmed is to be followed, with its own words', async () => {
+		env.WINDLET_API_URL = API;
+		const message = 'The revocation is not confirmed yet: the key stops working within moments.';
+		const fetchFn = servingApi(API, { [COMMANDS]: () => answer(503, { error: { code: 'UNAVAILABLE', message } }) });
+		const res = await revokeKey(postFor(asFetch(fetchFn)));
+		expect(res.status).toBe(503);
+		expect(await res.json()).toEqual({ error: message, unconfirmed: true });
+	});
+
+	it('says a revoke whose answer timed out at a gateway may have been taken and is to be followed', async () => {
+		env.WINDLET_API_URL = API;
+		const fetchFn = servingApi(API, { [COMMANDS]: () => new Response('', { status: 504 }) });
+		const res = await revokeKey(postFor(asFetch(fetchFn)));
+		expect(res.status).toBe(503);
+		expect(await res.json()).toEqual({ error: REVOKE_UNCONFIRMED, unconfirmed: true });
 	});
 
 	it("tells a session the API refuses that it is not an administrator's while it is in date, and to sign in once it has expired", async () => {

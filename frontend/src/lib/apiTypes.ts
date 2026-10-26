@@ -116,9 +116,9 @@ export interface AdminRegistration {
 
 export interface AdministratorEntry {
 	adminId: string;
-	email: string;
+	email: string | null;
 	keyLabel: string;
-	keyCreatedAt: string;
+	keyCreatedAt: string | null;
 	self: boolean;
 }
 
@@ -128,7 +128,7 @@ export interface Administrators {
 
 export interface OwnAgentKey {
 	label: string;
-	created_at: string;
+	created_at: string | null;
 }
 
 export interface Profile {

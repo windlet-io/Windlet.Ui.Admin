@@ -10,6 +10,7 @@ import { getApiOrigin, isMockMode, json } from './utils';
 
 const REVOKE_TIMEOUT_MS = 30_000;
 const REVOKE = { type: 'RevokeAdminKey', dataschema: 'revoke-admin-key/1.0' } as const;
+export const REVOKE_UNCONFIRMED = 'The revoke was sent, and its answer did not come back in time: the key is read again until it is gone.';
 
 export function profileOf(answer: Administrators): Profile {
 	const own = answer.administrators.find((a) => a.self === true);
@@ -32,7 +33,9 @@ export async function revokeKey(event: RequestEvent): Promise<Response> {
 		return json({ id: accepted?.id ?? null, correlationId: accepted?.correlationId ?? null }, 201);
 	} catch (err) {
 		console.error(`[profile] ${event.url.pathname}: ${err instanceof Error ? err.message : String(err)}`);
-		if (err instanceof FetchError && (err.status === 404 || err.status === 503) && apiErrorText(err)) return json({ error: apiErrorText(err) }, err.status);
+		if (err instanceof FetchError && err.status === 504) return json({ error: REVOKE_UNCONFIRMED, unconfirmed: true }, 503);
+		if (err instanceof FetchError && err.status === 503 && apiErrorText(err)) return json({ error: apiErrorText(err), unconfirmed: true }, 503);
+		if (err instanceof FetchError && err.status === 404 && apiErrorText(err)) return json({ error: apiErrorText(err) }, 404);
 		return refusalOf(err, event.cookies.get('hanko'));
 	}
 }
