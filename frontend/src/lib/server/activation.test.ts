@@ -1,7 +1,7 @@
 import type { RequestEvent } from '@sveltejs/kit';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { MOCK_REGISTRATION_ID } from '#lib/mockFixtures.js';
-import { decideRegistration, readRegistration } from './activation';
+import { decideRegistration, readRegistration, UNCONFIRMED } from './activation';
 import { forgetMockDecision } from './mockData';
 import { forgetSurfaces } from './surface';
 import { NOT_AN_ADMINISTRATOR } from './proxy';
@@ -174,14 +174,27 @@ describe('deciding the request', () => {
 		expect(await tooMany.json()).toEqual({ error: 'Too many wrong codes: 5 in 15 minutes.' });
 	});
 
-	it('tells the admin a decision the API took but has not confirmed yet is sent, in its words, and never to try again', async () => {
+	it("passes the API's words on a 503 and leaves the decision open, since the API answers 503 whether or not it took the command", async () => {
 		env.WINDLET_API_URL = API;
 		const decide = { action: 'approve', registrationId: REGISTRATION_ID, userCode: 'XKCD-7946' };
-		const message = "The decision is not confirmed yet: the agent's next poll will read it once it is.";
-		const fetchFn = servingApi(API, { [COMMANDS]: () => answer(503, { error: { code: 'UNAVAILABLE', message } }) });
-		const res = await decideRegistration(postFor(asFetch(fetchFn), decide));
+		for (const message of ["The decision is not confirmed yet: the agent's next poll will read it once it is.", 'The platform could not take the command; try again in a moment.']) {
+			const fetchFn = servingApi(API, { [COMMANDS]: () => answer(503, { error: { code: 'UNAVAILABLE', message } }) });
+			const res = await decideRegistration(postFor(asFetch(fetchFn), decide));
+			expect(res.status).toBe(503);
+			expect(await res.json()).toEqual({ error: message });
+		}
+		const silent = servingApi(API, { [COMMANDS]: () => new Response('', { status: 503 }) });
+		const res = await decideRegistration(postFor(asFetch(silent), decide));
+		expect(res.status).toBe(502);
+		expect(((await res.json()) as { unconfirmed?: boolean }).unconfirmed).toBeUndefined();
+	});
+
+	it('says a decision whose answer timed out at a gateway was sent and is not confirmed, and offers it no more', async () => {
+		env.WINDLET_API_URL = API;
+		const fetchFn = servingApi(API, { [COMMANDS]: () => new Response('', { status: 504 }) });
+		const res = await decideRegistration(postFor(asFetch(fetchFn), { action: 'deny', registrationId: REGISTRATION_ID, userCode: 'XKCD-7946' }));
 		expect(res.status).toBe(503);
-		expect(await res.json()).toEqual({ error: message, unconfirmed: true });
+		expect(await res.json()).toEqual({ error: UNCONFIRMED, unconfirmed: true });
 	});
 
 	it('waits for the API to confirm a decision longer than the API waits for the store', async () => {
@@ -205,7 +218,7 @@ describe('deciding the request', () => {
 			const res = await pending;
 			expect(aborted).toBe(true);
 			expect(res.status).toBe(503);
-			expect(((await res.json()) as { unconfirmed: boolean }).unconfirmed).toBe(true);
+			expect(await res.json()).toEqual({ error: UNCONFIRMED, unconfirmed: true });
 		} finally {
 			vi.useRealTimers();
 		}

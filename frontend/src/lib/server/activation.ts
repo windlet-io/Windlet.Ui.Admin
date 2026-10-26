@@ -13,7 +13,7 @@ import { getApiOrigin, isMockMode, json } from './utils';
 const REASON_MAX = 500;
 const NOT_A_CODE = 'That is not a code: eight letters and digits, like XXXX-XXXX.';
 const TOO_MANY = 'Too many wrong codes. Wait a few minutes, then try again.';
-const UNCONFIRMED = "The decision was sent and is not confirmed yet: the agent's next poll will read it once it is. Do not send it again.";
+export const UNCONFIRMED = "The decision was sent, and its answer did not come back in time: the agent's next poll reads it once it is taken. Look the code up again before deciding again.";
 const DECISION_TIMEOUT_MS = 30_000;
 
 const DECISIONS = {
@@ -32,9 +32,9 @@ function refusalOfActivation(event: RequestEvent, err: unknown): Response {
 }
 
 function refusalOfDecision(event: RequestEvent, err: unknown): Response {
-	if (err instanceof FetchError && (err.status === 503 || err.status === 504)) {
+	if (err instanceof FetchError && err.status === 504) {
 		console.error(`[activation] ${event.url.pathname}: ${err.message}`);
-		return json({ error: (err.status === 503 && apiErrorText(err)) || UNCONFIRMED, unconfirmed: true }, 503);
+		return json({ error: UNCONFIRMED, unconfirmed: true }, 503);
 	}
 	return refusalOfActivation(event, err);
 }
