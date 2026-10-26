@@ -25,7 +25,7 @@ function refusalOfActivation(event: RequestEvent, err: unknown): Response {
 	console.error(`[activation] ${event.url.pathname}: ${err instanceof Error ? err.message : String(err)}`);
 	if (err instanceof FetchError && err.status === 404) return json({ error: apiErrorText(err) ?? NO_PENDING_REGISTRATION }, 404);
 	if (err instanceof FetchError && err.status === 429) return json({ error: apiErrorText(err) ?? TOO_MANY }, 429);
-	return refusalOf(err);
+	return refusalOf(err, event.cookies.get('hanko'));
 }
 
 export async function readRegistration(event: RequestEvent): Promise<Response> {

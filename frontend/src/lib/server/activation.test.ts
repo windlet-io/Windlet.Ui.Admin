@@ -19,7 +19,7 @@ vi.mock('$app/env/private', () => ({
 }));
 
 const API = 'http://localhost:5180';
-const DOOR = `${API}/api/best/admin`;
+const DOOR = `${API}/api/best/tenants/platform-001`;
 const LOOKUP = `${DOOR}/queries/get-admin-registration?userCode=XKCD-7946`;
 const COMMANDS = `${DOOR}/commands`;
 const REGISTRATION_ID = '3f2b8c1e-5a7d-4e9f-8b6c-1d2e3f4a5b6c';
