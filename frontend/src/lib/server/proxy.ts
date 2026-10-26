@@ -32,7 +32,7 @@ export async function proxyQueries<T>(event: RequestEvent, read: ProxyQueries<T>
 		return json(data);
 	} catch (err) {
 		console.error(`[proxy] ${event.url.pathname}: ${err instanceof Error ? err.message : String(err)}`);
-		return refusalOf(err);
+		return refusalOf(err, event.cookies.get('hanko'));
 	}
 }
 
@@ -42,8 +42,20 @@ export function proxyRead<T>(event: RequestEvent, read: ProxyRead<T>): Promise<R
 
 export const NOT_AN_ADMINISTRATOR = "This sign-in is not an administrator's. Sign in with an administrator's account.";
 
-export function refusalOf(err: unknown): Response {
+export function sessionInDate(token: string | undefined, nowMs = Date.now()): boolean {
+	const payload = token?.split('.')[1];
+	if (!payload) return false;
+	try {
+		const exp = (JSON.parse(Buffer.from(payload, 'base64url').toString('utf8')) as { exp?: unknown }).exp;
+		return typeof exp === 'number' && exp * 1000 > nowMs;
+	} catch {
+		return false;
+	}
+}
+
+export function refusalOf(err: unknown, token?: string): Response {
 	const status = err instanceof FetchError ? err.status : 502;
+	if (status === 401 && !sessionInDate(token)) return json({ error: 'Sign in to see this.' }, 401);
 	if (status === 401 || status === 403) return json({ error: NOT_AN_ADMINISTRATOR }, 403);
 	if (status === 404) return json({ error: 'Not found.' }, 404);
 	if (status >= 400 && status < 500) return json({ error: apiErrorText(err as FetchError) ?? 'The Windlet API refused this request.' }, status);

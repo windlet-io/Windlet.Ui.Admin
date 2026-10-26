@@ -61,3 +61,8 @@ export function servingApi(origin: string, routes: Record<string, () => Response
 }
 
 export const asFetch = (f: ReturnType<typeof serving>) => f as unknown as typeof fetch;
+
+export function sessionToken(expSeconds: number): string {
+	const part = (o: object) => Buffer.from(JSON.stringify(o)).toString('base64url');
+	return `${part({ alg: 'RS256', typ: 'JWT' })}.${part({ sub: 'admin-1', exp: Math.floor(expSeconds) })}.signature`;
+}

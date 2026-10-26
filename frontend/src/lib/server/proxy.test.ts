@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { FetchError } from './fetchTyped';
 import { apiErrorText, proxyRead, refusalOf } from './proxy';
 import { forgetSurfaces } from './surface';
-import { answer, asFetch, rootManifest, servingApi } from './testApi';
+import { answer, asFetch, rootManifest, servingApi, sessionToken } from './testApi';
 
 const env = vi.hoisted(() => ({ MOCK_MODE: '', WINDLET_API_URL: '' }));
 
@@ -17,12 +17,12 @@ vi.mock('$app/env/private', () => ({
 	HANKO_API_URL: ''
 }));
 
-function eventFor(locals: Partial<App.Locals>, fetchFn: typeof fetch = vi.fn()): RequestEvent {
+function eventFor(locals: Partial<App.Locals>, fetchFn: typeof fetch = vi.fn(), token = 'jwt-1'): RequestEvent {
 	return {
 		locals: { isAuthenticated: false, subject: '', userEmail: '', ...locals },
 		url: new URL('https://admin.windlet.example/fleet'),
 		fetch: fetchFn,
-		cookies: { get: () => 'jwt-1' },
+		cookies: { get: () => token },
 		request: new Request('https://admin.windlet.example/fleet')
 	} as unknown as RequestEvent;
 }
@@ -98,18 +98,24 @@ describe('proxyRead', () => {
 		env.WINDLET_API_URL = API;
 		vi.spyOn(console, 'error').mockImplementation(() => {});
 		const forbidden = servingApi(API, { [`${QUERIES}/get-fleet`]: () => answer(401, {}) });
-		const res = await proxyRead(eventFor(admin, asFetch(forbidden)), read);
+		const res = await proxyRead(eventFor(admin, asFetch(forbidden), sessionToken(Date.now() / 1000 + 600)), read);
 		expect(res.status).toBe(403);
 		expect(await res.json()).toEqual({ error: "This sign-in is not an administrator's. Sign in with an administrator's account." });
 	});
 });
 
 describe('refusalOf', () => {
-	it('maps a 401 or 403 to a signed-in session not being an administrator, and 404 to not found', async () => {
-		const refused = refusalOf(new FetchError(401, 'HTTP 401'));
+	it("maps the API's 401 for a session still in date to not an administrator, for one that ended to a sign-in prompt, its 403 to not an administrator and 404 to not found", async () => {
+		const live = sessionToken(Date.now() / 1000 + 600);
+		const refused = refusalOf(new FetchError(401, 'HTTP 401'), live);
 		expect(refused.status).toBe(403);
 		expect(await refused.json()).toEqual({ error: "This sign-in is not an administrator's. Sign in with an administrator's account." });
-		expect(refusalOf(new FetchError(403, 'HTTP 403')).status).toBe(403);
+		const ended = refusalOf(new FetchError(401, 'HTTP 401'), sessionToken(Date.now() / 1000 - 1));
+		expect(ended.status).toBe(401);
+		expect(await ended.json()).toEqual({ error: 'Sign in to see this.' });
+		expect(refusalOf(new FetchError(401, 'HTTP 401'), 'not-a-jwt').status).toBe(401);
+		expect(refusalOf(new FetchError(401, 'HTTP 401')).status).toBe(401);
+		expect(refusalOf(new FetchError(403, 'HTTP 403'), live).status).toBe(403);
 		expect(await refusalOf(new FetchError(404, 'HTTP 404')).json()).toEqual({ error: 'Not found.' });
 	});
 

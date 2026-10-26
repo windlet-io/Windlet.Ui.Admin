@@ -28,7 +28,7 @@ export async function proxyEventStream(event: RequestEvent): Promise<Response> {
 		const upstream = await event.fetch(surface.events, { headers, signal: event.request.signal });
 		if (!upstream.ok || !upstream.body) {
 			console.error(`[stream] ${event.url.pathname}: HTTP ${upstream.status}`);
-			return refusalOf(new FetchError(upstream.status, `HTTP ${upstream.status}`, await upstream.text().catch(() => '')));
+			return refusalOf(new FetchError(upstream.status, `HTTP ${upstream.status}`, await upstream.text().catch(() => '')), event.cookies.get('hanko'));
 		}
 		return sseResponse(upstream.body);
 	} catch (err) {

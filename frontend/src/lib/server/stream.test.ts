@@ -2,7 +2,7 @@ import type { RequestEvent } from '@sveltejs/kit';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { proxyEventStream } from './stream';
 import { forgetSurfaces } from './surface';
-import { answer, asFetch, rootManifest, servingApi } from './testApi';
+import { answer, asFetch, rootManifest, servingApi, sessionToken } from './testApi';
 
 const env = vi.hoisted(() => ({ MOCK_MODE: '', WINDLET_API_URL: '' }));
 
@@ -19,14 +19,14 @@ vi.mock('$app/env/private', () => ({
 const API = 'https://api.windlet.example';
 const STREAM = `${API}/api/best/tenants/platform-001/events/stream`;
 
-function eventFor(locals: Partial<App.Locals>, fetchFn: typeof fetch = vi.fn(), lastEventId?: string): RequestEvent {
+function eventFor(locals: Partial<App.Locals>, fetchFn: typeof fetch = vi.fn(), lastEventId?: string, token = 'jwt-1'): RequestEvent {
 	const headers = new Headers({ Accept: 'text/event-stream' });
 	if (lastEventId) headers.set('Last-Event-ID', lastEventId);
 	return {
 		locals: { isAuthenticated: false, subject: '', userEmail: '', ...locals },
 		url: new URL('https://admin.windlet.example/fleet/events'),
 		fetch: fetchFn,
-		cookies: { get: () => 'jwt-1' },
+		cookies: { get: () => token },
 		request: new Request('https://admin.windlet.example/fleet/events', { headers })
 	} as unknown as RequestEvent;
 }
@@ -77,11 +77,12 @@ describe('proxyEventStream', () => {
 		expect(headers.get('Last-Event-ID')).toBe('6');
 	});
 
-	it("maps the API's 401 and 403 to a signed-in session not being an administrator and a failure to 502", async () => {
+	it("maps the API's 401 to not an administrator while the session is in date and to a sign-in prompt once it ended, its 403 to not an administrator and a failure to 502", async () => {
 		env.WINDLET_API_URL = API;
 		vi.spyOn(console, 'error').mockImplementation(() => {});
 		const streamAnswers = (status: number) => asFetch(servingApi(API, { [STREAM]: () => new Response('', { status }) }));
-		expect((await proxyEventStream(eventFor(admin, streamAnswers(401)))).status).toBe(403);
+		expect((await proxyEventStream(eventFor(admin, streamAnswers(401), undefined, sessionToken(Date.now() / 1000 + 600)))).status).toBe(403);
+		expect((await proxyEventStream(eventFor(admin, streamAnswers(401), undefined, sessionToken(Date.now() / 1000 - 1)))).status).toBe(401);
 		expect((await proxyEventStream(eventFor(admin, streamAnswers(403)))).status).toBe(403);
 		expect((await proxyEventStream(eventFor(admin, streamAnswers(500)))).status).toBe(502);
 		const down = asFetch(
