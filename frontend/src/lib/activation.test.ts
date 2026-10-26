@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { activationHref, formatUserCode, isRegistrationId, normaliseUserCode, signInDestination } from './activation';
+import { activationHref, agentName, formatUserCode, isRegistrationId, normaliseUserCode, signInDestination } from './activation';
 
 describe('normaliseUserCode', () => {
 	it('accepts the code however the admin typed it', () => {
@@ -26,6 +26,13 @@ describe('isRegistrationId', () => {
 		expect(isRegistrationId('00000000-0000-4000-8000-0000000000b1')).toBe(true);
 		expect(isRegistrationId('not-an-id')).toBe(false);
 		expect(isRegistrationId(7)).toBe(false);
+	});
+});
+
+describe('agentName', () => {
+	it("names the agent by its label, and says so when it gave none that shows", () => {
+		expect(agentName('ops agent')).toBe('ops agent');
+		expect(agentName('')).toBe('An agent that gave no name');
 	});
 });
 

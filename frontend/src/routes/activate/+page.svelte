@@ -3,7 +3,7 @@
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
 	import type { AdminRegistration } from '#lib/apiTypes.js';
-	import { ACTIVATE_HREF, activationHref, formatUserCode, normaliseUserCode } from '#lib/activation.js';
+	import { ACTIVATE_HREF, activationHref, agentName, formatUserCode, normaliseUserCode } from '#lib/activation.js';
 	import ConfirmModal from '#lib/components/ConfirmModal.svelte';
 	import ContentCard from '#lib/components/ContentCard.svelte';
 	import Header from '#lib/components/Header.svelte';
@@ -141,7 +141,7 @@
 							<div class="decision">
 								<dl class="facts">
 									<dt>Agent</dt>
-									<dd class="label">{registration.agentLabel}</dd>
+									<dd class="label">{agentName(registration.agentLabel)}</dd>
 									<dt>Code</dt>
 									<dd class="mono">{registration.userCode}</dd>
 									<dt>Expires</dt>
@@ -168,7 +168,7 @@
 </div>
 
 <ConfirmModal show={confirming} title="Approve this agent?" confirmLabel="Approve" onconfirm={() => decide('approve')} oncancel={() => (confirming = false)}>
-	The agent <strong class="agent">{registration?.agentLabel ?? ''}</strong> receives an administrator's key on its next poll and acts as you on the admin lane. Once it
+	<strong class="agent">{agentName(registration?.agentLabel ?? '')}</strong> receives an administrator's key on its next poll and acts as you on the admin lane. Once it
 	has collected it, the admin key your last agent held stops working.
 </ConfirmModal>
 

@@ -23,6 +23,10 @@ export function activationHref(code: string): string {
 	return code ? `${ACTIVATE_HREF}?code=${formatUserCode(code)}` : ACTIVATE_HREF;
 }
 
+export function agentName(label: string): string {
+	return label || 'An agent that gave no name';
+}
+
 export function signInDestination(returnTo: string): string {
 	if (!returnTo.startsWith('/') || returnTo.startsWith('//') || returnTo.startsWith('/\\')) return FLEET_HREF;
 	const url = new URL(returnTo, 'http://admin.invalid');

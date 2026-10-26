@@ -16,8 +16,9 @@ export function sanitiseText(value: unknown, maxLength: number): string {
 	return cut.isWellFormed() ? cut : cut.slice(0, -1);
 }
 
-const FORMAT_CHARS = /[\p{Cf}\p{Cc}]/gu;
+const HIDDEN_CHARS = /(?![‌‍])[\p{Cf}\p{Cc}ᅟᅠ⠀ㅤﾠ]/gu;
+const SPACES = /\p{Zs}+/gu;
 
 export function cleanLabel(value: string): string {
-	return value.replace(FORMAT_CHARS, '').trim();
+	return value.replace(HIDDEN_CHARS, '').replace(SPACES, ' ').trim();
 }

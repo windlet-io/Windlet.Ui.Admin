@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { sanitiseText, UnencodableInputError } from './sanitise';
+import { cleanLabel, sanitiseText, UnencodableInputError } from './sanitise';
 
 describe('sanitiseText', () => {
 	it('removes control characters and trims', () => {
@@ -19,5 +19,22 @@ describe('sanitiseText', () => {
 	it('refuses text that cannot be encoded, and reads anything else as empty', () => {
 		expect(() => sanitiseText('half \ud83d', 500)).toThrow(UnencodableInputError);
 		expect(sanitiseText(7, 500)).toBe('');
+	});
+});
+
+describe('cleanLabel', () => {
+	it('drops what reorders or hides text, and the letters that render as nothing', () => {
+		expect(cleanLabel('ops‮tnega‬ agent​⁦ here⁩﻿')).toBe('opstnega agent here');
+		expect(cleanLabel('ㅤ⠀ᅟᅠﾠ')).toBe('');
+		expect(cleanLabel('​​')).toBe('');
+	});
+
+	it('folds runs of spaces of any kind into one', () => {
+		expect(cleanLabel(' ops   agent　')).toBe('ops agent');
+	});
+
+	it('keeps the joiners that emoji sequences and scripts need', () => {
+		expect(cleanLabel('👨‍👩‍👧 builder')).toBe('👨‍👩‍👧 builder');
+		expect(cleanLabel('می‌خواهم')).toBe('می‌خواهم');
 	});
 });
