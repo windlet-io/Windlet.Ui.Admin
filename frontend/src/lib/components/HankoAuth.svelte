@@ -53,7 +53,7 @@
 </script>
 
 {#if configured}
-	<hanko-auth mode="login"></hanko-auth>
+	<hanko-login></hanko-login>
 {:else}
 	<p class="unconfigured">Sign-in is not configured here yet (no admin Hanko project). In development, run with MOCK_MODE=true.</p>
 {/if}
