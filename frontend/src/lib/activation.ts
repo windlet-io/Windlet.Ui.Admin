@@ -5,7 +5,6 @@ export const USER_CODE_LENGTH = 8;
 export const ACTIVATE_HREF = '/activate';
 const USER_CODE_PATTERN = new RegExp(`^[${USER_CODE_ALPHABET}]{${USER_CODE_LENGTH}}$`);
 const REGISTRATION_ID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-const LANDING_PATTERN = new RegExp(`^${ACTIVATE_HREF}(\\?code=[${USER_CODE_ALPHABET}]{4}-[${USER_CODE_ALPHABET}]{4})?$`);
 
 export function normaliseUserCode(raw: string | null | undefined): string {
 	const code = (raw ?? '').toUpperCase().replace(/[^\p{L}\p{N}]/gu, '');
@@ -25,5 +24,7 @@ export function activationHref(code: string): string {
 }
 
 export function signInDestination(returnTo: string): string {
-	return LANDING_PATTERN.test(returnTo) ? returnTo : FLEET_HREF;
+	if (!returnTo.startsWith('/') || returnTo.startsWith('//') || returnTo.startsWith('/\\')) return FLEET_HREF;
+	const url = new URL(returnTo, 'http://admin.invalid');
+	return url.pathname === ACTIVATE_HREF ? activationHref(normaliseUserCode(url.searchParams.get('code'))) : FLEET_HREF;
 }

@@ -5,7 +5,7 @@ import { createCloudEvent } from '#lib/cloudEvent.js';
 import { fetchRemoteApiWithAuth, FetchError } from './fetchTyped';
 import { mockDecide, mockRegistration, NO_PENDING_REGISTRATION } from './mockData';
 import { apiErrorText, refusalOf } from './proxy';
-import { sanitiseText, UnencodableInputError } from './sanitise';
+import { cleanLabel, sanitiseText, UnencodableInputError } from './sanitise';
 import { sendCloudEventCommand } from './sendCloudEventCommand';
 import { adminSurface } from './surface';
 import { getApiOrigin, isMockMode, json } from './utils';
@@ -40,7 +40,8 @@ export async function readRegistration(event: RequestEvent): Promise<Response> {
 	if (!origin) return json({ error: 'The Windlet API is not configured.' }, 503);
 	try {
 		const surface = await adminSurface(event.fetch, origin);
-		return json(await fetchRemoteApiWithAuth<AdminRegistration>(event, event.fetch, surface.query('get-admin-registration', { userCode: formatUserCode(code) })));
+		const registration = await fetchRemoteApiWithAuth<AdminRegistration>(event, event.fetch, surface.query('get-admin-registration', { userCode: formatUserCode(code) }));
+		return json({ ...registration, agentLabel: cleanLabel(registration.agentLabel) });
 	} catch (err) {
 		return refusalOfActivation(event, err);
 	}

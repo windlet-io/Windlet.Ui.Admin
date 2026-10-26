@@ -35,6 +35,14 @@ describe('signInDestination', () => {
 		expect(signInDestination('/activate')).toBe('/activate');
 		expect(signInDestination('')).toBe('/fleet');
 		expect(signInDestination('https://evil.example/activate')).toBe('/fleet');
-		expect(signInDestination('/activate?code=XKCD-7946&next=//evil.example')).toBe('/fleet');
+		expect(signInDestination('//evil.example/activate')).toBe('/fleet');
+		expect(signInDestination('/\\evil.example/activate')).toBe('/fleet');
+	});
+
+	it('returns to the code however it stood in the address, and to nothing else the address held', () => {
+		expect(signInDestination('/activate?code=xkcd7946')).toBe('/activate?code=XKCD-7946');
+		expect(signInDestination('/activate?code=xkcd-7946&utm=mail')).toBe('/activate?code=XKCD-7946');
+		expect(signInDestination('/activate?code=XKCD-7946&next=//evil.example')).toBe('/activate?code=XKCD-7946');
+		expect(signInDestination('/activate?code=nope')).toBe('/activate');
 	});
 });

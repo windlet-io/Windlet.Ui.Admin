@@ -168,8 +168,8 @@
 </div>
 
 <ConfirmModal show={confirming} title="Approve this agent?" confirmLabel="Approve" onconfirm={() => decide('approve')} oncancel={() => (confirming = false)}>
-	{registration?.agentLabel ?? 'This agent'} receives an administrator's key on its next poll and acts as you on the admin lane. Once it has collected it, the admin key
-	your last agent held stops working.
+	The agent <strong class="agent">{registration?.agentLabel ?? ''}</strong> receives an administrator's key on its next poll and acts as you on the admin lane. Once it
+	has collected it, the admin key your last agent held stops working.
 </ConfirmModal>
 
 <style>
@@ -257,10 +257,18 @@
 	.facts .label {
 		font-weight: 600;
 		color: var(--color-text-hi);
+		unicode-bidi: isolate;
 	}
 
 	.mono {
 		font-family: var(--font-mono);
+	}
+
+	.agent {
+		display: block;
+		margin: 6px 0;
+		color: var(--color-text-hi);
+		unicode-bidi: isolate;
 	}
 
 	textarea {

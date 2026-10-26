@@ -15,3 +15,9 @@ export function sanitiseText(value: unknown, maxLength: number): string {
 	const cut = cleaned.slice(0, maxLength);
 	return cut.isWellFormed() ? cut : cut.slice(0, -1);
 }
+
+const FORMAT_CHARS = /[\p{Cf}\p{Cc}]/gu;
+
+export function cleanLabel(value: string): string {
+	return value.replace(FORMAT_CHARS, '').trim();
+}

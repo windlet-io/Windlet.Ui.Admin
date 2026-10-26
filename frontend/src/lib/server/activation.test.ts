@@ -73,6 +73,14 @@ describe('reading the request a code names', () => {
 		expect(new Headers(init.headers).get('Authorization')).toBe('Bearer jwt-1');
 	});
 
+	it("strips the characters that would reorder or hide part of the agent's label", async () => {
+		env.WINDLET_API_URL = API;
+		const label = 'ops‮tnega‬ agent​⁦ here⁩';
+		const fetchFn = servingApi(API, { [LOOKUP]: () => answer(200, { ...REGISTRATION, agentLabel: label }) });
+		const res = await readRegistration(getFor(asFetch(fetchFn), '?code=XKCD-7946'));
+		expect(((await res.json()) as { agentLabel: string }).agentLabel).toBe('opstnega agent here');
+	});
+
 	it('refuses an anonymous visitor and a code that is not one, before reaching the API', async () => {
 		env.WINDLET_API_URL = API;
 		const fetchFn = servingApi(API);
@@ -123,6 +131,15 @@ describe('deciding the request', () => {
 		const command = sentOne(fetchFn);
 		expect(command.body.dataschema).toBe('deny-admin-registration/1.0');
 		expect(command.body.data).toEqual({ CorrelationId: REGISTRATION_ID, UserCode: 'XKCD-7946', Reason: 'not mine' });
+	});
+
+	it('sends no Reason when the admin gave none or only spaces', async () => {
+		env.WINDLET_API_URL = API;
+		for (const reason of [undefined, null, '   ']) {
+			const fetchFn = servingApi(API, { [COMMANDS]: () => answer(201, { id: 'e-3', correlationId: REGISTRATION_ID }) });
+			await decideRegistration(postFor(asFetch(fetchFn), { action: 'deny', registrationId: REGISTRATION_ID, userCode: 'XKCD-7946', reason }));
+			expect(sentOne(fetchFn).body.data).toEqual({ CorrelationId: REGISTRATION_ID, UserCode: 'XKCD-7946' });
+		}
 	});
 
 	it('refuses an anonymous visitor and a malformed decision before reaching the API', async () => {
