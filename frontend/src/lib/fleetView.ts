@@ -1,5 +1,5 @@
 import { NODE_PROGRESS_TYPES, type AdminFact } from './adminEvents';
-import type { Device, FleetNode, FleetOrder, FleetOwner, JobPhase, NodeState } from './apiTypes';
+import type { Device, FleetNode, FleetOrder, FleetOwner, JobPhase, NodeState, NodeStatus } from './apiTypes';
 import { formatLocale } from './format';
 
 export const NODE_STATE_LABEL: Record<NodeState, string> = {
@@ -15,6 +15,22 @@ export const NODE_STATE_TONE: Record<NodeState, 'success' | 'warning' | 'danger'
 };
 
 const STATE_RANK: Record<NodeState, number> = { lost: 0, registered: 1, up: 2 };
+
+export const NODE_STATUS_LABEL: Record<NodeStatus, string> = {
+	onboarding: 'Onboarding',
+	onboarded: 'Onboarded, not open',
+	open: 'Open',
+	closed: 'Closed',
+	retired: 'Retired'
+};
+
+export function marketLabel(node: Pick<FleetNode, 'status'>): string {
+	return node.status === null ? 'On the market' : NODE_STATUS_LABEL[node.status];
+}
+
+export function marketNote(node: Pick<FleetNode, 'on_market'>): string {
+	return node.on_market ? 'takes new orders' : 'takes no new orders';
+}
 
 export function ownerLabel(owner: FleetOwner): string {
 	return owner.kind === 'fleet' ? 'Fleet' : 'Hosted';

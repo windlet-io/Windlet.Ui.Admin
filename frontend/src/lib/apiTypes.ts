@@ -29,6 +29,8 @@ export interface Device {
 
 export type NodeState = 'registered' | 'up' | 'lost';
 
+export type NodeStatus = 'onboarding' | 'onboarded' | 'open' | 'closed' | 'retired';
+
 export type FleetOwner = { kind: 'fleet' } | { kind: 'hosted'; account: string };
 
 export type LiveOrderPhase = 'queued' | 'pulling' | 'running';
@@ -46,6 +48,9 @@ export interface FleetNode {
 	node_id: string;
 	name: string;
 	owner: FleetOwner;
+	status: NodeStatus | null;
+	on_market: boolean;
+	holds_key: boolean;
 	state: NodeState;
 	driver: string | null;
 	registered_at: string;

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { applyAdminEvent, freshFleetLive, foldFleet, foldFleetNode, foldJobs, MAX_FACTS, MAX_IDS, orderJobs, trimmedPast, NODE_LOST_REASON, parseAdminEvent, type FleetLive } from './adminEvents';
 import type { CloudEventEnvelope, FleetNode } from './apiTypes';
-import { MIG_INSTANCES, MOCK_ACCOUNTS, MOCK_NODE_IDS, mockFleet, mockFleetNodeDetail } from './mockFixtures';
+import { MIG_INSTANCES, MOCK_ACCOUNTS, MOCK_NODE_IDS, mockFleet, mockFleetNodeDetail, mockNode } from './mockFixtures';
 
 const NOW = Date.parse('2026-10-26T12:00:00Z');
 const at = (s: number) => new Date(NOW + s * 1000).toISOString();
@@ -35,6 +35,7 @@ describe('parseAdminEvent', () => {
 		expect(parseAdminEvent(event('JobPlaced', { order: 'o-1', node_id: MIG }))).toBeNull();
 		expect(parseAdminEvent(event('JobPlaced', { order: 'o-1', account: 'a' }))).toBeNull();
 		expect(parseAdminEvent(event('NodeStateChanged', { node_id: MIG, node: 'n', state: 'sleeping' }))).toBeNull();
+		expect(parseAdminEvent(event('NodeStatusChanged', { node_id: MIG, node: 'n', status: 'paused' }))).toBeNull();
 		expect(parseAdminEvent(event('NodeRegistered', { node_id: MIG, node: 'n', owner: { kind: 'hosted' } }))).toBeNull();
 		expect(parseAdminEvent(event('NodeReadingsReported', { node_id: MIG, node: 'n', observed_at: at(0), devices: [] }))).toBeNull();
 		expect(parseAdminEvent(event('OrderChanged', told('o-1', MIG)))).toBeNull();
@@ -98,6 +99,17 @@ describe('foldFleet', () => {
 		expect(foldFleet(base, freshFleetLive(), 0)).toBe(base);
 		const live = feed(event('NodeStateChanged', { node_id: MIG, node: 'n', state: 'lost' }));
 		expect(foldFleet(base, live, live.seq)).toBe(base);
+	});
+
+	it('lays a node status told after the reading over the node, with whether it takes orders and holds a key', () => {
+		const rtx5090 = MOCK_NODE_IDS.rtx5090;
+		const opened = foldFleet(rows(), feed(event('NodeStatusChanged', { node_id: rtx5090, node: 'n', status: 'open' })), 0);
+		expect(find(opened, rtx5090)).toMatchObject({ status: 'open', on_market: true, holds_key: true });
+		const retired = foldFleet(rows(), feed(event('NodeStatusChanged', { node_id: MIG, node: 'n', status: 'closed' }), event('NodeStatusChanged', { node_id: MIG, node: 'n', status: 'retired' })), 0);
+		expect(find(retired, MIG)).toMatchObject({ status: 'retired', on_market: false, holds_key: false });
+		const enrolling = MOCK_NODE_IDS.enrolling;
+		const onboarded = foldFleet([...rows(), mockNode('enrolling', NOW)], feed(event('NodeStatusChanged', { node_id: enrolling, node: 'n', status: 'onboarded' })), 0);
+		expect(find(onboarded, enrolling)).toMatchObject({ status: 'onboarded', on_market: false, holds_key: true });
 	});
 
 	it('lays a node state told after the reading over the node, the last one winning', () => {

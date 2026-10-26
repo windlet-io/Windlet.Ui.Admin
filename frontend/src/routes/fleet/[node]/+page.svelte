@@ -11,7 +11,7 @@
 	import OwnerCell from '#lib/components/OwnerCell.svelte';
 	import StatTile from '#lib/components/StatTile.svelte';
 	import { formatDate, formatTime } from '#lib/format.js';
-	import { jobsNote, knownWhileUp, lastSeen, NODE_STATE_LABEL, NOT_KNOWN_WHILE_LOST, orderCounts, touchesNode, waitingNote } from '#lib/fleetView.js';
+	import { jobsNote, knownWhileUp, lastSeen, marketLabel, marketNote, NODE_STATE_LABEL, NOT_KNOWN_WHILE_LOST, orderCounts, touchesNode, waitingNote } from '#lib/fleetView.js';
 	import { OwnResource } from '#lib/loader.svelte.js';
 	import { clock } from '#lib/state/clock.svelte.js';
 	import { live } from '#lib/state/live.svelte.js';
@@ -37,6 +37,7 @@
 	<div class="page">
 		<div class="stat-grid">
 			<StatTile label="State" value={NODE_STATE_LABEL[n.state]} sub={lastSeen(n, clock.now)} live={n.state === 'up'} />
+			<StatTile label="Market" value={marketLabel(n)} sub={marketNote(n)} />
 			<StatTile label="Registered" value={formatDate(n.registered_at)} sub={n.driver ? `driver ${n.driver}` : 'no driver reported'} />
 			<StatTile label="Devices busy / free" value={known ? `${known.occupancy.busy} / ${known.occupancy.free}` : '—'} sub={known ? 'as the node reports it' : NOT_KNOWN_WHILE_LOST} />
 			<StatTile label="Orders running" value={known ? String(counts.running) : '—'} sub={known ? waitingNote(counts, 'on this node now') : NOT_KNOWN_WHILE_LOST} live={counts.running > 0} />

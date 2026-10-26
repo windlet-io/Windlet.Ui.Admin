@@ -1,4 +1,4 @@
-import type { CloudEventEnvelope, FleetJob, FleetNode, FleetNodeDetail, FleetOrder, FleetOwner, JobOutcome, JobPhase, NodeState } from './apiTypes';
+import type { CloudEventEnvelope, FleetJob, FleetNode, FleetNodeDetail, FleetOrder, FleetOwner, JobOutcome, JobPhase, NodeState, NodeStatus } from './apiTypes';
 
 export const NODE_LOST_REASON = 'the node that ran it was lost';
 
@@ -15,6 +15,8 @@ interface Stamp {
 
 const NODE_STATES: NodeState[] = ['registered', 'up', 'lost'];
 
+const NODE_STATUSES: NodeStatus[] = ['onboarding', 'onboarded', 'open', 'closed', 'retired'];
+
 export const NODE_PROGRESS_TYPES = ['ImagePulling', 'ImagePulled', 'JobStarted', 'JobFinished', 'JobFailed', 'JobStopped', 'JobStopping'] as const;
 
 export type NodeProgressType = (typeof NODE_PROGRESS_TYPES)[number];
@@ -29,7 +31,9 @@ export type NodeRegisteredEvent = Stamp & { type: 'NodeRegistered'; node_id: str
 
 export type NodeStateChangedEvent = Stamp & { type: 'NodeStateChanged'; node_id: string; node: string; state: NodeState };
 
-export type AdminFactEvent = JobQueuedEvent | JobPlacedEvent | JobProgressEvent | NodeRegisteredEvent | NodeStateChangedEvent;
+export type NodeStatusChangedEvent = Stamp & { type: 'NodeStatusChanged'; node_id: string; node: string; status: NodeStatus };
+
+export type AdminFactEvent = JobQueuedEvent | JobPlacedEvent | JobProgressEvent | NodeRegisteredEvent | NodeStateChangedEvent | NodeStatusChangedEvent;
 
 export type AdminEvent = AdminFactEvent;
 
@@ -74,6 +78,12 @@ export function parseAdminEvent(envelope: CloudEventEnvelope): AdminEvent | null
 		const node = text(d.node);
 		const state = d.state;
 		return node_id && node && NODE_STATES.includes(state as NodeState) ? { ...stamp, type, node_id, node, state: state as NodeState } : null;
+	}
+	if (type === 'NodeStatusChanged') {
+		const node_id = text(d.node_id);
+		const node = text(d.node);
+		const status = d.status;
+		return node_id && node && NODE_STATUSES.includes(status as NodeStatus) ? { ...stamp, type, node_id, node, status: status as NodeStatus } : null;
 	}
 	const order = text(d.order) ?? text(envelope.correlationid);
 	const account = text(d.account);
@@ -144,13 +154,14 @@ export function foldFleet(rows: FleetNode[], live: FleetLive, since: number): Fl
 		if (fact.type === 'JobQueued') continue;
 		if (fact.type === 'NodeRegistered') {
 			if (!nodes.has(fact.node_id)) {
-				nodes.set(fact.node_id, { node_id: fact.node_id, name: fact.node, owner: fact.owner, state: 'registered', driver: null, registered_at: fact.time, observed_at: null, devices: [], orders: [] });
+				nodes.set(fact.node_id, { node_id: fact.node_id, name: fact.node, owner: fact.owner, status: null, on_market: true, holds_key: true, state: 'registered', driver: null, registered_at: fact.time, observed_at: null, devices: [], orders: [] });
 			}
 			continue;
 		}
 		const node = nodes.get(fact.node_id);
 		if (!node) continue;
 		if (fact.type === 'NodeStateChanged') nodes.set(fact.node_id, { ...node, state: fact.state });
+		else if (fact.type === 'NodeStatusChanged') nodes.set(fact.node_id, { ...node, status: fact.status, on_market: fact.status === 'open', holds_key: fact.status === 'retired' ? false : node.holds_key || fact.status !== 'onboarding' });
 		else nodes.set(fact.node_id, foldOrders(node, fact, fact.time));
 	}
 	return [...nodes.values()];

@@ -10,20 +10,20 @@ afterEach(() => {
 	forgetSurfaces();
 });
 
-const root = () => serving({ [`${ORIGIN}/.well-known/best`]: () => answer(200, ROOT) });
+const root = () => serving({ [`${ORIGIN}/.well-known/best/admin`]: () => answer(200, ROOT) });
 
-const withManifest = (manifest: unknown) => serving({ [`${ORIGIN}/.well-known/best`]: () => answer(200, manifest) });
+const withManifest = (manifest: unknown) => serving({ [`${ORIGIN}/.well-known/best/admin`]: () => answer(200, manifest) });
 
 describe('adminSurface', () => {
 	it('reads the root manifest alone and names the admin door queries, commands and stream', async () => {
 		const fetchFn = root();
 		const surface = await adminSurface(asFetch(fetchFn), ORIGIN);
-		const base = `${ORIGIN}/api/best/admin`;
+		const base = `${ORIGIN}/api/best/tenants/platform-001`;
 		expect(surface.query('get-fleet')).toBe(`${base}/queries/get-fleet`);
 		expect(surface.query('get-fleet-node', { node: 'node a/1', after: undefined })).toBe(`${base}/queries/get-fleet-node?node=node+a%2F1`);
 		expect(surface.commands).toBe(`${base}/commands`);
 		expect(surface.events).toBe(`${base}/events/stream`);
-		expect(fetchFn.mock.calls.map(([url]) => url)).toEqual([`${ORIGIN}/.well-known/best`]);
+		expect(fetchFn.mock.calls.map(([url]) => url)).toEqual([`${ORIGIN}/.well-known/best/admin`]);
 	});
 
 	it('reads the manifest once', async () => {
@@ -35,10 +35,10 @@ describe('adminSurface', () => {
 
 	it('does not keep a failed read', async () => {
 		let up = false;
-		const fetchFn = serving({ [`${ORIGIN}/.well-known/best`]: () => (up ? answer(200, ROOT) : answer(500, {})) });
+		const fetchFn = serving({ [`${ORIGIN}/.well-known/best/admin`]: () => (up ? answer(200, ROOT) : answer(500, {})) });
 		await expect(adminSurface(asFetch(fetchFn), ORIGIN)).rejects.toBeInstanceOf(SurfaceError);
 		up = true;
-		expect((await adminSurface(asFetch(fetchFn), ORIGIN)).commands).toBe(`${ORIGIN}/api/best/admin/commands`);
+		expect((await adminSurface(asFetch(fetchFn), ORIGIN)).commands).toBe(`${ORIGIN}/api/best/tenants/platform-001/commands`);
 	});
 
 	it('reports a missing service, capability or endpoint as the API not answering', async () => {
@@ -59,7 +59,7 @@ describe('adminSurface', () => {
 	});
 
 	it('refuses a door off the API origin, so nothing is sent elsewhere', async () => {
-		const elsewhere = { best: { ...ROOT.best, services: { ...ROOT.best.services, [ADMIN_SERVICE]: { http: { endpoint: 'https://elsewhere.example/api/best/admin' } } } } };
+		const elsewhere = { best: { ...ROOT.best, services: { ...ROOT.best.services, [ADMIN_SERVICE]: { http: { endpoint: 'https://elsewhere.example/api/best/tenants/platform-001' } } } } };
 		await expect(adminSurface(asFetch(withManifest(elsewhere)), ORIGIN)).rejects.toBeInstanceOf(SurfaceError);
 	});
 

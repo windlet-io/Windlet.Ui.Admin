@@ -36,7 +36,7 @@ afterEach(() => {
 
 describe('proxyRead', () => {
 	const API = 'https://api.windlet.example';
-	const QUERIES = `${API}/api/best/admin/queries`;
+	const QUERIES = `${API}/api/best/tenants/platform-001/queries`;
 	const read = { query: 'get-fleet', mock: () => ({ nodes: ['mock'] }) };
 	const admin = { isAuthenticated: true, subject: 'hanko-1' };
 
@@ -76,7 +76,7 @@ describe('proxyRead', () => {
 		const logged = vi.spyOn(console, 'error').mockImplementation(() => {});
 		const bare = rootManifest(API);
 		bare.best.capabilities = bare.best.capabilities.filter((c) => c.name !== 'io.best.agents.queries');
-		const fetchFn = servingApi(API, { [`${API}/.well-known/best`]: () => answer(200, bare) });
+		const fetchFn = servingApi(API, { [`${API}/.well-known/best/admin`]: () => answer(200, bare) });
 		const res = await proxyRead(eventFor(admin, asFetch(fetchFn)), read);
 		expect(res.status).toBe(502);
 		expect(await res.json()).toEqual({ error: 'The Windlet API did not answer. Try again in a moment.' });

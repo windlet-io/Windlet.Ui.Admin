@@ -17,7 +17,7 @@ vi.mock('$app/env/private', () => ({
 }));
 
 const API = 'https://api.windlet.example';
-const STREAM = `${API}/api/best/admin/events/stream`;
+const STREAM = `${API}/api/best/tenants/platform-001/events/stream`;
 
 function eventFor(locals: Partial<App.Locals>, fetchFn: typeof fetch = vi.fn(), lastEventId?: string): RequestEvent {
 	const headers = new Headers({ Accept: 'text/event-stream' });
@@ -99,7 +99,7 @@ describe('proxyEventStream', () => {
 		const logged = vi.spyOn(console, 'error').mockImplementation(() => {});
 		const bare = rootManifest(API);
 		bare.best.capabilities = bare.best.capabilities.filter((c) => c.name !== 'io.best.agents.events');
-		const fetchFn = servingApi(API, { [`${API}/.well-known/best`]: () => answer(200, bare) });
+		const fetchFn = servingApi(API, { [`${API}/.well-known/best/admin`]: () => answer(200, bare) });
 		const res = await proxyEventStream(eventFor(admin, asFetch(fetchFn)));
 		expect(res.status).toBe(502);
 		expect(logged).toHaveBeenCalledWith(expect.stringContaining('io.best.agents.events'));

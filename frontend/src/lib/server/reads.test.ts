@@ -18,7 +18,7 @@ vi.mock('$app/env/private', () => ({
 }));
 
 const API = 'https://api.windlet.example';
-const QUERIES = `${API}/api/best/admin/queries`;
+const QUERIES = `${API}/api/best/tenants/platform-001/queries`;
 
 function eventFor(params: Record<string, string>, fetchFn: typeof fetch = vi.fn()): RequestEvent {
 	return {

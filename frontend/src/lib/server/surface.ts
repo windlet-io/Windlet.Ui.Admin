@@ -31,7 +31,7 @@ interface Best {
 	capabilities?: unknown;
 }
 
-const MANIFEST_PATH = '/.well-known/best';
+const MANIFEST_PATH = '/.well-known/best/admin';
 const ADMIN_SERVICE = 'io.windlet.admin';
 const QUERIES = 'io.best.agents.queries';
 const COMMANDS = 'io.best.agents.commands';

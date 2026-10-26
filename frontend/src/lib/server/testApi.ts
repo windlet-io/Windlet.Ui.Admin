@@ -41,7 +41,7 @@ export const rootManifest = (origin: string) => ({
 		authentication: { type: 'apiKey', in: 'header', scheme: 'X-Api-Key', tokenUrl: `${origin}/api/best/auth/token`, deviceAuthorizationUrl: `${origin}/api/best/auth/device` },
 		services: {
 			'io.windlet.platform': { version: '0.9.19', http: { endpoint: `${origin}/api/best/tenants` } },
-			[ADMIN_SERVICE]: { version: '0.9.19', http: { endpoint: `${origin}/api/best/admin` } }
+			[ADMIN_SERVICE]: { version: '0.9.19', http: { endpoint: `${origin}/api/best/tenants/platform-001` } }
 		},
 		capabilities: [queries(ADMIN_SERVICE), commands(ADMIN_SERVICE), events(ADMIN_SERVICE)]
 	}
@@ -55,7 +55,7 @@ export function serving(routes: Record<string, () => Response | Promise<Response
 
 export function servingApi(origin: string, routes: Record<string, () => Response | Promise<Response>> = {}) {
 	return serving({
-		[`${origin}/.well-known/best`]: () => answer(200, rootManifest(origin)),
+		[`${origin}/.well-known/best/admin`]: () => answer(200, rootManifest(origin)),
 		...routes
 	});
 }

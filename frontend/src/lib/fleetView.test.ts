@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { applyAdminEvent, freshFleetLive, NODE_PROGRESS_TYPES } from './adminEvents';
 import type { FleetNode } from './apiTypes';
-import { cardMemoryBytes, elapsedSeconds, fleetTotals, groupDevices, knownWhileUp, lastSeen, nameOf, jobsNote, orderCounts, phaseLabel, waitingNote, readingsCaption, reportedAt, touchesFleet, touchesNode, NOT_KNOWN_WHILE_LOST, occupancy, ownerAccount, ownerLabel, profileOf, seenAgo, sortNodes } from './fleetView';
+import { cardMemoryBytes, elapsedSeconds, fleetTotals, groupDevices, knownWhileUp, lastSeen, nameOf, jobsNote, orderCounts, phaseLabel, waitingNote, readingsCaption, reportedAt, touchesFleet, touchesNode, NOT_KNOWN_WHILE_LOST, occupancy, marketLabel, marketNote, ownerAccount, ownerLabel, profileOf, seenAgo, sortNodes } from './fleetView';
 import { MIG_INSTANCES, MOCK_NODE_IDS, mockDevices, mockFleet, mockNode } from './mockFixtures';
 
 const NOW = Date.parse('2026-10-26T12:00:00Z');
@@ -99,6 +99,19 @@ describe('owner', () => {
 		expect(ownerLabel({ kind: 'hosted', account: 'acct-host-01' })).toBe('Hosted');
 		expect(ownerAccount({ kind: 'fleet' })).toBeNull();
 		expect(ownerAccount({ kind: 'hosted', account: 'acct-host-01' })).toBe('acct-host-01');
+	});
+});
+
+describe('market', () => {
+	it('names where a node stands on the market, a node registered on an account being on it until closed', () => {
+		expect(marketLabel({ status: null })).toBe('On the market');
+		expect(marketLabel({ status: 'onboarding' })).toBe('Onboarding');
+		expect(marketLabel({ status: 'onboarded' })).toBe('Onboarded, not open');
+		expect(marketLabel({ status: 'open' })).toBe('Open');
+		expect(marketLabel({ status: 'closed' })).toBe('Closed');
+		expect(marketLabel({ status: 'retired' })).toBe('Retired');
+		expect(marketNote({ on_market: true })).toBe('takes new orders');
+		expect(marketNote({ on_market: false })).toBe('takes no new orders');
 	});
 });
 
