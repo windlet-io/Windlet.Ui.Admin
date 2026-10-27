@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
-	import { goto } from '$app/navigation';
+	import { afterNavigate, goto } from '$app/navigation';
 	import { page } from '$app/state';
 	import type { FleetNodes } from '#lib/apiTypes.js';
 	import { foldFleet } from '#lib/adminEvents.js';
@@ -24,6 +24,12 @@
 
 	let filter = $state<FleetFilter>(parseFleetFilter(page.url.searchParams));
 	let sort = $state<FleetSort>(parseFleetSort(page.url.searchParams));
+
+	afterNavigate(() => {
+		const params = new URLSearchParams(window.location.search);
+		filter = parseFleetFilter(params);
+		sort = parseFleetSort(params);
+	});
 
 	$effect(() => {
 		const search = fleetFilterSearch(filter, sort);
