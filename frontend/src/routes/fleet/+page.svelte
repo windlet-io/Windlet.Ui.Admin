@@ -9,7 +9,7 @@
 	import FleetTable from '#lib/components/FleetTable.svelte';
 	import LoadState from '#lib/components/LoadState.svelte';
 	import StatTile from '#lib/components/StatTile.svelte';
-	import { filterNodes, fleetFilterSearch, fleetTotals, parseFleetFilter, sortNodes, touchesFleet, waitingNote, type FleetFilter } from '#lib/fleetView.js';
+	import { filterNodes, fleetFilterSearch, fleetTotals, orderNodes, parseFleetFilter, parseFleetSort, touchesFleet, waitingNote, type FleetFilter, type FleetSort } from '#lib/fleetView.js';
 	import { OwnResource } from '#lib/loader.svelte.js';
 	import { live } from '#lib/state/live.svelte.js';
 	import { rememberNodeNames } from '#lib/state/names.svelte.js';
@@ -23,14 +23,15 @@
 	});
 
 	let filter = $state<FleetFilter>(parseFleetFilter(page.url.searchParams));
+	let sort = $state<FleetSort>(parseFleetSort(page.url.searchParams));
 
 	$effect(() => {
-		const search = fleetFilterSearch(filter);
-		if (search !== page.url.search) void goto(`${page.url.pathname}${search}`, { shallow: true, replace: true });
+		const search = fleetFilterSearch(filter, sort);
+		if (search !== window.location.search) void goto(`${window.location.pathname}${search}`, { shallow: true, replace: true });
 	});
 
-	const all = $derived(sortNodes(foldFleet(res.data?.nodes ?? [], live.fleet, res.readAt)));
-	const nodes = $derived(filterNodes(all, filter));
+	const all = $derived(foldFleet(res.data?.nodes ?? [], live.fleet, res.readAt));
+	const nodes = $derived(orderNodes(filterNodes(all, filter), sort));
 	const totals = $derived(fleetTotals(nodes));
 
 	$effect(() => rememberNodeNames(all));
@@ -51,13 +52,13 @@
 			<StatTile label="Orders running" value={String(totals.running)} sub={waitingNote({ running: totals.running, waiting: totals.waiting }, 'on nodes that are up')} live={totals.running > 0} />
 		</div>
 		<div class="panel">
-			<FleetFilters bind:filter shown={nodes.length} total={all.length} />
+			<FleetFilters bind:filter bind:sort shown={nodes.length} total={all.length} />
 		</div>
 		<div class="panel">
 			{#if nodes.length === 0}
 				<EmptyState title="No node matches these filters" description="Change a filter or clear them to see every node." />
 			{:else}
-				<FleetTable {nodes} />
+				<FleetTable {nodes} bind:sort />
 			{/if}
 		</div>
 	{/if}

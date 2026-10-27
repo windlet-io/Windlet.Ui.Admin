@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { applyAdminEvent, freshFleetLive, NODE_PROGRESS_TYPES } from './adminEvents';
 import type { FleetNode } from './apiTypes';
-import { cardMemoryBytes, elapsedSeconds, fleetTotals, groupDevices, knownWhileUp, lastSeen, nameOf, jobsNote, orderCounts, phaseLabel, waitingNote, readingsCaption, reportedAt, touchesFleet, touchesNode, NOT_KNOWN_WHILE_LOST, occupancy, marketLabel, marketNote, ownerAccount, ownerLabel, profileOf, seenAgo, sortNodes, filterNodes, fleetFilterSearch, isFiltered, NO_FILTER, parseFleetFilter, FILTER_TEXT_MAX } from './fleetView';
+import { cardMemoryBytes, elapsedSeconds, fleetTotals, groupDevices, knownWhileUp, lastSeen, nameOf, jobsNote, orderCounts, phaseLabel, waitingNote, readingsCaption, reportedAt, touchesFleet, touchesNode, NOT_KNOWN_WHILE_LOST, occupancy, marketLabel, marketNote, ownerAccount, ownerLabel, profileOf, seenAgo, sortNodes, filterNodes, fleetFilterSearch, isFiltered, NO_FILTER, parseFleetFilter, FILTER_TEXT_MAX, DEFAULT_SORT, nextSort, orderNodes, parseFleetSort } from './fleetView';
 import { MIG_INSTANCES, MOCK_ACCOUNTS, MOCK_NODE_IDS, mockDevices, mockFleet, mockNode } from './mockFixtures';
 
 const NOW = Date.parse('2026-10-26T12:00:00Z');
@@ -288,5 +288,77 @@ describe('the fleet filter in the address', () => {
 	it('takes an unknown value as no filter and cuts long text', () => {
 		const filter = parseFleetFilter(new URLSearchParams({ owner: 'nobody', state: 'gone', market: 'sold', q: ` ${'x'.repeat(100)} ` }));
 		expect(filter).toEqual({ ...NO_FILTER, text: 'x'.repeat(FILTER_TEXT_MAX) });
+	});
+});
+
+describe('orderNodes', () => {
+	const names = (nodes: FleetNode[]) => nodes.map((n) => n.name);
+
+	it("keeps the fleet's own order with no column chosen", () => {
+		expect(orderNodes(fleet(), DEFAULT_SORT)).toEqual(sortNodes(fleet()));
+	});
+
+	it('orders by name either way', () => {
+		expect(names(orderNodes(fleet(), { key: 'name', dir: 'asc' }))).toEqual(['fleet-5090-1', 'fleet-a100-1', 'host-3090-2', 'host-4090-1']);
+		expect(names(orderNodes(fleet(), { key: 'name', dir: 'desc' }))).toEqual(['host-4090-1', 'host-3090-2', 'fleet-a100-1', 'fleet-5090-1']);
+	});
+
+	it("orders by owner, the fleet first, then the host's account", () => {
+		expect(names(orderNodes(fleet(), { key: 'owner', dir: 'asc' })).slice(2)).toEqual(['host-4090-1', 'host-3090-2']);
+	});
+
+	it("orders by market status along the lifecycle, an account's node beside an open one", () => {
+		const retired: FleetNode = { ...mockNode('enrolling', NOW), name: 'gone-1', status: 'retired', on_market: false, holds_key: false };
+		const ordered = names(orderNodes([...fleet(), retired, mockNode('enrolling', NOW)], { key: 'market', dir: 'asc' }));
+		expect(ordered[0]).toBe('fleet-a6000-2');
+		expect(ordered.at(-2)).toBe('fleet-5090-1');
+		expect(ordered.at(-1)).toBe('gone-1');
+	});
+
+	it('orders by when a node was last heard, one never heard first', () => {
+		const ordered = names(orderNodes([...fleet(), mockNode('enrolling', NOW)], { key: 'seen', dir: 'asc' }));
+		expect(ordered[0]).toBe('fleet-a6000-2');
+		expect(ordered[1]).toBe('host-3090-2');
+	});
+
+	it("puts a lost node's unknown busy devices and orders below every known count", () => {
+		expect(names(orderNodes(fleet(), { key: 'orders', dir: 'asc' }))[0]).toBe('host-3090-2');
+		expect(names(orderNodes(fleet(), { key: 'busy', dir: 'desc' })).at(-1)).toBe('host-3090-2');
+		expect(names(orderNodes(fleet(), { key: 'orders', dir: 'desc' }))[0]).toBe('fleet-a100-1');
+	});
+
+	it("breaks a tie in the fleet's own order whichever the direction", () => {
+		const tied = orderNodes(fleet(), { key: 'state', dir: 'desc' }).filter((n) => n.state === 'up');
+		expect(tied).toEqual(sortNodes(fleet()).filter((n) => n.state === 'up'));
+	});
+});
+
+describe('nextSort', () => {
+	it("goes up, then down, then back to the fleet's own order", () => {
+		const up = nextSort(DEFAULT_SORT, 'name');
+		expect(up).toEqual({ key: 'name', dir: 'asc' });
+		const down = nextSort(up, 'name');
+		expect(down).toEqual({ key: 'name', dir: 'desc' });
+		expect(nextSort(down, 'name')).toEqual(DEFAULT_SORT);
+		expect(nextSort(down, 'state')).toEqual({ key: 'state', dir: 'asc' });
+	});
+});
+
+describe('the fleet order in the address', () => {
+	it('reads back what it wrote, beside the filter', () => {
+		const search = fleetFilterSearch({ ...NO_FILTER, owner: 'fleet' }, { key: 'seen', dir: 'desc' });
+		expect(search).toBe('?owner=fleet&sort=seen&dir=desc');
+		const params = new URLSearchParams(search);
+		expect(parseFleetSort(params)).toEqual({ key: 'seen', dir: 'desc' });
+		expect(parseFleetFilter(params)).toEqual({ ...NO_FILTER, owner: 'fleet' });
+	});
+
+	it("writes no direction for an ascending order and nothing for the fleet's own", () => {
+		expect(fleetFilterSearch(NO_FILTER, { key: 'name', dir: 'asc' })).toBe('?sort=name');
+		expect(fleetFilterSearch(NO_FILTER, DEFAULT_SORT)).toBe('');
+	});
+
+	it("takes an unknown column as the fleet's own order", () => {
+		expect(parseFleetSort(new URLSearchParams({ sort: 'price', dir: 'desc' }))).toEqual(DEFAULT_SORT);
 	});
 });

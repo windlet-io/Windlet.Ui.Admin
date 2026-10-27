@@ -257,13 +257,15 @@ export function parseFleetFilter(params: Pick<URLSearchParams, 'get'>): FleetFil
 	};
 }
 
-export function fleetFilterSearch(filter: FleetFilter): string {
+export function fleetFilterSearch(filter: FleetFilter, sort: FleetSort = DEFAULT_SORT): string {
 	const params = new URLSearchParams();
 	const text = filter.text.trim().slice(0, FILTER_TEXT_MAX);
 	if (text) params.set('q', text);
 	if (filter.owner !== 'all') params.set('owner', filter.owner);
 	if (filter.state !== 'all') params.set('state', filter.state);
 	if (filter.market !== 'all') params.set('market', filter.market);
+	if (sort.key) params.set('sort', sort.key);
+	if (sort.key && sort.dir === 'desc') params.set('dir', 'desc');
 	const search = params.toString();
 	return search ? `?${search}` : '';
 }
@@ -294,4 +296,85 @@ export function filterNodes(nodes: FleetNode[], filter: FleetFilter): FleetNode[
 			matchesMarket(n, filter.market) &&
 			matchesText(n, text)
 	);
+}
+
+export const SORT_KEYS = ['name', 'owner', 'state', 'market', 'seen', 'devices', 'busy', 'orders'] as const;
+
+export type SortKey = (typeof SORT_KEYS)[number];
+
+export type SortDir = 'asc' | 'desc';
+
+export interface FleetSort {
+	key: SortKey | null;
+	dir: SortDir;
+}
+
+export const DEFAULT_SORT: FleetSort = { key: null, dir: 'asc' };
+
+export const SORT_LABEL: Record<SortKey, string> = {
+	name: 'Node',
+	owner: 'Owner',
+	state: 'State',
+	market: 'Market',
+	seen: 'Last seen',
+	devices: 'Devices',
+	busy: 'Busy / free',
+	orders: 'Running orders'
+};
+
+export function parseFleetSort(params: Pick<URLSearchParams, 'get'>): FleetSort {
+	const key = params.get('sort');
+	if (!SORT_KEYS.includes(key as SortKey)) return DEFAULT_SORT;
+	return { key: key as SortKey, dir: params.get('dir') === 'desc' ? 'desc' : 'asc' };
+}
+
+export function nextSort(sort: FleetSort, key: SortKey): FleetSort {
+	if (sort.key !== key) return { key, dir: 'asc' };
+	return sort.dir === 'asc' ? { key, dir: 'desc' } : DEFAULT_SORT;
+}
+
+const MARKET_RANK: Record<NodeStatus, number> = { onboarding: 0, onboarded: 1, open: 2, closed: 3, retired: 4 };
+
+function sortValues(node: FleetNode, key: SortKey): (number | string)[] {
+	const known = knownWhileUp(node);
+	const gpus = node.devices.filter(isCompute);
+	switch (key) {
+		case 'name':
+			return [node.name];
+		case 'owner':
+			return [node.owner.kind === 'fleet' ? 0 : 1, ownerAccount(node.owner) ?? ''];
+		case 'state':
+			return [STATE_RANK[node.state]];
+		case 'market':
+			return [node.status === null ? MARKET_RANK.open : MARKET_RANK[node.status]];
+		case 'seen':
+			return [node.observed_at ? Date.parse(node.observed_at) : -Infinity];
+		case 'devices':
+			return [gpus.length, gpus.reduce((sum, d) => sum + d.memory.total_bytes, 0)];
+		case 'busy':
+			return [known ? known.occupancy.busy : -1, known ? known.occupancy.free : -1];
+		case 'orders':
+			return [known ? known.orders.length : -1];
+	}
+}
+
+function compareValues(a: (number | string)[], b: (number | string)[]): number {
+	for (let i = 0; i < a.length; i++) {
+		const x = a[i]!;
+		const y = b[i]!;
+		if (x < y) return -1;
+		if (x > y) return 1;
+	}
+	return 0;
+}
+
+export function orderNodes(nodes: FleetNode[], sort: FleetSort): FleetNode[] {
+	const base = sortNodes(nodes);
+	const key = sort.key;
+	if (!key) return base;
+	const sign = sort.dir === 'desc' ? -1 : 1;
+	return base
+		.map((node, i) => ({ node, i, values: sortValues(node, key) }))
+		.sort((a, b) => sign * compareValues(a.values, b.values) || a.i - b.i)
+		.map((r) => r.node);
 }

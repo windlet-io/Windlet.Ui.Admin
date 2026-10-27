@@ -1,27 +1,32 @@
 <script lang="ts">
 	import type { FleetNode } from '#lib/apiTypes.js';
-	import { knownWhileUp, lastSeen, marketLabel, marketNote, NOT_KNOWN_WHILE_LOST, phaseLabel } from '#lib/fleetView.js';
+	import { DEFAULT_SORT, knownWhileUp, lastSeen, marketLabel, marketNote, nextSort, NOT_KNOWN_WHILE_LOST, phaseLabel, SORT_KEYS, SORT_LABEL, type FleetSort, type SortKey } from '#lib/fleetView.js';
 	import { nodeHref } from '#lib/navItems.js';
 	import { clock } from '#lib/state/clock.svelte.js';
 	import DeviceSummary from './DeviceSummary.svelte';
 	import OwnerCell from './OwnerCell.svelte';
 	import StateChip from './StateChip.svelte';
 
-	let { nodes }: { nodes: FleetNode[] } = $props();
+	let { nodes, sort = $bindable(DEFAULT_SORT) }: { nodes: FleetNode[]; sort?: FleetSort } = $props();
+
+	const RIGHT: ReadonlySet<SortKey> = new Set(['busy']);
+
+	function ariaSort(key: SortKey): 'ascending' | 'descending' | 'none' {
+		return sort.key !== key ? 'none' : sort.dir === 'asc' ? 'ascending' : 'descending';
+	}
 </script>
 
 <div class="table-scroll">
 	<table class="data-table">
 		<thead>
 			<tr>
-				<th>Node</th>
-				<th>Owner</th>
-				<th>State</th>
-				<th>Market</th>
-				<th>Last seen</th>
-				<th>Devices</th>
-				<th class="right">Busy / free</th>
-				<th>Running orders</th>
+				{#each SORT_KEYS as key (key)}
+					<th class:right={RIGHT.has(key)} aria-sort={ariaSort(key)}>
+						<button type="button" class="sort" class:active={sort.key === key} onclick={() => (sort = nextSort(sort, key))}>
+							{SORT_LABEL[key]}<span class="arrow" aria-hidden="true">{sort.key === key ? (sort.dir === 'asc' ? '▲' : '▼') : '↕'}</span>
+						</button>
+					</th>
+				{/each}
 			</tr>
 		</thead>
 		<tbody>
@@ -55,6 +60,41 @@
 </div>
 
 <style>
+	.sort {
+		display: inline-flex;
+		align-items: center;
+		gap: 4px;
+		padding: 0;
+		border: 0;
+		background: none;
+		color: inherit;
+		font: inherit;
+		letter-spacing: inherit;
+		text-transform: inherit;
+		cursor: pointer;
+	}
+
+	.sort:hover,
+	.sort.active {
+		color: var(--color-text-hi);
+	}
+
+	.sort:focus-visible {
+		outline: 2px solid var(--color-accent);
+		outline-offset: 2px;
+		border-radius: 2px;
+	}
+
+	.arrow {
+		font-size: 0.6rem;
+		opacity: 0.5;
+	}
+
+	.sort.active .arrow {
+		opacity: 1;
+		color: var(--color-accent);
+	}
+
 	.name {
 		font-weight: 600;
 	}
