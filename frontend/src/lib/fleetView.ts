@@ -209,3 +209,89 @@ export function elapsedSeconds(startedAt: string | null, endedAt: string | null,
 export function nameOf(nodes: Record<string, string>, id: string): string {
 	return nodes[id] ?? id;
 }
+
+export const OWNER_FILTERS = ['all', 'fleet', 'hosted'] as const;
+
+export type OwnerFilter = (typeof OWNER_FILTERS)[number];
+
+export const STATE_FILTERS = ['all', 'up', 'lost', 'registered'] as const;
+
+export type StateFilter = (typeof STATE_FILTERS)[number];
+
+export const MARKET_FILTERS = ['all', 'taking', 'not-taking', 'onboarding', 'onboarded', 'open', 'closed', 'retired'] as const;
+
+export type MarketFilter = (typeof MARKET_FILTERS)[number];
+
+export const OWNER_FILTER_LABEL: Record<OwnerFilter, string> = { all: 'Any owner', fleet: 'Fleet', hosted: 'Hosted' };
+
+export const STATE_FILTER_LABEL: Record<StateFilter, string> = { all: 'Any state', ...NODE_STATE_LABEL };
+
+export const MARKET_FILTER_LABEL: Record<MarketFilter, string> = {
+	all: 'Any market status',
+	taking: 'Takes new orders',
+	'not-taking': 'Takes no new orders',
+	...NODE_STATUS_LABEL
+};
+
+export const FILTER_TEXT_MAX = 64;
+
+export interface FleetFilter {
+	text: string;
+	owner: OwnerFilter;
+	state: StateFilter;
+	market: MarketFilter;
+}
+
+export const NO_FILTER: FleetFilter = { text: '', owner: 'all', state: 'all', market: 'all' };
+
+function oneOf<T extends string>(values: readonly T[], input: string | null): T {
+	return values.includes(input as T) ? (input as T) : values[0]!;
+}
+
+export function parseFleetFilter(params: Pick<URLSearchParams, 'get'>): FleetFilter {
+	return {
+		text: (params.get('q') ?? '').trim().slice(0, FILTER_TEXT_MAX),
+		owner: oneOf(OWNER_FILTERS, params.get('owner')),
+		state: oneOf(STATE_FILTERS, params.get('state')),
+		market: oneOf(MARKET_FILTERS, params.get('market'))
+	};
+}
+
+export function fleetFilterSearch(filter: FleetFilter): string {
+	const params = new URLSearchParams();
+	const text = filter.text.trim().slice(0, FILTER_TEXT_MAX);
+	if (text) params.set('q', text);
+	if (filter.owner !== 'all') params.set('owner', filter.owner);
+	if (filter.state !== 'all') params.set('state', filter.state);
+	if (filter.market !== 'all') params.set('market', filter.market);
+	const search = params.toString();
+	return search ? `?${search}` : '';
+}
+
+export function isFiltered(filter: FleetFilter): boolean {
+	return fleetFilterSearch(filter) !== '';
+}
+
+function matchesMarket(node: FleetNode, market: MarketFilter): boolean {
+	if (market === 'all') return true;
+	if (market === 'taking') return node.on_market;
+	if (market === 'not-taking') return !node.on_market;
+	return node.status === market;
+}
+
+function matchesText(node: FleetNode, text: string): boolean {
+	if (!text) return true;
+	const needle = text.toLowerCase();
+	return [node.name, node.node_id, ownerAccount(node.owner) ?? ''].some((v) => v.toLowerCase().includes(needle));
+}
+
+export function filterNodes(nodes: FleetNode[], filter: FleetFilter): FleetNode[] {
+	const text = filter.text.trim().slice(0, FILTER_TEXT_MAX);
+	return nodes.filter(
+		(n) =>
+			(filter.owner === 'all' || n.owner.kind === filter.owner) &&
+			(filter.state === 'all' || n.state === filter.state) &&
+			matchesMarket(n, filter.market) &&
+			matchesText(n, text)
+	);
+}

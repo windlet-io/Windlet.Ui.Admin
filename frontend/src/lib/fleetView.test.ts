@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { applyAdminEvent, freshFleetLive, NODE_PROGRESS_TYPES } from './adminEvents';
 import type { FleetNode } from './apiTypes';
-import { cardMemoryBytes, elapsedSeconds, fleetTotals, groupDevices, knownWhileUp, lastSeen, nameOf, jobsNote, orderCounts, phaseLabel, waitingNote, readingsCaption, reportedAt, touchesFleet, touchesNode, NOT_KNOWN_WHILE_LOST, occupancy, marketLabel, marketNote, ownerAccount, ownerLabel, profileOf, seenAgo, sortNodes } from './fleetView';
-import { MIG_INSTANCES, MOCK_NODE_IDS, mockDevices, mockFleet, mockNode } from './mockFixtures';
+import { cardMemoryBytes, elapsedSeconds, fleetTotals, groupDevices, knownWhileUp, lastSeen, nameOf, jobsNote, orderCounts, phaseLabel, waitingNote, readingsCaption, reportedAt, touchesFleet, touchesNode, NOT_KNOWN_WHILE_LOST, occupancy, marketLabel, marketNote, ownerAccount, ownerLabel, profileOf, seenAgo, sortNodes, filterNodes, fleetFilterSearch, isFiltered, NO_FILTER, parseFleetFilter, FILTER_TEXT_MAX } from './fleetView';
+import { MIG_INSTANCES, MOCK_ACCOUNTS, MOCK_NODE_IDS, mockDevices, mockFleet, mockNode } from './mockFixtures';
 
 const NOW = Date.parse('2026-10-26T12:00:00Z');
 const fleet = () => mockFleet(NOW);
@@ -233,5 +233,60 @@ describe('jobsNote', () => {
 	it('says an ended job is left out only when the API says one is', () => {
 		expect(jobsNote({ jobs_truncated: true })).toBe('Showing every live job and the newest 200; older ended jobs are left out');
 		expect(jobsNote({ jobs_truncated: false })).toBeNull();
+	});
+});
+
+describe('filterNodes', () => {
+	const names = (nodes: FleetNode[]) => nodes.map((n) => n.name).sort();
+	const retired = (): FleetNode => ({ ...mockNode('enrolling', NOW), status: 'retired', on_market: false, holds_key: false });
+
+	it('keeps every node with no filter', () => {
+		expect(filterNodes(fleet(), NO_FILTER)).toHaveLength(fleet().length);
+	});
+
+	it("keeps the fleet's nodes or the hosted ones by owner", () => {
+		expect(names(filterNodes(fleet(), { ...NO_FILTER, owner: 'fleet' }))).toEqual(['fleet-5090-1', 'fleet-a100-1']);
+		expect(names(filterNodes(fleet(), { ...NO_FILTER, owner: 'hosted' }))).toEqual(['host-3090-2', 'host-4090-1']);
+	});
+
+	it('keeps the nodes in a state', () => {
+		expect(names(filterNodes(fleet(), { ...NO_FILTER, state: 'lost' }))).toEqual(['host-3090-2']);
+	});
+
+	it('keeps the nodes taking new orders, those taking none, or one market status', () => {
+		const nodes = [...fleet(), retired()];
+		expect(names(filterNodes(nodes, { ...NO_FILTER, market: 'taking' }))).toEqual(['fleet-a100-1', 'host-3090-2', 'host-4090-1']);
+		expect(names(filterNodes(nodes, { ...NO_FILTER, market: 'not-taking' }))).toEqual(['fleet-5090-1', 'fleet-a6000-2']);
+		expect(names(filterNodes(nodes, { ...NO_FILTER, market: 'retired' }))).toEqual(['fleet-a6000-2']);
+	});
+
+	it("finds a node by part of its name, its id or its host's account, in any case", () => {
+		expect(names(filterNodes(fleet(), { ...NO_FILTER, text: 'A100' }))).toEqual(['fleet-a100-1']);
+		expect(names(filterNodes(fleet(), { ...NO_FILTER, text: MOCK_NODE_IDS.rtx5090 }))).toEqual(['fleet-5090-1']);
+		expect(names(filterNodes(fleet(), { ...NO_FILTER, text: MOCK_ACCOUNTS.hostTwo }))).toEqual(['host-3090-2']);
+	});
+
+	it('keeps only the nodes every filter keeps', () => {
+		expect(names(filterNodes(fleet(), { text: 'host', owner: 'hosted', state: 'up', market: 'taking' }))).toEqual(['host-4090-1']);
+		expect(filterNodes(fleet(), { ...NO_FILTER, owner: 'fleet', state: 'lost' })).toEqual([]);
+	});
+});
+
+describe('the fleet filter in the address', () => {
+	it('reads back what it wrote', () => {
+		const filter = { text: 'a100', owner: 'fleet', state: 'up', market: 'retired' } as const;
+		expect(parseFleetFilter(new URLSearchParams(fleetFilterSearch(filter)))).toEqual(filter);
+	});
+
+	it('writes nothing for no filter', () => {
+		expect(fleetFilterSearch(NO_FILTER)).toBe('');
+		expect(isFiltered(NO_FILTER)).toBe(false);
+		expect(isFiltered({ ...NO_FILTER, text: '  ' })).toBe(false);
+		expect(isFiltered({ ...NO_FILTER, owner: 'hosted' })).toBe(true);
+	});
+
+	it('takes an unknown value as no filter and cuts long text', () => {
+		const filter = parseFleetFilter(new URLSearchParams({ owner: 'nobody', state: 'gone', market: 'sold', q: ` ${'x'.repeat(100)} ` }));
+		expect(filter).toEqual({ ...NO_FILTER, text: 'x'.repeat(FILTER_TEXT_MAX) });
 	});
 });

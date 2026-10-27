@@ -1,12 +1,15 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
+	import { goto } from '$app/navigation';
+	import { page } from '$app/state';
 	import type { FleetNodes } from '#lib/apiTypes.js';
 	import { foldFleet } from '#lib/adminEvents.js';
 	import EmptyState from '#lib/components/EmptyState.svelte';
+	import FleetFilters from '#lib/components/FleetFilters.svelte';
 	import FleetTable from '#lib/components/FleetTable.svelte';
 	import LoadState from '#lib/components/LoadState.svelte';
 	import StatTile from '#lib/components/StatTile.svelte';
-	import { fleetTotals, sortNodes, touchesFleet, waitingNote } from '#lib/fleetView.js';
+	import { filterNodes, fleetFilterSearch, fleetTotals, parseFleetFilter, sortNodes, touchesFleet, waitingNote, type FleetFilter } from '#lib/fleetView.js';
 	import { OwnResource } from '#lib/loader.svelte.js';
 	import { live } from '#lib/state/live.svelte.js';
 	import { rememberNodeNames } from '#lib/state/names.svelte.js';
@@ -19,16 +22,24 @@
 		return () => res.dispose();
 	});
 
-	const nodes = $derived(sortNodes(foldFleet(res.data?.nodes ?? [], live.fleet, res.readAt)));
+	let filter = $state<FleetFilter>(parseFleetFilter(page.url.searchParams));
+
+	$effect(() => {
+		const search = fleetFilterSearch(filter);
+		if (search !== page.url.search) void goto(`${page.url.pathname}${search}`, { shallow: true, replace: true });
+	});
+
+	const all = $derived(sortNodes(foldFleet(res.data?.nodes ?? [], live.fleet, res.readAt)));
+	const nodes = $derived(filterNodes(all, filter));
 	const totals = $derived(fleetTotals(nodes));
 
-	$effect(() => rememberNodeNames(nodes));
+	$effect(() => rememberNodeNames(all));
 </script>
 
 <LoadState loading={res.loading} anonymous={res.anonymous} error={res.error} onretry={() => res.load()} signInBody="The fleet is for the platform's admins." />
 
 {#if res.data}
-	{#if nodes.length === 0}
+	{#if all.length === 0}
 		<div class="panel">
 			<EmptyState title="No node on the platform" description="A node shows here once it is registered, then up or lost as Windlet hears from it." />
 		</div>
@@ -40,7 +51,14 @@
 			<StatTile label="Orders running" value={String(totals.running)} sub={waitingNote({ running: totals.running, waiting: totals.waiting }, 'on nodes that are up')} live={totals.running > 0} />
 		</div>
 		<div class="panel">
-			<FleetTable {nodes} />
+			<FleetFilters bind:filter shown={nodes.length} total={all.length} />
+		</div>
+		<div class="panel">
+			{#if nodes.length === 0}
+				<EmptyState title="No node matches these filters" description="Change a filter or clear them to see every node." />
+			{:else}
+				<FleetTable {nodes} />
+			{/if}
 		</div>
 	{/if}
 {/if}
