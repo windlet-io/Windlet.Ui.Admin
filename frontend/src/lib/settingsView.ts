@@ -1,0 +1,48 @@
+import type { PlatformSetting } from './apiTypes';
+import { formatBytes, formatNumber } from './format';
+
+export const GIB = 1024 ** 3;
+
+export const SET_WARNING = 'The value holds for every account from the moment it is set.';
+
+export function unitOf(setting: PlatformSetting): string {
+	return setting.unit === 'bytes' ? 'GiB' : '';
+}
+
+export function showValue(setting: PlatformSetting, value: number): string {
+	return setting.unit === 'bytes' ? formatBytes(value) : formatNumber(value, 0);
+}
+
+export function inputOf(setting: PlatformSetting): string {
+	return setting.unit === 'bytes' ? String(Math.round((setting.value / GIB) * 100) / 100) : String(setting.value);
+}
+
+export type Parsed = { value: number; error: null } | { value: null; error: string };
+
+export function parseInput(setting: PlatformSetting, text: string): Parsed {
+	const trimmed = text.trim();
+	if (!/^\d+(\.\d+)?$/.test(trimmed)) return { value: null, error: `Enter a number${setting.unit === 'bytes' ? ' of GiB' : ''}.` };
+	const value = setting.unit === 'bytes' ? Math.round(Number(trimmed) * GIB) : Number(trimmed);
+	if (!Number.isSafeInteger(value)) return { value: null, error: 'Enter a whole number.' };
+	if (value < setting.minimum || value > setting.maximum)
+		return { value: null, error: `Enter between ${showValue(setting, setting.minimum)} and ${showValue(setting, setting.maximum)}.` };
+	return { value, error: null };
+}
+
+export function provenance(setting: PlatformSetting, formatAt: (iso: string | null) => string): string {
+	if (setting.is_default || !setting.set_at) return 'The default: no administrator has set it.';
+	return `Set by ${setting.set_by_you ? 'you' : 'another administrator'}, ${formatAt(setting.set_at)}.`;
+}
+
+export interface SetOutcome {
+	error: string;
+	reread: boolean;
+	recheckSession: boolean;
+}
+
+export function outcomeOfSet(status: number, body: { error?: string; unconfirmed?: boolean } | null): SetOutcome {
+	if (status >= 200 && status < 300) return { error: '', reread: true, recheckSession: false };
+	if (status === 401) return { error: 'Sign in again to change a setting.', reread: false, recheckSession: true };
+	if (body?.unconfirmed) return { error: body.error ?? 'The change was sent and is not showing yet.', reread: true, recheckSession: false };
+	return { error: body?.error || 'The setting could not be changed. Try again in a moment.', reread: false, recheckSession: false };
+}

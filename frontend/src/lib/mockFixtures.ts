@@ -253,3 +253,16 @@ export function mockFleetNodeDetail(id: string, now: number): FleetNodeDetail | 
 	if (!key || !(MOCK_FLEET_NODES as string[]).includes(key)) return null;
 	return { node: mockNode(key, now), jobs: orderJobs(mockJobsOn(key, now)), jobs_truncated: false, key: mockNodeKey(key, now) };
 }
+
+export const MOCK_PLATFORM_SETTINGS = [
+	{
+		name: 'registry.quota_bytes',
+		label: 'Registry quota per account',
+		description: "What each account may keep in the platform's image registry, its images' layers counted once each. Not enforced yet: no push is refused for it.",
+		type: 'integer' as const,
+		unit: 'bytes' as const,
+		default: 50 * GIB,
+		minimum: GIB,
+		maximum: 10 * 1024 * GIB
+	}
+];

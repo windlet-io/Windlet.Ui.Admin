@@ -26,6 +26,13 @@ describe('parseAdminEvent', () => {
 		expect(parseAdminEvent(event('NodeRegistered', { node_id: MIG, node: 'n', owner: { kind: 'hosted', account: 'a' } }))).toMatchObject({ owner: { kind: 'hosted', account: 'a' } });
 	});
 
+	it("reads a platform setting's change by its name, and lays nothing of it over the fleet", () => {
+		expect(parseAdminEvent(event('PlatformSettingSet', { name: 'registry.quota_bytes', value: '107374182400', set_by: 'a' }))).toMatchObject({ type: 'PlatformSettingSet', name: 'registry.quota_bytes' });
+		expect(parseAdminEvent(event('PlatformSettingSet', { value: '1' }))).toBeNull();
+		const rows = [mockNode('mig', NOW)];
+		expect(foldFleet(rows, feed(event('PlatformSettingSet', { name: 'registry.quota_bytes' })), 0)).toEqual(rows);
+	});
+
 	it('takes the order from the correlation id when the data does not name it', () => {
 		const e = { ...event('JobStarted', { account: 'a', node_id: MIG }), correlationid: 'o-7' };
 		expect(parseAdminEvent(e)).toMatchObject({ order: 'o-7' });

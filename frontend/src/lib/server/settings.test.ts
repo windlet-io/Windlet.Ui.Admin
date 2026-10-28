@@ -1,0 +1,152 @@
+import type { RequestEvent } from '@sveltejs/kit';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { forgetMockSettings } from './mockData';
+import { readSettings, SET_UNCONFIRMED, setSetting } from './settings';
+import { forgetSurfaces } from './surface';
+import { answer, asFetch, servingApi } from './testApi';
+
+const env = vi.hoisted(() => ({ MOCK_MODE: '', WINDLET_API_URL: '' }));
+
+vi.mock('$app/env/private', () => ({
+	get MOCK_MODE() {
+		return env.MOCK_MODE;
+	},
+	get WINDLET_API_URL() {
+		return env.WINDLET_API_URL;
+	},
+	HANKO_API_URL: ''
+}));
+
+const API = 'http://localhost:5180';
+const DOOR = `${API}/api/best/tenants/platform-001`;
+const SETTINGS = `${DOOR}/queries/get-platform-settings`;
+const COMMANDS = `${DOOR}/commands`;
+const GIB = 1024 ** 3;
+
+const QUOTA = {
+	name: 'registry.quota_bytes',
+	label: 'Registry quota per account',
+	description: 'What each account may keep in the registry.',
+	type: 'integer',
+	unit: 'bytes',
+	value: 100 * GIB,
+	default: 50 * GIB,
+	minimum: GIB,
+	maximum: 10240 * GIB,
+	is_default: false,
+	set_by: '00000000-0000-4000-8000-000000000002',
+	set_by_self: false,
+	set_at: '2026-10-28T10:00:00Z'
+};
+
+function eventFor(fetchFn: typeof fetch, init?: { method: string; body?: unknown }, isAuthenticated = true): RequestEvent {
+	const url = new URL('https://admin.windlet.example/settings');
+	const request = init ? new Request(url, { method: init.method, body: init.body === undefined ? undefined : JSON.stringify(init.body) }) : new Request(url);
+	return {
+		locals: { isAuthenticated, subject: 'mock-admin', userEmail: '' },
+		url,
+		fetch: fetchFn,
+		cookies: { get: () => 'jwt-1' },
+		request
+	} as unknown as RequestEvent;
+}
+
+const post = (fetchFn: typeof fetch, body: unknown, isAuthenticated = true) => eventFor(fetchFn, { method: 'POST', body }, isAuthenticated);
+
+afterEach(() => {
+	forgetSurfaces();
+	forgetMockSettings();
+	env.MOCK_MODE = '';
+	env.WINDLET_API_URL = '';
+	vi.restoreAllMocks();
+});
+
+describe('reading the settings', () => {
+	it('runs get-platform-settings under the session and never passes on who set a value, only whether it was the caller', async () => {
+		env.WINDLET_API_URL = API;
+		const fetchFn = servingApi(API, { [SETTINGS]: () => answer(200, { settings: [QUOTA] }) });
+		const res = await readSettings(eventFor(asFetch(fetchFn)));
+		expect(res.status).toBe(200);
+		const text = await res.text();
+		expect(JSON.parse(text)).toEqual({
+			settings: [
+				{
+					name: 'registry.quota_bytes',
+					label: 'Registry quota per account',
+					description: 'What each account may keep in the registry.',
+					unit: 'bytes',
+					value: 100 * GIB,
+					default: 50 * GIB,
+					minimum: GIB,
+					maximum: 10240 * GIB,
+					is_default: false,
+					set_by_you: false,
+					set_at: '2026-10-28T10:00:00Z'
+				}
+			]
+		});
+		expect(text).not.toContain(QUOTA.set_by);
+		const [, init] = fetchFn.mock.calls.find(([url]) => url === SETTINGS) as unknown as [string, RequestInit];
+		expect(new Headers(init.headers).get('Authorization')).toBe('Bearer jwt-1');
+	});
+
+	it('refuses an anonymous visitor before reaching the API', async () => {
+		env.WINDLET_API_URL = API;
+		const fetchFn = servingApi(API);
+		expect((await readSettings(eventFor(asFetch(fetchFn), undefined, false))).status).toBe(401);
+		expect(fetchFn).not.toHaveBeenCalled();
+	});
+});
+
+describe('setting a value', () => {
+	it('sends set-platform-setting with the name and the value as text, the administrator left to the API', async () => {
+		env.WINDLET_API_URL = API;
+		const fetchFn = servingApi(API, { [COMMANDS]: () => answer(201, { id: 'e-1', correlationId: 'platform-001' }) });
+		const res = await setSetting(post(asFetch(fetchFn), { name: 'registry.quota_bytes', value: String(100 * GIB) }));
+		expect(res.status).toBe(201);
+		const [, init] = fetchFn.mock.calls.find(([url]) => url === COMMANDS) as unknown as [string, RequestInit];
+		expect(new Headers(init.headers).get('Authorization')).toBe('Bearer jwt-1');
+		const sent = JSON.parse(init.body as string) as { type: string; dataschema: string; data: unknown };
+		expect(sent.type).toBe('SetPlatformSetting');
+		expect(sent.dataschema).toBe('set-platform-setting/1.0');
+		expect(sent.data).toEqual({ Name: 'registry.quota_bytes', Value: String(100 * GIB) });
+	});
+
+	it('refuses a name or a value it cannot send before reaching the API', async () => {
+		env.WINDLET_API_URL = API;
+		const fetchFn = servingApi(API);
+		for (const body of [null, {}, { name: 'Registry Quota', value: '1' }, { name: 'registry.quota_bytes', value: 5 }, { name: 'registry.quota_bytes', value: '-1' }, { name: 'registry.quota_bytes', value: '1e9' }]) {
+			expect((await setSetting(post(asFetch(fetchFn), body))).status).toBe(400);
+		}
+		expect((await setSetting(post(asFetch(fetchFn), { name: 'registry.quota_bytes', value: '1' }, false))).status).toBe(401);
+		expect(fetchFn).not.toHaveBeenCalled();
+	});
+
+	it("passes the API's own words on a refusal", async () => {
+		env.WINDLET_API_URL = API;
+		const fetchFn = servingApi(API, { [COMMANDS]: () => answer(400, { error: { code: 'INVALID_PAYLOAD', message: 'Value: between 1 GiB and 10 TiB.' } }) });
+		const res = await setSetting(post(asFetch(fetchFn), { name: 'registry.quota_bytes', value: '5' }));
+		expect(res.status).toBe(400);
+		expect(await res.json()).toEqual({ error: 'Value: between 1 GiB and 10 TiB.' });
+	});
+
+	it('says a set it could not confirm is to be read again', async () => {
+		env.WINDLET_API_URL = API;
+		const timedOut = servingApi(API, { [COMMANDS]: () => new Response('', { status: 504 }) });
+		expect(await (await setSetting(post(asFetch(timedOut), { name: 'registry.quota_bytes', value: '5' }))).json()).toEqual({ error: SET_UNCONFIRMED, unconfirmed: true });
+		const unsettled = servingApi(API, { [COMMANDS]: () => answer(503, { error: { code: 'UNAVAILABLE', message: 'Not showing yet.' } }) });
+		const res = await setSetting(post(asFetch(unsettled), { name: 'registry.quota_bytes', value: '5' }));
+		expect(res.status).toBe(503);
+		expect(await res.json()).toEqual({ error: 'Not showing yet.', unconfirmed: true });
+	});
+
+	it('sets the fixture in MOCK_MODE without the API, within its bounds, as the caller', async () => {
+		env.MOCK_MODE = 'true';
+		const fetchFn = vi.fn();
+		expect((await setSetting(post(fetchFn as unknown as typeof fetch, { name: 'registry.quota_bytes', value: '5' }))).status).toBe(400);
+		expect((await setSetting(post(fetchFn as unknown as typeof fetch, { name: 'registry.quota_bytes', value: String(100 * GIB) }))).status).toBe(201);
+		const read = (await (await readSettings(eventFor(fetchFn as unknown as typeof fetch))).json()) as { settings: { value: number; is_default: boolean; set_by_you: boolean }[] };
+		expect(read.settings[0]).toMatchObject({ value: 100 * GIB, is_default: false, set_by_you: true });
+		expect(fetchFn).not.toHaveBeenCalled();
+	});
+});

@@ -1,6 +1,6 @@
-import type { AdministratorEntry, Administrators, AdminRegistration, CommandAccepted, FleetNodeDetail, FleetNodes } from '#lib/apiTypes.js';
+import type { AdministratorEntry, Administrators, AdminRegistration, CommandAccepted, FleetNodeDetail, FleetNodes, PlatformSettingsAnswer } from '#lib/apiTypes.js';
 import { formatUserCode } from '#lib/activation.js';
-import { MOCK_AGENT_LABEL, MOCK_REGISTRATION_ID, MOCK_USER_CODE } from '#lib/mockFixtures.js';
+import { MOCK_AGENT_LABEL, MOCK_PLATFORM_SETTINGS, MOCK_REGISTRATION_ID, MOCK_USER_CODE } from '#lib/mockFixtures.js';
 import { mockFleetAt, mockFleetNodeAt } from './mockWorld';
 
 export { isMockMode } from './utils';
@@ -13,6 +13,7 @@ const REGISTRATION_TTL_MS = 15 * 60_000;
 
 let decided: 'approve' | 'deny' | null = null;
 let revoked = false;
+let settingsSet: Record<string, { value: number; by: string; at: string }> = {};
 
 const MOCK_SELF: AdministratorEntry = {
 	adminId: '00000000-0000-4000-8000-000000000001',
@@ -41,6 +42,28 @@ export function mockAdministrators(): Administrators {
 export function mockRevoke(): CommandAccepted {
 	revoked = true;
 	return { id: crypto.randomUUID(), correlationId: MOCK_SELF.adminId };
+}
+
+export function forgetMockSettings(): void {
+	settingsSet = {};
+}
+
+export function mockPlatformSettings(): PlatformSettingsAnswer {
+	return {
+		settings: MOCK_PLATFORM_SETTINGS.map((s) => {
+			const set = settingsSet[s.name];
+			return set
+				? { ...s, value: set.value, is_default: false, set_by: set.by, set_by_self: set.by === MOCK_USER.subject, set_at: set.at }
+				: { ...s, value: s.default, is_default: true, set_by: null, set_by_self: false, set_at: null };
+		})
+	};
+}
+
+export function mockSetPlatformSetting(name: string, value: number, by: string): CommandAccepted | null {
+	const setting = MOCK_PLATFORM_SETTINGS.find((s) => s.name === name);
+	if (!setting || value < setting.minimum || value > setting.maximum) return null;
+	settingsSet[name] = { value, by, at: new Date().toISOString() };
+	return { id: crypto.randomUUID(), correlationId: 'platform-001' };
 }
 
 export function forgetMockDecision(): void {

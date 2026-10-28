@@ -2,9 +2,13 @@ import { describe, expect, it } from 'vitest';
 import { backLinkOf, breadcrumbOf, isHomePage, nodeHref, NAV_ITEMS, userMenuLinks } from './navItems';
 
 describe('navigation', () => {
-	it('lists the admin space in one entry, lit on the fleet and on every node under it', () => {
-		expect(NAV_ITEMS.map((i) => i.label)).toEqual(['Fleet']);
-		const [fleet] = NAV_ITEMS;
+	it('lists the fleet, lit on the fleet and on every node under it, and the settings', () => {
+		expect(NAV_ITEMS.map((i) => i.label)).toEqual(['Fleet', 'Settings']);
+		const [fleet, settings] = NAV_ITEMS;
+		expect(settings?.isActive('/settings')).toBe(true);
+		expect(settings?.isActive('/settings/')).toBe(true);
+		expect(settings?.isActive('/settingsx')).toBe(false);
+		expect(settings?.isActive('/fleet')).toBe(false);
 		expect(fleet?.isActive('/fleet')).toBe(true);
 		expect(fleet?.isActive('/fleet/')).toBe(true);
 		expect(fleet?.isActive('/fleet/fleet-a100-1')).toBe(true);

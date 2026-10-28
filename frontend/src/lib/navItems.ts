@@ -1,6 +1,6 @@
 import type { SessionState } from './state/session.svelte';
 
-export type NavId = 'fleet';
+export type NavId = 'fleet' | 'settings';
 
 export interface NavItem {
 	id: NavId;
@@ -11,8 +11,12 @@ export interface NavItem {
 
 export const FLEET_HREF = '/fleet';
 export const PROFILE_HREF = '/profile';
+export const SETTINGS_HREF = '/settings';
 
-export const NAV_ITEMS: NavItem[] = [{ id: 'fleet', label: 'Fleet', href: FLEET_HREF, isActive: (p) => /^\/fleet(\/|$)/.test(p) }];
+export const NAV_ITEMS: NavItem[] = [
+	{ id: 'fleet', label: 'Fleet', href: FLEET_HREF, isActive: (p) => /^\/fleet(\/|$)/.test(p) },
+	{ id: 'settings', label: 'Settings', href: SETTINGS_HREF, isActive: (p) => /^\/settings\/?$/.test(p) }
+];
 
 export function nodeHref(node: string): string {
 	return `${FLEET_HREF}/${encodeURIComponent(node)}`;

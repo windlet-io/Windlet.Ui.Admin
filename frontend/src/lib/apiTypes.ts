@@ -139,3 +139,41 @@ export interface CommandAccepted {
 	id: string | null;
 	correlationId: string;
 }
+
+export interface PlatformSettingEntry {
+	name: string;
+	label: string;
+	description: string;
+	type: 'integer';
+	unit: 'bytes' | null;
+	value: number;
+	default: number;
+	minimum: number;
+	maximum: number;
+	is_default: boolean;
+	set_by: string | null;
+	set_by_self: boolean;
+	set_at: string | null;
+}
+
+export interface PlatformSettingsAnswer {
+	settings: PlatformSettingEntry[];
+}
+
+export interface PlatformSetting {
+	name: string;
+	label: string;
+	description: string;
+	unit: 'bytes' | null;
+	value: number;
+	default: number;
+	minimum: number;
+	maximum: number;
+	is_default: boolean;
+	set_by_you: boolean;
+	set_at: string | null;
+}
+
+export interface PlatformSettings {
+	settings: PlatformSetting[];
+}
