@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { PlatformSetting } from './apiTypes';
-import { GIB, inputOf, outcomeOfSet, parseInput, pendingValue, provenance, settled, showValue, without } from './settingsView';
+import { awaitedFrom, GIB, inputOf, outcomeOfSet, parseInput, pendingValue, provenance, settled, showValue, without } from './settingsView';
 
 const quota: PlatformSetting = {
 	name: 'registry.quota_bytes',
@@ -37,10 +37,12 @@ describe('a platform setting on the page', () => {
 		expect(pendingValue(quota, 'lots')).toBeNull();
 	});
 
-	it('settles a set it could not confirm once its value shows, and only then', () => {
-		const awaited = { [quota.name]: 60 * GIB };
+	it('settles a set it could not confirm once the setting changes, whoever changed it', () => {
+		const awaited = { [quota.name]: awaitedFrom(quota) };
 		expect(settled([quota], awaited)).toEqual([]);
-		expect(settled([{ ...quota, value: 60 * GIB }], awaited)).toEqual([quota.name]);
+		expect(settled([{ ...quota, value: 60 * GIB, set_at: '2026-10-28T10:00:00Z' }], awaited)).toEqual([quota.name]);
+		expect(settled([{ ...quota, value: 70 * GIB, set_at: '2026-10-28T10:01:00Z' }], awaited)).toEqual([quota.name]);
+		expect(settled([{ ...quota, set_at: '2026-10-28T10:02:00Z' }], awaited)).toEqual([quota.name]);
 		expect(settled([{ ...quota, value: 60 * GIB }], {})).toEqual([]);
 		expect(without({ [quota.name]: '60', other: '1' }, [quota.name])).toEqual({ other: '1' });
 	});

@@ -36,8 +36,22 @@ export function pendingValue(setting: PlatformSetting, draft: string | undefined
 	return value !== null && value !== setting.value ? value : null;
 }
 
-export function settled(settings: PlatformSetting[], awaited: Record<string, number>): string[] {
-	return settings.filter((s) => awaited[s.name] === s.value).map((s) => s.name);
+export interface Awaited {
+	value: number;
+	setAt: string | null;
+}
+
+export function awaitedFrom(setting: PlatformSetting): Awaited {
+	return { value: setting.value, setAt: setting.set_at };
+}
+
+export function settled(settings: PlatformSetting[], awaited: Record<string, Awaited>): string[] {
+	return settings
+		.filter((s) => {
+			const sent = awaited[s.name];
+			return sent !== undefined && (sent.value !== s.value || sent.setAt !== s.set_at);
+		})
+		.map((s) => s.name);
 }
 
 export function without<T>(record: Record<string, T>, names: string[]): Record<string, T> {

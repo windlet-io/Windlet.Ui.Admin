@@ -11,7 +11,7 @@
 	import { formatTime } from '#lib/format.js';
 	import { OwnResource } from '#lib/loader.svelte.js';
 	import { SETTINGS_HREF } from '#lib/navItems.js';
-	import { inputOf, outcomeOfSet, parseInput, pendingValue, provenance, SET_WARNING, settled, showValue, unitOf, without } from '#lib/settingsView.js';
+	import { type Awaited, awaitedFrom, inputOf, outcomeOfSet, parseInput, pendingValue, provenance, SET_WARNING, settled, showValue, unitOf, without } from '#lib/settingsView.js';
 	import { connectLive } from '#lib/state/live.svelte.js';
 	import { ensureUserLoaded, onSessionReturn, recheckSession, session } from '#lib/state/session.svelte.js';
 
@@ -21,7 +21,7 @@
 
 	let drafts = $state<Record<string, string>>({});
 	let errors = $state<Record<string, string>>({});
-	let awaited = $state<Record<string, number>>({});
+	let awaited = $state<Record<string, Awaited>>({});
 	let saving = $state('');
 	let asking = $state<{ setting: PlatformSetting; value: number } | null>(null);
 
@@ -50,6 +50,7 @@
 	function edit(setting: PlatformSetting, text: string) {
 		drafts = { ...drafts, [setting.name]: text };
 		errors = { ...errors, [setting.name]: '' };
+		awaited = without(awaited, [setting.name]);
 	}
 
 	async function send() {
@@ -69,7 +70,7 @@
 			const outcome = outcomeOfSet(answer.status, body);
 			if (outcome.recheckSession) void recheckSession();
 			errors = { ...errors, [setting.name]: outcome.error };
-			awaited = outcome.error && outcome.reread ? { ...awaited, [setting.name]: value } : without(awaited, [setting.name]);
+			awaited = outcome.error && outcome.reread ? { ...awaited, [setting.name]: awaitedFrom(setting) } : without(awaited, [setting.name]);
 			if (outcome.reread) {
 				await res.refresh();
 				if (!outcome.error) {
