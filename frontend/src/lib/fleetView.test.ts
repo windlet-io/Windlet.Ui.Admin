@@ -368,7 +368,7 @@ describe('deviceLabel', () => {
 		const devices = mockDevices('mig');
 		const instance = devices.find((d) => d.slicing === 'mig')!;
 		expect(deviceLabel(instance.id, devices)).toBe(`MIG ${profileOf(instance)}`);
-		const whole = mockDevices('rtx5090')[0];
+		const whole = mockDevices('rtx5090')[0]!;
 		expect(deviceLabel(whole.id, [whole])).toBe(whole.name);
 		expect(deviceLabel('GPU-461205f8-3c5c-6e9d-93c9-06512b890b38', [])).toBe('GPU-461205f8…');
 	});
