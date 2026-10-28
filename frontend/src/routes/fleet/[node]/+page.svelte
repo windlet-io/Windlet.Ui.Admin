@@ -11,7 +11,7 @@
 	import OwnerCell from '#lib/components/OwnerCell.svelte';
 	import StatTile from '#lib/components/StatTile.svelte';
 	import { formatDate, formatTime, shortBuild } from '#lib/format.js';
-	import { BUILD_NOT_REPORTED, jobsNote, knownWhileUp, lastSeen, marketLabel, marketNote, NODE_STATE_LABEL, NOT_KNOWN_WHILE_LOST, orderCounts, touchesNode, waitingNote } from '#lib/fleetView.js';
+	import { BUILD_NOT_REPORTED, jobsNote, knownWhileUp, lastSeen, marketLabel, marketNote, NODE_STATE_LABEL, NOT_KNOWN_WHILE_LOST, orderCounts, READINGS_EVERY_MS, touchesNode, waitingNote } from '#lib/fleetView.js';
 	import { OwnResource } from '#lib/loader.svelte.js';
 	import { clock } from '#lib/state/clock.svelte.js';
 	import { live } from '#lib/state/live.svelte.js';
@@ -19,6 +19,7 @@
 
 	const res = new OwnResource<FleetNodeDetail>();
 	res.rereadOnFacts((fact) => touchesNode(fact, page.params.node ?? ''));
+	res.rereadEvery(READINGS_EVERY_MS);
 
 	onMount(() => {
 		void res.load(undefined, (data) => rememberNodeNames([data.node]));

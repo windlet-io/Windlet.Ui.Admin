@@ -9,13 +9,14 @@
 	import FleetTable from '#lib/components/FleetTable.svelte';
 	import LoadState from '#lib/components/LoadState.svelte';
 	import StatTile from '#lib/components/StatTile.svelte';
-	import { filterNodes, fleetFilterSearch, fleetTotals, orderNodes, parseFleetFilter, parseFleetSort, touchesFleet, waitingNote, type FleetFilter, type FleetSort } from '#lib/fleetView.js';
+	import { filterNodes, fleetFilterSearch, fleetTotals, orderNodes, parseFleetFilter, parseFleetSort, READINGS_EVERY_MS, touchesFleet, waitingNote, type FleetFilter, type FleetSort } from '#lib/fleetView.js';
 	import { OwnResource } from '#lib/loader.svelte.js';
 	import { live } from '#lib/state/live.svelte.js';
 	import { rememberNodeNames } from '#lib/state/names.svelte.js';
 
 	const res = new OwnResource<FleetNodes>();
 	res.rereadOnFacts(touchesFleet);
+	res.rereadEvery(READINGS_EVERY_MS);
 
 	onMount(() => {
 		void res.load(undefined, (data) => rememberNodeNames(data.nodes));

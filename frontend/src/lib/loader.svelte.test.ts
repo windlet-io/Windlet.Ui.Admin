@@ -57,6 +57,24 @@ function ownFollowingFacts(touches: Parameters<InstanceType<typeof OwnResource<P
 	return res;
 }
 
+function ownRereadingEvery(ms: number): InstanceType<typeof OwnResource<Page>> {
+	let res!: InstanceType<typeof OwnResource<Page>>;
+	const stop = $effect.root(() => {
+		res = new OwnResource<Page>();
+		res.rereadEvery(ms);
+	});
+	roots.push(stop);
+	flushSync();
+	return res;
+}
+
+const tab = Object.assign(new EventTarget(), { hidden: false });
+
+function shown(visible: boolean): void {
+	tab.hidden = !visible;
+	tab.dispatchEvent(new Event('visibilitychange'));
+}
+
 let n = 0;
 function tell(type: string, data: Record<string, unknown>): void {
 	live.fleet = applyAdminEvent(live.fleet, { id: `e${++n}`, type, time: '2026-10-26T12:00:00Z', data });
@@ -85,6 +103,8 @@ beforeEach(() => {
 
 afterEach(() => {
 	for (const stop of roots.splice(0)) stop();
+	vi.useRealTimers();
+	vi.unstubAllGlobals();
 });
 
 describe('OwnResource', () => {
@@ -246,5 +266,55 @@ describe('OwnResource', () => {
 		await res.load();
 		await Promise.resolve();
 		expect(calls.fetchOwn).toEqual(['/fleet']);
+	});
+	describe('every so often', () => {
+		beforeEach(() => {
+			tab.hidden = false;
+			vi.stubGlobal('document', tab);
+			vi.useFakeTimers();
+		});
+
+		it('reads again every period while the page is shown, not while it is hidden, and at once when it is shown again', async () => {
+			const res = ownRereadingEvery(10_000);
+			answers.next = () => Promise.resolve({ n: 1 });
+			await res.load();
+			calls.fetchOwn.length = 0;
+			answers.next = () => Promise.resolve({ n: 2 });
+			await vi.advanceTimersByTimeAsync(9_999);
+			expect(calls.fetchOwn).toEqual([]);
+			await vi.advanceTimersByTimeAsync(1);
+			expect(calls.fetchOwn).toEqual(['/fleet']);
+			expect(res.data).toEqual({ n: 2 });
+			shown(false);
+			await vi.advanceTimersByTimeAsync(30_000);
+			expect(calls.fetchOwn).toEqual(['/fleet']);
+			answers.next = () => Promise.resolve({ n: 3 });
+			shown(true);
+			await vi.advanceTimersByTimeAsync(0);
+			expect(calls.fetchOwn).toEqual(['/fleet', '/fleet']);
+			expect(res.data).toEqual({ n: 3 });
+		});
+
+		it('does not read again for a page that never loaded', async () => {
+			const res = ownRereadingEvery(10_000);
+			answers.next = () => Promise.reject(new OwnFetchError(404, 'No such node.'));
+			await res.load();
+			await vi.advanceTimersByTimeAsync(30_000);
+			shown(true);
+			await vi.advanceTimersByTimeAsync(0);
+			expect(calls.fetchOwn).toEqual(['/fleet']);
+		});
+
+		it('stops once the page is left', async () => {
+			const res = ownRereadingEvery(10_000);
+			answers.next = () => Promise.resolve({ n: 1 });
+			await res.load();
+			calls.fetchOwn.length = 0;
+			for (const stop of roots.splice(0)) stop();
+			await vi.advanceTimersByTimeAsync(30_000);
+			shown(true);
+			await vi.advanceTimersByTimeAsync(0);
+			expect(calls.fetchOwn).toEqual([]);
+		});
 	});
 });

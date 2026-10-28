@@ -106,6 +106,8 @@ export function occupancy(devices: Device[]): Occupancy {
 
 export const JOBS_LIMIT = 200;
 
+export const READINGS_EVERY_MS = 10_000;
+
 export function jobsNote(detail: { jobs_truncated: boolean }): string | null {
 	return detail.jobs_truncated ? `Showing every live job and the newest ${JOBS_LIMIT}; older ended jobs are left out` : null;
 }
