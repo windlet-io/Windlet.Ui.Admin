@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { applyAdminEvent, foldFleet, freshFleetLive } from '#lib/adminEvents.js';
-import { MIG_INSTANCES, MOCK_NODE_IDS, MOCK_ORDERS } from '#lib/mockFixtures.js';
+import { MIG_INSTANCES, MOCK_BUILD, MOCK_NODE_IDS, MOCK_ORDERS } from '#lib/mockFixtures.js';
 import { buildTimeline } from '#lib/mockTimeline.js';
 import { mockFleetAt, mockFleetNodeAt } from './mockWorld';
 
@@ -68,11 +68,12 @@ describe('the mock fleet as the API would read it at a moment of the script', ()
 	});
 
 	it('shows a node that enrolled with its devices once it is up, and a page for it', () => {
-		expect(node(8, MOCK_NODE_IDS.enrolling)).toMatchObject({ state: 'registered', devices: [] });
+		expect(node(8, MOCK_NODE_IDS.enrolling)).toMatchObject({ state: 'registered', devices: [], build: null });
 		const up = node(13, MOCK_NODE_IDS.enrolling);
 		expect(up?.state).toBe('up');
 		expect(up?.devices.map((d) => d.name)).toContain('NVIDIA RTX A6000');
 		expect(up?.observed_at).not.toBeNull();
+		expect(up?.build).toBe(MOCK_BUILD);
 		expect(mockFleetNodeAt(MOCK_NODE_IDS.enrolling, T0, at(13))?.key?.label).toBe('fleet-a6000-2');
 		expect(mockFleetNodeAt(MOCK_NODE_IDS.enrolling, T0, at(0))).toBeNull();
 	});
@@ -80,7 +81,8 @@ describe('the mock fleet as the API would read it at a moment of the script', ()
 	it('has the hosted node lost with its order lost, and the other lost node still lost', () => {
 		expect(node(100, MOCK_NODE_IDS.rtx4090)).toMatchObject({ state: 'lost', orders: [] });
 		expect(mockFleetNodeAt(MOCK_NODE_IDS.rtx4090, T0, at(100))?.jobs.find((j) => j.order === MOCK_ORDERS.onHosted)).toMatchObject({ outcome: 'lost' });
-		expect(node(100, MOCK_NODE_IDS.rtx3090)?.state).toBe('lost');
+		expect(node(100, MOCK_NODE_IDS.rtx3090)).toMatchObject({ state: 'lost', build: null });
+		expect(node(0, MOCK_NODE_IDS.mig)?.build).toBe(MOCK_BUILD);
 	});
 
 	it('serves each node page with a truncation flag that is false, the fixtures having a few jobs', () => {

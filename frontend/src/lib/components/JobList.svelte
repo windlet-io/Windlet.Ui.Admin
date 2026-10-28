@@ -23,7 +23,7 @@
 			<dl class="meta">
 				<div><dt>Order</dt><dd class="mono" title={j.order}>{shortId(j.order)}</dd></div>
 				<div><dt>Account</dt><dd class="mono" title={j.account}>{shortId(j.account)}</dd></div>
-				<div><dt>Device</dt><dd class="mono" title={j.device ?? undefined}>{j.device ? deviceLabel(j.device, devices) : '—'}</dd></div>
+				<div><dt>Device</dt><dd class="mono" title={j.device ?? undefined}>{#if j.device}{deviceLabel(j.device, devices)}{#if deviceLabel(j.device, devices) !== shortId(j.device)}<span class="muted id">{shortId(j.device)}</span>{/if}{:else}—{/if}</dd></div>
 				<div><dt>Queued</dt><dd class="num">{formatTime(j.queued_at)}</dd></div>
 				<div><dt>Started</dt><dd class="num">{formatTime(j.started_at)}</dd></div>
 				<div><dt>Ended</dt><dd class="num">{formatTime(j.ended_at)}</dd></div>
@@ -104,9 +104,12 @@
 	dd {
 		margin: 0;
 		font-size: 0.8rem;
-		white-space: nowrap;
-		overflow: hidden;
-		text-overflow: ellipsis;
+		overflow-wrap: anywhere;
+	}
+
+	.id {
+		display: block;
+		font-size: 0.7rem;
 	}
 
 	.reason {
@@ -120,6 +123,12 @@
 	}
 
 	@media (min-width: 641px) {
+		.meta {
+			grid-template-columns: repeat(3, minmax(0, 1fr));
+		}
+	}
+
+	@media (min-width: 1024px) {
 		.meta {
 			grid-template-columns: repeat(6, minmax(0, 1fr));
 		}
