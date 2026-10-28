@@ -45,17 +45,40 @@ export function awaitedFrom(setting: PlatformSetting): Awaited {
 	return { value: setting.value, setAt: setting.set_at };
 }
 
-export function settled(settings: PlatformSetting[], awaited: Record<string, Awaited>): string[] {
-	return settings
+export function without<T>(record: Record<string, T>, names: string[]): Record<string, T> {
+	return Object.fromEntries(Object.entries(record).filter(([name]) => !names.includes(name)));
+}
+
+export interface Edits {
+	drafts: Record<string, string>;
+	errors: Record<string, string>;
+	awaited: Record<string, Awaited>;
+}
+
+export const NO_EDITS: Edits = { drafts: {}, errors: {}, awaited: {} };
+
+export function edited(edits: Edits, name: string, text: string): Edits {
+	return { drafts: { ...edits.drafts, [name]: text }, errors: without(edits.errors, [name]), awaited: without(edits.awaited, [name]) };
+}
+
+export function answered(edits: Edits, name: string, outcome: Pick<SetOutcome, 'error' | 'reread'>, sentFrom: Awaited): Edits {
+	if (!outcome.error) return { drafts: without(edits.drafts, [name]), errors: without(edits.errors, [name]), awaited: without(edits.awaited, [name]) };
+	return {
+		drafts: edits.drafts,
+		errors: { ...edits.errors, [name]: outcome.error },
+		awaited: outcome.reread ? { ...edits.awaited, [name]: sentFrom } : without(edits.awaited, [name])
+	};
+}
+
+export function settle(edits: Edits, settings: PlatformSetting[]): Edits {
+	const done = settings
 		.filter((s) => {
-			const sent = awaited[s.name];
+			const sent = edits.awaited[s.name];
 			return sent !== undefined && (sent.value !== s.value || sent.setAt !== s.set_at);
 		})
 		.map((s) => s.name);
-}
-
-export function without<T>(record: Record<string, T>, names: string[]): Record<string, T> {
-	return Object.fromEntries(Object.entries(record).filter(([name]) => !names.includes(name)));
+	if (done.length === 0) return edits;
+	return { drafts: without(edits.drafts, done), errors: without(edits.errors, done), awaited: without(edits.awaited, done) };
 }
 
 export function provenance(setting: PlatformSetting, formatAt: (iso: string | null) => string): string {

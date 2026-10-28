@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { PlatformSetting } from './apiTypes';
-import { awaitedFrom, GIB, inputOf, outcomeOfSet, parseInput, pendingValue, provenance, settled, showValue, without } from './settingsView';
+import { answered, awaitedFrom, edited, GIB, inputOf, NO_EDITS, outcomeOfSet, parseInput, pendingValue, provenance, settle, showValue } from './settingsView';
 
 const quota: PlatformSetting = {
 	name: 'registry.quota_bytes',
@@ -37,14 +37,34 @@ describe('a platform setting on the page', () => {
 		expect(pendingValue(quota, 'lots')).toBeNull();
 	});
 
-	it('settles a set it could not confirm once the setting changes, whoever changed it', () => {
-		const awaited = { [quota.name]: awaitedFrom(quota) };
-		expect(settled([quota], awaited)).toEqual([]);
-		expect(settled([{ ...quota, value: 60 * GIB, set_at: '2026-10-28T10:00:00Z' }], awaited)).toEqual([quota.name]);
-		expect(settled([{ ...quota, value: 70 * GIB, set_at: '2026-10-28T10:01:00Z' }], awaited)).toEqual([quota.name]);
-		expect(settled([{ ...quota, set_at: '2026-10-28T10:02:00Z' }], awaited)).toEqual([quota.name]);
-		expect(settled([{ ...quota, value: 60 * GIB }], {})).toEqual([]);
-		expect(without({ [quota.name]: '60', other: '1' }, [quota.name])).toEqual({ other: '1' });
+	describe('a draft and the answer to its set', () => {
+		const name = quota.name;
+		const typed = edited(NO_EDITS, name, '60');
+		const unconfirmed = answered(typed, name, { error: 'Not showing yet.', reread: true }, awaitedFrom(quota));
+
+		it('keeps the draft and the error of a refusal, and waits for nothing', () => {
+			expect(answered(typed, name, { error: 'Value must be between.', reread: false }, awaitedFrom(quota))).toEqual({
+				drafts: { [name]: '60' },
+				errors: { [name]: 'Value must be between.' },
+				awaited: {}
+			});
+		});
+
+		it('drops the draft and the error once a set is taken', () => {
+			expect(answered(unconfirmed, name, { error: '', reread: true }, awaitedFrom(quota))).toEqual(NO_EDITS);
+		});
+
+		it('settles a set it could not confirm once the setting changes, whoever changed it, and not before', () => {
+			expect(settle(unconfirmed, [quota])).toBe(unconfirmed);
+			expect(settle(unconfirmed, [{ ...quota, value: 60 * GIB, set_at: '2026-10-28T10:00:00Z' }])).toEqual(NO_EDITS);
+			expect(settle(unconfirmed, [{ ...quota, value: 70 * GIB, set_at: '2026-10-28T10:01:00Z' }])).toEqual(NO_EDITS);
+		});
+
+		it('lets an edit after an unconfirmed set stand when the setting then changes', () => {
+			const retyped = edited(unconfirmed, name, '70');
+			expect(retyped.errors).toEqual({});
+			expect(settle(retyped, [{ ...quota, value: 60 * GIB, set_at: '2026-10-28T10:00:00Z' }]).drafts).toEqual({ [name]: '70' });
+		});
 	});
 
 	it('reads what is typed as GiB, whole bytes, within the bounds', () => {

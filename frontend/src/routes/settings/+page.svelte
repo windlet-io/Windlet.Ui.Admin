@@ -11,7 +11,7 @@
 	import { formatTime } from '#lib/format.js';
 	import { OwnResource } from '#lib/loader.svelte.js';
 	import { SETTINGS_HREF } from '#lib/navItems.js';
-	import { type Awaited, awaitedFrom, inputOf, outcomeOfSet, parseInput, pendingValue, provenance, SET_WARNING, settled, showValue, unitOf, without } from '#lib/settingsView.js';
+	import { answered, awaitedFrom, edited, type Edits, inputOf, NO_EDITS, outcomeOfSet, parseInput, pendingValue, provenance, SET_WARNING, settle, showValue, unitOf } from '#lib/settingsView.js';
 	import { connectLive } from '#lib/state/live.svelte.js';
 	import { ensureUserLoaded, onSessionReturn, recheckSession, session } from '#lib/state/session.svelte.js';
 
@@ -19,22 +19,17 @@
 	res.rereadOnFacts((fact) => fact.type === 'PlatformSettingSet');
 	onSessionReturn(connectLive);
 
-	let drafts = $state<Record<string, string>>({});
-	let errors = $state<Record<string, string>>({});
-	let awaited = $state<Record<string, Awaited>>({});
+	let edits = $state<Edits>(NO_EDITS);
 	let saving = $state('');
 	let asking = $state<{ setting: PlatformSetting; value: number } | null>(null);
 
 	$effect(() => {
-		const done = settled(res.data?.settings ?? [], awaited);
-		if (done.length === 0) return;
-		awaited = without(awaited, done);
-		errors = without(errors, done);
-		drafts = without(drafts, done);
+		const next = settle(edits, res.data?.settings ?? []);
+		if (next !== edits) edits = next;
 	});
 
 	function draftOf(setting: PlatformSetting): string {
-		return drafts[setting.name] ?? inputOf(setting);
+		return edits.drafts[setting.name] ?? inputOf(setting);
 	}
 
 	function parsedOf(setting: PlatformSetting) {
@@ -43,14 +38,11 @@
 
 	function ask(setting: PlatformSetting, value: number | null) {
 		if (value === null || value === setting.value) return;
-		errors = { ...errors, [setting.name]: '' };
 		asking = { setting, value };
 	}
 
 	function edit(setting: PlatformSetting, text: string) {
-		drafts = { ...drafts, [setting.name]: text };
-		errors = { ...errors, [setting.name]: '' };
-		awaited = without(awaited, [setting.name]);
+		edits = edited(edits, setting.name, text);
 	}
 
 	async function send() {
@@ -59,6 +51,7 @@
 		if (!wanted || saving) return;
 		const { setting, value } = wanted;
 		saving = setting.name;
+		const sentFrom = awaitedFrom(res.data?.settings.find((s) => s.name === setting.name) ?? setting);
 		try {
 			const answer = await fetch(SETTINGS_HREF, {
 				method: 'POST',
@@ -69,18 +62,14 @@
 			const body = answer.ok ? null : ((await answer.json().catch(() => null)) as { error?: string; unconfirmed?: boolean } | null);
 			const outcome = outcomeOfSet(answer.status, body);
 			if (outcome.recheckSession) void recheckSession();
-			errors = { ...errors, [setting.name]: outcome.error };
-			awaited = outcome.error && outcome.reread ? { ...awaited, [setting.name]: awaitedFrom(setting) } : without(awaited, [setting.name]);
-			if (outcome.reread) {
-				await res.refresh();
-				if (!outcome.error) {
-					const { [setting.name]: _, ...rest } = drafts;
-					drafts = rest;
-					toast.success(`${setting.label}: ${showValue(setting, value)}`);
-				}
+			if (outcome.error) edits = answered(edits, setting.name, outcome, sentFrom);
+			if (outcome.reread) await res.refresh();
+			if (!outcome.error) {
+				edits = answered(edits, setting.name, outcome, sentFrom);
+				toast.success(`${setting.label}: ${showValue(setting, value)}`);
 			}
 		} catch {
-			errors = { ...errors, [setting.name]: 'The setting could not be changed. Try again in a moment.' };
+			edits = answered(edits, setting.name, { error: 'The setting could not be changed. Try again in a moment.', reread: false }, sentFrom);
 		} finally {
 			saving = '';
 		}
@@ -109,7 +98,7 @@
 				<p class="intro">What the platform allows every account. A change holds from the moment it is set, with no deploy.</p>
 				{#each res.data.settings as setting (setting.name)}
 					{@const parsed = parsedOf(setting)}
-					{@const pending = pendingValue(setting, drafts[setting.name])}
+					{@const pending = pendingValue(setting, edits.drafts[setting.name])}
 					<ContentCard title={setting.label} subtitle={setting.description}>
 						<div class="setting">
 							<div class="now">
@@ -151,7 +140,7 @@
 								Default {showValue(setting, setting.default)}; between {showValue(setting, setting.minimum)} and {showValue(setting, setting.maximum)}.
 							</p>
 							{#if parsed.error && draftOf(setting) !== inputOf(setting)}<p class="error" role="alert">{parsed.error}</p>{/if}
-							{#if errors[setting.name]}<p class="error" role="alert">{errors[setting.name]}</p>{/if}
+							{#if edits.errors[setting.name]}<p class="error" role="alert">{edits.errors[setting.name]}</p>{/if}
 						</div>
 					</ContentCard>
 				{/each}
