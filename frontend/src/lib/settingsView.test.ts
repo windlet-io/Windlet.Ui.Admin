@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { PlatformSetting } from './apiTypes';
-import { GIB, inputOf, outcomeOfSet, parseInput, pendingValue, provenance, shownError, showValue } from './settingsView';
+import { GIB, inputOf, outcomeOfSet, parseInput, pendingValue, provenance, settled, showValue, without } from './settingsView';
 
 const quota: PlatformSetting = {
 	name: 'registry.quota_bytes',
@@ -37,11 +37,12 @@ describe('a platform setting on the page', () => {
 		expect(pendingValue(quota, 'lots')).toBeNull();
 	});
 
-	it('drops an error once the value it waited for shows', () => {
-		expect(shownError('Not showing yet.', 60 * GIB, 50 * GIB)).toBe('Not showing yet.');
-		expect(shownError('Not showing yet.', 60 * GIB, 60 * GIB)).toBe('');
-		expect(shownError('Refused.', undefined, 50 * GIB)).toBe('Refused.');
-		expect(shownError('', undefined, 50 * GIB)).toBe('');
+	it('settles a set it could not confirm once its value shows, and only then', () => {
+		const awaited = { [quota.name]: 60 * GIB };
+		expect(settled([quota], awaited)).toEqual([]);
+		expect(settled([{ ...quota, value: 60 * GIB }], awaited)).toEqual([quota.name]);
+		expect(settled([{ ...quota, value: 60 * GIB }], {})).toEqual([]);
+		expect(without({ [quota.name]: '60', other: '1' }, [quota.name])).toEqual({ other: '1' });
 	});
 
 	it('reads what is typed as GiB, whole bytes, within the bounds', () => {

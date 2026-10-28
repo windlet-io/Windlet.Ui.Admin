@@ -11,7 +11,7 @@
 	import { formatTime } from '#lib/format.js';
 	import { OwnResource } from '#lib/loader.svelte.js';
 	import { SETTINGS_HREF } from '#lib/navItems.js';
-	import { inputOf, outcomeOfSet, parseInput, pendingValue, provenance, SET_WARNING, shownError, showValue, unitOf } from '#lib/settingsView.js';
+	import { inputOf, outcomeOfSet, parseInput, pendingValue, provenance, SET_WARNING, settled, showValue, unitOf, without } from '#lib/settingsView.js';
 	import { connectLive } from '#lib/state/live.svelte.js';
 	import { ensureUserLoaded, onSessionReturn, recheckSession, session } from '#lib/state/session.svelte.js';
 
@@ -24,6 +24,14 @@
 	let awaited = $state<Record<string, number>>({});
 	let saving = $state('');
 	let asking = $state<{ setting: PlatformSetting; value: number } | null>(null);
+
+	$effect(() => {
+		const done = settled(res.data?.settings ?? [], awaited);
+		if (done.length === 0) return;
+		awaited = without(awaited, done);
+		errors = without(errors, done);
+		drafts = without(drafts, done);
+	});
 
 	function draftOf(setting: PlatformSetting): string {
 		return drafts[setting.name] ?? inputOf(setting);
@@ -61,8 +69,7 @@
 			const outcome = outcomeOfSet(answer.status, body);
 			if (outcome.recheckSession) void recheckSession();
 			errors = { ...errors, [setting.name]: outcome.error };
-			const { [setting.name]: _awaited, ...others } = awaited;
-			awaited = outcome.error && outcome.reread ? { ...others, [setting.name]: value } : others;
+			awaited = outcome.error && outcome.reread ? { ...awaited, [setting.name]: value } : without(awaited, [setting.name]);
 			if (outcome.reread) {
 				await res.refresh();
 				if (!outcome.error) {
@@ -143,7 +150,7 @@
 								Default {showValue(setting, setting.default)}; between {showValue(setting, setting.minimum)} and {showValue(setting, setting.maximum)}.
 							</p>
 							{#if parsed.error && draftOf(setting) !== inputOf(setting)}<p class="error" role="alert">{parsed.error}</p>{/if}
-							{#if shownError(errors[setting.name], awaited[setting.name], setting.value)}<p class="error" role="alert">{errors[setting.name]}</p>{/if}
+							{#if errors[setting.name]}<p class="error" role="alert">{errors[setting.name]}</p>{/if}
 						</div>
 					</ContentCard>
 				{/each}

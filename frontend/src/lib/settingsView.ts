@@ -36,8 +36,12 @@ export function pendingValue(setting: PlatformSetting, draft: string | undefined
 	return value !== null && value !== setting.value ? value : null;
 }
 
-export function shownError(error: string | undefined, awaited: number | undefined, value: number): string {
-	return error && awaited !== value ? error : '';
+export function settled(settings: PlatformSetting[], awaited: Record<string, number>): string[] {
+	return settings.filter((s) => awaited[s.name] === s.value).map((s) => s.name);
+}
+
+export function without<T>(record: Record<string, T>, names: string[]): Record<string, T> {
+	return Object.fromEntries(Object.entries(record).filter(([name]) => !names.includes(name)));
 }
 
 export function provenance(setting: PlatformSetting, formatAt: (iso: string | null) => string): string {
