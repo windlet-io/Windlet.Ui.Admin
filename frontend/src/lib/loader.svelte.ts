@@ -18,6 +18,7 @@ export class OwnResource<T> {
 	private seenOpen: number | null = null;
 	private openedDuringLoad = false;
 	private generation = 0;
+	private failing = false;
 	private readonly reread = new Reread<{ of: number; at: number; data: T }>(
 		async () => {
 			const at = live.fleet.seq;
@@ -28,10 +29,14 @@ export class OwnResource<T> {
 			this.data = data;
 			this.readAt = at;
 			this.error = '';
+			this.failing = false;
 		},
 		(err) => {
 			if (err instanceof OwnFetchError && err.status === 401) void recheckSession();
-			else handlePromiseError(err, 'Could not refresh this page.');
+			else if (!this.failing) {
+				this.failing = true;
+				handlePromiseError(err, 'Could not refresh this page.');
+			}
 		}
 	);
 
@@ -100,6 +105,7 @@ export class OwnResource<T> {
 			onLoaded?.(data);
 			this.data = data;
 			this.readAt = at;
+			this.failing = false;
 		} catch (err) {
 			if (err instanceof OwnFetchError && err.status === 401) void recheckSession();
 			this.error =

@@ -295,6 +295,36 @@ describe('OwnResource', () => {
 			expect(res.data).toEqual({ n: 3 });
 		});
 
+		it('says once that the page could not be refreshed, keeps what it read, and says it again only after a read went through', async () => {
+			const res = ownRereadingEvery(10_000);
+			answers.next = () => Promise.resolve({ n: 1 });
+			await res.load();
+			answers.next = () => Promise.reject(new OwnFetchError(502, 'The Windlet API did not answer. Try again in a moment.'));
+			await vi.advanceTimersByTimeAsync(30_000);
+			shown(true);
+			await vi.advanceTimersByTimeAsync(0);
+			expect(calls.fetchOwn).toHaveLength(5);
+			expect(res.data).toEqual({ n: 1 });
+			expect(calls.toasted).toEqual(['Could not refresh this page. The Windlet API did not answer. Try again in a moment.']);
+			answers.next = () => Promise.resolve({ n: 2 });
+			await vi.advanceTimersByTimeAsync(10_000);
+			expect(res.data).toEqual({ n: 2 });
+			answers.next = () => Promise.reject(new OwnFetchError(502, 'The Windlet API did not answer. Try again in a moment.'));
+			await vi.advanceTimersByTimeAsync(20_000);
+			expect(calls.toasted).toHaveLength(2);
+		});
+
+		it('rechecks the session on every read refused with 401, without a toast', async () => {
+			const res = ownRereadingEvery(10_000);
+			answers.next = () => Promise.resolve({ n: 1 });
+			await res.load();
+			answers.next = () => Promise.reject(new OwnFetchError(401, 'Sign in to see this.'));
+			await vi.advanceTimersByTimeAsync(20_000);
+			expect(calls.recheck).toBe(2);
+			expect(calls.toasted).toEqual([]);
+			expect(res.data).toEqual({ n: 1 });
+		});
+
 		it('does not read again for a page that never loaded', async () => {
 			const res = ownRereadingEvery(10_000);
 			answers.next = () => Promise.reject(new OwnFetchError(404, 'No such node.'));
