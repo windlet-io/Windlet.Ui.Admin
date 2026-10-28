@@ -1,6 +1,6 @@
 <script lang="ts">
 	import type { FleetNode } from '#lib/apiTypes.js';
-	import { formatBytes, formatCompute } from '#lib/format.js';
+	import { formatBytes, formatCompute, formatNumber, shortId } from '#lib/format.js';
 	import { cardMemoryBytes, groupDevices, NOT_KNOWN_WHILE_LOST, profileOf, readingsCaption } from '#lib/fleetView.js';
 	import { clock } from '#lib/state/clock.svelte.js';
 
@@ -9,7 +9,7 @@
 	const cards = $derived(groupDevices(node.devices));
 	const caption = $derived(readingsCaption(node, clock.now));
 
-	const reading = (value: number | null, unit: string) => (value === null ? '—' : `${value}${unit}`);
+	const reading = (value: number | null, unit: string) => (value === null ? '—' : `${formatNumber(value, 1)}${unit}`);
 </script>
 
 <div class="cards">
@@ -36,7 +36,7 @@
 					<tbody>
 						{#each card.devices as d (d.id)}
 							<tr>
-								<td data-label={card.kind === 'mig' ? 'Instance' : 'Device'} class="mono">{card.kind === 'mig' ? profileOf(d) : d.id}{#if card.kind === 'mig'} <span class="muted id">{d.id}</span>{/if}</td>
+								<td data-label={card.kind === 'mig' ? 'Instance' : 'Device'} class="mono" title={d.id}>{card.kind === 'mig' ? profileOf(d) : shortId(d.id)}{#if card.kind === 'mig'} <span class="muted id">{shortId(d.id)}</span>{/if}</td>
 								<td data-label="Compute">{d.compute.map((c) => formatCompute(c)).join(', ')}</td>
 								<td data-label="Memory free / total" class="num right">{formatBytes(d.memory.free_bytes)} / {formatBytes(d.memory.total_bytes)}</td>
 								<td data-label="Util" class="num right">{reading(d.utilisation_pct, '%')}</td>

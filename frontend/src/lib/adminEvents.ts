@@ -160,7 +160,7 @@ export function foldFleet(rows: FleetNode[], live: FleetLive, since: number): Fl
 		if (fact.type === 'JobQueued' || fact.type === 'PlatformSettingSet') continue;
 		if (fact.type === 'NodeRegistered') {
 			if (!nodes.has(fact.node_id)) {
-				nodes.set(fact.node_id, { node_id: fact.node_id, name: fact.node, owner: fact.owner, status: null, on_market: true, holds_key: true, state: 'registered', driver: null, registered_at: fact.time, observed_at: null, devices: [], orders: [] });
+				nodes.set(fact.node_id, { node_id: fact.node_id, name: fact.node, owner: fact.owner, status: null, on_market: true, holds_key: true, state: 'registered', driver: null, build: null, registered_at: fact.time, observed_at: null, devices: [], orders: [] });
 			}
 			continue;
 		}

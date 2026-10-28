@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { FALLBACK_LOCALE, formatBytes, formatCompute, formatDate, formatDuration, formatLocale, formatNumber, formatTime } from './format';
+import { FALLBACK_LOCALE, formatBytes, formatCompute, formatDate, formatDuration, formatLocale, formatNumber, formatTime, imageParts, shortBuild, shortId } from './format';
 
 const GB = 'en-GB';
 
@@ -34,5 +34,27 @@ describe('figures', () => {
 		expect(formatTime(null)).toBe('—');
 		expect(formatDate(null)).toBe('—');
 		expect(formatDate('2026-10-25T14:02:17Z', GB)).toBe('25 Oct 2026');
+	});
+});
+
+describe('long names', () => {
+	it('shortens an id longer than 16 characters to its first eight, after a GPU or MIG prefix, and leaves a shorter one whole', () => {
+		expect(shortId('13f2b729-e266-41a7-a421-7f82fad609c9')).toBe('13f2b729…');
+		expect(shortId('GPU-461205f8-3c5c-6e9d-93c9-06512b890b38')).toBe('GPU-461205f8…');
+		expect(shortId('MIG-9a1b2c3d-0000-4000-8000-000000000001')).toBe('MIG-9a1b2c3d…');
+		expect(shortId('gpu-0')).toBe('gpu-0');
+		expect(shortId('acct-host-01')).toBe('acct-host-01');
+		expect(shortId('123456789')).toBe('123456789');
+	});
+
+	it('shows a build as its short sha', () => {
+		expect(shortBuild('464378d0123456789abcdef0123456789abcdef0')).toBe('464378d');
+	});
+
+	it('splits an image after each slash, so it wraps between its parts and loses nothing', () => {
+		const image = 'registry.windlet.io/a8a1eb85-5c30-49b4-a240-98856a5c56c6/registry-test:1';
+		expect(imageParts(image)).toEqual(['registry.windlet.io/', 'a8a1eb85-5c30-49b4-a240-98856a5c56c6/', 'registry-test:1']);
+		expect(imageParts(image).join('')).toBe(image);
+		expect(imageParts('busybox')).toEqual(['busybox']);
 	});
 });

@@ -45,3 +45,17 @@ export function formatCompute(c: { api: string; version?: string }, floor = fals
 	const api = c.api === 'cuda' ? 'CUDA' : c.api === 'rocm' ? 'ROCm' : c.api === 'cpu' ? 'CPU' : c.api;
 	return c.version ? `${api} ${c.version}${floor ? '+' : ''}` : api;
 }
+
+export function shortId(id: string, keep = 8): string {
+	const prefix = /^(GPU|MIG)-/.exec(id)?.[0] ?? '';
+	const rest = id.slice(prefix.length);
+	return rest.length > 16 ? `${prefix}${rest.slice(0, keep)}…` : id;
+}
+
+export function shortBuild(build: string): string {
+	return build.slice(0, 7);
+}
+
+export function imageParts(image: string): string[] {
+	return image.split(/(?<=\/)/);
+}

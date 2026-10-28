@@ -5,6 +5,8 @@ export const GIB = 1024 ** 3;
 
 export const MOCK_DRIVER = '580.95';
 
+export const MOCK_BUILD = '0123456789abcdef0123456789abcdef01234567';
+
 export const MOCK_USER_CODE = 'XKCD7946';
 export const MOCK_REGISTRATION_ID = '00000000-0000-4000-8000-0000000000b1';
 export const MOCK_AGENT_LABEL = 'Claude on a fake laptop';
@@ -174,15 +176,15 @@ export function mockNode(node: MockNodeKey, now: number): FleetNode {
 	const base = { node_id: MOCK_NODE_IDS[node], name: MOCK_NODE_NAMES[node], devices: node === 'enrolling' ? [] : mockDevices(node), orders: mockOrdersOn(node, now) };
 	switch (node) {
 		case 'mig':
-			return { ...base, owner: { kind: 'fleet' }, status: 'open', on_market: true, holds_key: true, state: 'up', driver: MOCK_DRIVER, registered_at: iso(now - 9 * 24 * 60 * MINUTE), observed_at: iso(now - 4000) };
+			return { ...base, owner: { kind: 'fleet' }, status: 'open', on_market: true, holds_key: true, state: 'up', driver: MOCK_DRIVER, build: MOCK_BUILD, registered_at: iso(now - 9 * 24 * 60 * MINUTE), observed_at: iso(now - 4000) };
 		case 'rtx5090':
-			return { ...base, owner: { kind: 'fleet' }, status: 'closed', on_market: false, holds_key: true, state: 'up', driver: MOCK_DRIVER, registered_at: iso(now - 6 * 24 * 60 * MINUTE), observed_at: iso(now - 2000) };
+			return { ...base, owner: { kind: 'fleet' }, status: 'closed', on_market: false, holds_key: true, state: 'up', driver: MOCK_DRIVER, build: MOCK_BUILD, registered_at: iso(now - 6 * 24 * 60 * MINUTE), observed_at: iso(now - 2000) };
 		case 'rtx4090':
-			return { ...base, owner: { kind: 'hosted', account: MOCK_ACCOUNTS.hostOne }, status: null, on_market: true, holds_key: true, state: 'up', driver: MOCK_DRIVER, registered_at: iso(now - 3 * 24 * 60 * MINUTE), observed_at: iso(now - 3000) };
+			return { ...base, owner: { kind: 'hosted', account: MOCK_ACCOUNTS.hostOne }, status: null, on_market: true, holds_key: true, state: 'up', driver: MOCK_DRIVER, build: MOCK_BUILD, registered_at: iso(now - 3 * 24 * 60 * MINUTE), observed_at: iso(now - 3000) };
 		case 'rtx3090':
-			return { ...base, owner: { kind: 'hosted', account: MOCK_ACCOUNTS.hostTwo }, status: null, on_market: true, holds_key: true, state: 'lost', driver: MOCK_DRIVER, registered_at: iso(now - 12 * 24 * 60 * MINUTE), observed_at: iso(now - 20 * MINUTE) };
+			return { ...base, owner: { kind: 'hosted', account: MOCK_ACCOUNTS.hostTwo }, status: null, on_market: true, holds_key: true, state: 'lost', driver: MOCK_DRIVER, build: null, registered_at: iso(now - 12 * 24 * 60 * MINUTE), observed_at: iso(now - 20 * MINUTE) };
 		case 'enrolling':
-			return { ...base, owner: { kind: 'fleet' }, status: 'onboarding', on_market: false, holds_key: false, state: 'registered', driver: null, registered_at: iso(now - MINUTE), observed_at: null };
+			return { ...base, owner: { kind: 'fleet' }, status: 'onboarding', on_market: false, holds_key: false, state: 'registered', driver: null, build: null, registered_at: iso(now - MINUTE), observed_at: null };
 	}
 }
 

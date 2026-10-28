@@ -7,13 +7,14 @@
 		sub?: string;
 		href?: string;
 		live?: boolean;
+		title?: string;
 		extra?: Snippet;
 	}
 
-	let { label, value, sub = '', href, live = false, extra }: Props = $props();
+	let { label, value, sub = '', href, live = false, title, extra }: Props = $props();
 </script>
 
-<svelte:element this={href ? 'a' : 'div'} class="tile" {href}>
+<svelte:element this={href ? 'a' : 'div'} class="tile" {href} {title}>
 	<span class="label">
 		{#if live}<span class="status-dot success live" aria-hidden="true"></span>{/if}
 		{label}

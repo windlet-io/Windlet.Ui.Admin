@@ -1,6 +1,7 @@
 <script lang="ts">
 	import type { FleetNode } from '#lib/apiTypes.js';
-	import { DEFAULT_SORT, knownWhileUp, lastSeen, marketLabel, marketNote, nextSort, NOT_KNOWN_WHILE_LOST, phaseLabel, SORT_KEYS, SORT_LABEL, type FleetSort, type SortKey } from '#lib/fleetView.js';
+	import { shortBuild, shortId } from '#lib/format.js';
+	import { BUILD_NOT_REPORTED, DEFAULT_SORT, knownWhileUp, lastSeen, marketLabel, marketNote, nextSort, NOT_KNOWN_WHILE_LOST, phaseLabel, SORT_KEYS, SORT_LABEL, type FleetSort, type SortKey } from '#lib/fleetView.js';
 	import { nodeHref } from '#lib/navItems.js';
 	import { clock } from '#lib/state/clock.svelte.js';
 	import DeviceSummary from './DeviceSummary.svelte';
@@ -33,7 +34,7 @@
 			{#each nodes as node (node.node_id)}
 				{@const known = knownWhileUp(node)}
 				<tr>
-					<td data-label="Node"><a class="mono name" href={nodeHref(node.node_id)}>{node.name}</a></td>
+					<td data-label="Node"><a class="mono name" href={nodeHref(node.node_id)}>{node.name}</a><span class="build mono muted" title={node.build ?? undefined}>{node.build ? `build ${shortBuild(node.build)}` : BUILD_NOT_REPORTED}</span></td>
 					<td data-label="Owner"><OwnerCell owner={node.owner} /></td>
 					<td data-label="State"><StateChip state={node.state} /></td>
 					<td data-label="Market" title={marketNote(node)}>{marketLabel(node)}</td>
@@ -48,7 +49,7 @@
 						{:else}
 							<ul class="orders">
 								{#each known.orders as order (order.order)}
-									<li><span class="mono">{order.order}</span> <span class="muted">{order.size ?? ''} · {phaseLabel(order.phase)}</span></li>
+									<li><span class="mono" title={order.order}>{shortId(order.order)}</span> <span class="muted">{order.size ?? ''} · {phaseLabel(order.phase)}</span></li>
 								{/each}
 							</ul>
 						{/if}
@@ -97,6 +98,11 @@
 
 	.name {
 		font-weight: 600;
+	}
+
+	.build {
+		display: block;
+		font-size: 0.72rem;
 	}
 
 	.orders {

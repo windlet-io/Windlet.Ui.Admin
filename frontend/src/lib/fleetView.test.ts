@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { applyAdminEvent, freshFleetLive, NODE_PROGRESS_TYPES } from './adminEvents';
 import type { FleetNode } from './apiTypes';
-import { cardMemoryBytes, elapsedSeconds, fleetTotals, groupDevices, knownWhileUp, lastSeen, nameOf, jobsNote, orderCounts, phaseLabel, waitingNote, readingsCaption, reportedAt, touchesFleet, touchesNode, NOT_KNOWN_WHILE_LOST, occupancy, marketLabel, marketNote, ownerAccount, ownerLabel, profileOf, seenAgo, sortNodes, filterNodes, fleetFilterSearch, isFiltered, NO_FILTER, parseFleetFilter, FILTER_TEXT_MAX, DEFAULT_SORT, nextSort, orderNodes, parseFleetSort } from './fleetView';
+import { cardMemoryBytes, deviceLabel, elapsedSeconds, fleetTotals, groupDevices, knownWhileUp, lastSeen, nameOf, jobsNote, orderCounts, phaseLabel, waitingNote, readingsCaption, reportedAt, touchesFleet, touchesNode, NOT_KNOWN_WHILE_LOST, occupancy, marketLabel, marketNote, ownerAccount, ownerLabel, profileOf, seenAgo, sortNodes, filterNodes, fleetFilterSearch, isFiltered, NO_FILTER, parseFleetFilter, FILTER_TEXT_MAX, DEFAULT_SORT, nextSort, orderNodes, parseFleetSort } from './fleetView';
 import { MIG_INSTANCES, MOCK_ACCOUNTS, MOCK_NODE_IDS, mockDevices, mockFleet, mockNode } from './mockFixtures';
 
 const NOW = Date.parse('2026-10-26T12:00:00Z');
@@ -360,5 +360,16 @@ describe('the fleet order in the address', () => {
 
 	it("takes an unknown column as the fleet's own order", () => {
 		expect(parseFleetSort(new URLSearchParams({ sort: 'price', dir: 'desc' }))).toEqual(DEFAULT_SORT);
+	});
+});
+
+describe('deviceLabel', () => {
+	it("names a job's device as the node reports it: a whole card by its name, a MIG instance by its profile, one the node no longer reports by its short id", () => {
+		const devices = mockDevices('mig');
+		const instance = devices.find((d) => d.slicing === 'mig')!;
+		expect(deviceLabel(instance.id, devices)).toBe(`MIG ${profileOf(instance)}`);
+		const whole = mockDevices('rtx5090')[0];
+		expect(deviceLabel(whole.id, [whole])).toBe(whole.name);
+		expect(deviceLabel('GPU-461205f8-3c5c-6e9d-93c9-06512b890b38', [])).toBe('GPU-461205f8…');
 	});
 });

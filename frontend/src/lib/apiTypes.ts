@@ -53,6 +53,7 @@ export interface FleetNode {
 	holds_key: boolean;
 	state: NodeState;
 	driver: string | null;
+	build: string | null;
 	registered_at: string;
 	observed_at: string | null;
 	devices: Device[];

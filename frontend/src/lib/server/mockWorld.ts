@@ -1,6 +1,6 @@
 import { applyAdminEvent, freshFleetLive, foldFleet, foldJobs, NODE_LOST_REASON, type FleetLive } from '#lib/adminEvents.js';
 import type { Device, FleetNode, FleetNodeDetail, FleetNodes } from '#lib/apiTypes.js';
-import { MOCK_NODE_IDS, mockDevices, mockFleet, mockFleetNodeDetail, reportedAs, type MockNodeKey } from '#lib/mockFixtures.js';
+import { MOCK_BUILD, MOCK_NODE_IDS, mockDevices, mockFleet, mockFleetNodeDetail, reportedAs, type MockNodeKey } from '#lib/mockFixtures.js';
 import { buildTimeline } from '#lib/mockTimeline.js';
 
 export const MOCK_T0 = Date.now();
@@ -45,6 +45,7 @@ function settled(node: FleetNode, base: FleetNode | undefined, live: FleetLive, 
 		...node,
 		devices: reported(node, base, devices, live),
 		driver: node.driver ?? (arrived ? '580.95' : null),
+		build: node.build ?? (arrived ? MOCK_BUILD : null),
 		observed_at: node.observed_at ?? (arrived ? new Date(now).toISOString() : null)
 	};
 }

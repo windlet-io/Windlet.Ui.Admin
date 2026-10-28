@@ -1,6 +1,6 @@
 import { NODE_PROGRESS_TYPES, type AdminFact } from './adminEvents';
 import type { Device, FleetNode, FleetOrder, FleetOwner, JobPhase, NodeState, NodeStatus } from './apiTypes';
-import { formatLocale } from './format';
+import { formatLocale, shortId } from './format';
 
 export const NODE_STATE_LABEL: Record<NodeState, string> = {
 	registered: 'Registered',
@@ -111,6 +111,8 @@ export function jobsNote(detail: { jobs_truncated: boolean }): string | null {
 }
 
 export const NOT_KNOWN_WHILE_LOST = 'not known while the node is lost';
+
+export const BUILD_NOT_REPORTED = 'no build reported';
 
 export interface KnownWhileUp {
 	occupancy: Occupancy;
@@ -377,4 +379,10 @@ export function orderNodes(nodes: FleetNode[], sort: FleetSort): FleetNode[] {
 		.map((node, i) => ({ node, i, values: sortValues(node, key) }))
 		.sort((a, b) => sign * compareValues(a.values, b.values) || a.i - b.i)
 		.map((r) => r.node);
+}
+
+export function deviceLabel(id: string, devices: Device[]): string {
+	const device = devices.find((d) => d.id === id);
+	if (!device) return shortId(id);
+	return device.slicing === 'mig' ? `MIG ${profileOf(device)}` : device.name;
 }
