@@ -11,7 +11,7 @@
 	import { formatTime } from '#lib/format.js';
 	import { OwnResource } from '#lib/loader.svelte.js';
 	import { SETTINGS_HREF } from '#lib/navItems.js';
-	import { inputOf, outcomeOfSet, parseInput, provenance, SET_WARNING, showValue, unitOf } from '#lib/settingsView.js';
+	import { inputOf, outcomeOfSet, parseInput, pendingValue, provenance, SET_WARNING, shownError, showValue, unitOf } from '#lib/settingsView.js';
 	import { connectLive } from '#lib/state/live.svelte.js';
 	import { ensureUserLoaded, onSessionReturn, recheckSession, session } from '#lib/state/session.svelte.js';
 
@@ -21,6 +21,7 @@
 
 	let drafts = $state<Record<string, string>>({});
 	let errors = $state<Record<string, string>>({});
+	let awaited = $state<Record<string, number>>({});
 	let saving = $state('');
 	let asking = $state<{ setting: PlatformSetting; value: number } | null>(null);
 
@@ -36,6 +37,11 @@
 		if (value === null || value === setting.value) return;
 		errors = { ...errors, [setting.name]: '' };
 		asking = { setting, value };
+	}
+
+	function edit(setting: PlatformSetting, text: string) {
+		drafts = { ...drafts, [setting.name]: text };
+		errors = { ...errors, [setting.name]: '' };
 	}
 
 	async function send() {
@@ -55,6 +61,8 @@
 			const outcome = outcomeOfSet(answer.status, body);
 			if (outcome.recheckSession) void recheckSession();
 			errors = { ...errors, [setting.name]: outcome.error };
+			const { [setting.name]: _awaited, ...others } = awaited;
+			awaited = outcome.error && outcome.reread ? { ...others, [setting.name]: value } : others;
 			if (outcome.reread) {
 				await res.refresh();
 				if (!outcome.error) {
@@ -93,7 +101,7 @@
 				<p class="intro">What the platform allows every account. A change holds from the moment it is set, with no deploy.</p>
 				{#each res.data.settings as setting (setting.name)}
 					{@const parsed = parsedOf(setting)}
-					{@const changed = parsed.value !== null && parsed.value !== setting.value}
+					{@const pending = pendingValue(setting, drafts[setting.name])}
 					<ContentCard title={setting.label} subtitle={setting.description}>
 						<div class="setting">
 							<div class="now">
@@ -105,7 +113,7 @@
 								class="edit"
 								onsubmit={(e) => {
 									e.preventDefault();
-									ask(setting, parsed.value);
+									ask(setting, pending);
 								}}
 							>
 								<label class="field">
@@ -119,13 +127,13 @@
 											aria-invalid={parsed.error ? 'true' : undefined}
 											aria-describedby={`${setting.name}-bounds`}
 											disabled={saving === setting.name}
-											oninput={(e) => (drafts = { ...drafts, [setting.name]: e.currentTarget.value })}
+											oninput={(e) => edit(setting, e.currentTarget.value)}
 										/>
 										{#if unitOf(setting)}<span class="unit">{unitOf(setting)}</span>{/if}
 									</span>
 								</label>
 								<div class="actions">
-									<button class="btn-primary" type="submit" disabled={!changed || saving === setting.name}>{saving === setting.name ? 'Saving…' : 'Save'}</button>
+									<button class="btn-primary" type="submit" disabled={pending === null || saving === setting.name}>{saving === setting.name ? 'Saving…' : 'Save'}</button>
 									{#if !setting.is_default && setting.value !== setting.default}
 										<button class="btn-secondary" type="button" disabled={saving === setting.name} onclick={() => ask(setting, setting.default)}>Use default</button>
 									{/if}
@@ -135,7 +143,7 @@
 								Default {showValue(setting, setting.default)}; between {showValue(setting, setting.minimum)} and {showValue(setting, setting.maximum)}.
 							</p>
 							{#if parsed.error && draftOf(setting) !== inputOf(setting)}<p class="error" role="alert">{parsed.error}</p>{/if}
-							{#if errors[setting.name]}<p class="error" role="alert">{errors[setting.name]}</p>{/if}
+							{#if shownError(errors[setting.name], awaited[setting.name], setting.value)}<p class="error" role="alert">{errors[setting.name]}</p>{/if}
 						</div>
 					</ContentCard>
 				{/each}

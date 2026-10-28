@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { PlatformSetting } from './apiTypes';
-import { GIB, inputOf, outcomeOfSet, parseInput, provenance, showValue } from './settingsView';
+import { GIB, inputOf, outcomeOfSet, parseInput, pendingValue, provenance, shownError, showValue } from './settingsView';
 
 const quota: PlatformSetting = {
 	name: 'registry.quota_bytes',
@@ -21,6 +21,27 @@ describe('a platform setting on the page', () => {
 		expect(showValue(quota, quota.value)).toBe('50 GiB');
 		expect(inputOf(quota)).toBe('50');
 		expect(inputOf({ ...quota, value: 1.5 * GIB })).toBe('1.5');
+	});
+
+	it('shows a value off the whole GiB with its bytes, never rounded away', () => {
+		expect(showValue(quota, 10 * 1024 * GIB)).toBe('10,240 GiB');
+		expect(showValue(quota, GIB + 1)).toBe('1 GiB (1,073,741,825 bytes)');
+	});
+
+	it('has nothing to save until the field is edited to another value', () => {
+		const odd = { ...quota, value: GIB + 1, is_default: false };
+		expect(pendingValue(odd, undefined)).toBeNull();
+		expect(pendingValue(odd, inputOf(odd))).toBe(GIB);
+		expect(pendingValue(quota, '50')).toBeNull();
+		expect(pendingValue(quota, '60')).toBe(60 * GIB);
+		expect(pendingValue(quota, 'lots')).toBeNull();
+	});
+
+	it('drops an error once the value it waited for shows', () => {
+		expect(shownError('Not showing yet.', 60 * GIB, 50 * GIB)).toBe('Not showing yet.');
+		expect(shownError('Not showing yet.', 60 * GIB, 60 * GIB)).toBe('');
+		expect(shownError('Refused.', undefined, 50 * GIB)).toBe('Refused.');
+		expect(shownError('', undefined, 50 * GIB)).toBe('');
 	});
 
 	it('reads what is typed as GiB, whole bytes, within the bounds', () => {

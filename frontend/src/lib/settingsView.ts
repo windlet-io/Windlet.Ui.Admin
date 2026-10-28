@@ -10,7 +10,8 @@ export function unitOf(setting: PlatformSetting): string {
 }
 
 export function showValue(setting: PlatformSetting, value: number): string {
-	return setting.unit === 'bytes' ? formatBytes(value) : formatNumber(value, 0);
+	if (setting.unit !== 'bytes') return formatNumber(value, 0);
+	return value % GIB === 0 ? `${formatNumber(value / GIB, 0)} GiB` : `${formatBytes(value)} (${formatNumber(value, 0)} bytes)`;
 }
 
 export function inputOf(setting: PlatformSetting): string {
@@ -27,6 +28,16 @@ export function parseInput(setting: PlatformSetting, text: string): Parsed {
 	if (value < setting.minimum || value > setting.maximum)
 		return { value: null, error: `Enter between ${showValue(setting, setting.minimum)} and ${showValue(setting, setting.maximum)}.` };
 	return { value, error: null };
+}
+
+export function pendingValue(setting: PlatformSetting, draft: string | undefined): number | null {
+	if (draft === undefined) return null;
+	const { value } = parseInput(setting, draft);
+	return value !== null && value !== setting.value ? value : null;
+}
+
+export function shownError(error: string | undefined, awaited: number | undefined, value: number): string {
+	return error && awaited !== value ? error : '';
 }
 
 export function provenance(setting: PlatformSetting, formatAt: (iso: string | null) => string): string {
