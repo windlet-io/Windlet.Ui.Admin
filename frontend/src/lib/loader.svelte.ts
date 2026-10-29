@@ -66,20 +66,6 @@ export class OwnResource<T> {
 		});
 	}
 
-	rereadEvery(ms: number): void {
-		$effect(() => {
-			const tick = () => {
-				if (!document.hidden && this.data !== null) void this.refresh();
-			};
-			const timer = setInterval(tick, ms);
-			document.addEventListener('visibilitychange', tick);
-			return () => {
-				clearInterval(timer);
-				document.removeEventListener('visibilitychange', tick);
-			};
-		});
-	}
-
 	private reopened(opened: number): void {
 		if (this.seenOpen === null || opened <= this.seenOpen) return;
 		this.seenOpen = opened;

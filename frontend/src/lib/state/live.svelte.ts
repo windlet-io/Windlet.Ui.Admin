@@ -1,6 +1,6 @@
 import type { CloudEventEnvelope } from '#lib/apiTypes.js';
-import { applyAdminEvent, freshFleetLive, type FleetLive } from '#lib/adminEvents.js';
-import { createSseParser, toEnvelope } from '#lib/sse.js';
+import { applyAdminEvent, freshFleetLive, READINGS_TYPE, readingsOf, type FleetLive, type NodeReadings } from '#lib/adminEvents.js';
+import { createSseParser, toEnvelope, toTelemetry, type Telemetry } from '#lib/sse.js';
 import { reportStreamLost, reportStreamRestored } from './connectivity.svelte';
 import { recheckSession, session } from './session.svelte';
 
@@ -14,6 +14,7 @@ const STREAM_PATH = '/fleet/events';
 
 class Live {
 	fleet = $state.raw<FleetLive>(freshFleetLive());
+	readings = $state.raw<Record<string, NodeReadings>>({});
 	opened = $state(0);
 }
 
@@ -25,6 +26,12 @@ let lastEventId: string | null = null;
 export function receive(envelope: CloudEventEnvelope): void {
 	const next = applyAdminEvent(live.fleet, envelope);
 	if (next !== live.fleet) live.fleet = next;
+}
+
+export function hear(telemetry: Telemetry): void {
+	if (telemetry.type !== READINGS_TYPE) return;
+	const readings = readingsOf(telemetry.data);
+	if (readings) live.readings = { ...live.readings, [readings.node_id]: readings };
 }
 
 export function retryDelay(retryMs: number, failures: number, minMs = MIN_RETRY_MS): number {
@@ -71,7 +78,9 @@ async function run(signal: AbortSignal): Promise<void> {
 						for (const frame of parser.push(value)) {
 							if (frame.id !== null) lastEventId = frame.id;
 							const envelope = toEnvelope(frame);
+							const telemetry = envelope ? null : toTelemetry(frame);
 							if (envelope) receive(envelope);
+							else if (telemetry) hear(telemetry);
 						}
 						retry = parser.retry ?? retry;
 					}
@@ -105,4 +114,5 @@ export function disconnectLive(): void {
 	controller = null;
 	lastEventId = null;
 	live.fleet = freshFleetLive(live.fleet.seq);
+	live.readings = {};
 }

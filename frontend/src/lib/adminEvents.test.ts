@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { applyAdminEvent, freshFleetLive, foldFleet, foldFleetNode, foldJobs, MAX_FACTS, MAX_IDS, orderJobs, trimmedPast, NODE_LOST_REASON, parseAdminEvent, type FleetLive } from './adminEvents';
+import { applyAdminEvent, freshFleetLive, foldFleet, foldFleetNode, foldJobs, MAX_FACTS, MAX_IDS, orderJobs, trimmedPast, NODE_LOST_REASON, parseAdminEvent, readingsOf, withNodeReadings, withReadings, type FleetLive, type NodeReadings } from './adminEvents';
 import type { CloudEventEnvelope, FleetNode } from './apiTypes';
-import { MIG_INSTANCES, MOCK_ACCOUNTS, MOCK_NODE_IDS, mockFleet, mockFleetNodeDetail, mockNode } from './mockFixtures';
+import { MIG_INSTANCES, MOCK_ACCOUNTS, MOCK_NODE_IDS, mockDevices, mockFleet, mockFleetNodeDetail, mockNode, reportedAs } from './mockFixtures';
 
 const NOW = Date.parse('2026-10-26T12:00:00Z');
 const at = (s: number) => new Date(NOW + s * 1000).toISOString();
@@ -231,5 +231,41 @@ describe('foldJobs and foldFleetNode', () => {
 	it('is the reading itself when nothing was told after it', () => {
 		const base = detail();
 		expect(foldFleetNode(base, freshFleetLive(), 0)).toMatchObject({ node: base.node, jobs: base.jobs, key: base.key });
+	});
+});
+
+describe('readings', () => {
+	const devices = mockDevices('rtx5090');
+	const data = { node_id: MOCK_NODE_IDS.rtx5090, node: 'fleet-5090-1', account: 'x', driver: '581.10', build: 'abc', host_memory_bytes: 1, devices, observed_at: at(5) };
+
+	it("reads a node's readings told on the stream", () => {
+		expect(readingsOf(data)).toEqual({ node_id: MOCK_NODE_IDS.rtx5090, driver: '581.10', build: 'abc', devices, observed_at: at(5) });
+		expect(readingsOf({ ...data, driver: null, build: null })).toMatchObject({ driver: null, build: null });
+	});
+
+	it('refuses readings with no node, no time, or a device it cannot show', () => {
+		expect(readingsOf({ ...data, node_id: '' })).toBeNull();
+		expect(readingsOf({ ...data, observed_at: 'soon' })).toBeNull();
+		expect(readingsOf({ ...data, devices: 'gpu' })).toBeNull();
+		expect(readingsOf({ ...data, devices: [{ id: 'gpu-0', name: 'x', compute: [] }] })).toBeNull();
+	});
+
+	it("lays readings newer than the node's own over it, and leaves older ones and other nodes alone", () => {
+		const node = { ...mockNode('rtx5090', NOW), observed_at: at(0) };
+		const other = mockNode('rtx4090', NOW);
+		const busy = [reportedAs(devices[0]!, 'busy'), ...devices.slice(1)];
+		const fresh: NodeReadings = { node_id: node.node_id, driver: '581.10', build: null, devices: busy, observed_at: at(5) };
+		const [laid, left] = withReadings([node, other], { [node.node_id]: fresh });
+		expect(laid).toEqual({ ...node, driver: '581.10', build: node.build, devices: busy, observed_at: at(5) });
+		expect(left).toBe(other);
+		const [kept] = withReadings([node], { [node.node_id]: { ...fresh, observed_at: '2026-10-26T11:59:59.9999999Z' } });
+		expect(kept).toBe(node);
+	});
+
+	it("lays them over a node's detail, and keeps the detail when there are none", () => {
+		const detail = mockFleetNodeDetail(MOCK_NODE_IDS.rtx5090, NOW)!;
+		const fresh: NodeReadings = { node_id: detail.node.node_id, driver: null, build: null, devices, observed_at: at(60) };
+		expect(withNodeReadings(detail, { [detail.node.node_id]: fresh }).node.observed_at).toBe(at(60));
+		expect(withNodeReadings(detail, {})).toBe(detail);
 	});
 });

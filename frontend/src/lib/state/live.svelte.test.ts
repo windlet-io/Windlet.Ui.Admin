@@ -102,6 +102,24 @@ describe('the live stream', () => {
 		expect(live.fleet.seq).toBe(before + 3);
 	});
 
+	it('keeps the latest readings each node told, with no id, and lets them go on a disconnect', async () => {
+		const reading = (node: string, at: string) => `data: ${JSON.stringify({ specversion: '1.0', type: 'NodeReadings', time: at, data: { node_id: node, devices: [], observed_at: at } })}
+
+`;
+		const fetch = serving([() => Promise.resolve(stream(`retry: 1
+
+${reading('n1', '2026-10-29T10:00:00Z')}${reading('n2', '2026-10-29T10:00:00Z')}${reading('n1', '2026-10-29T10:00:01Z')}`)), forever]);
+		const before = live.fleet.seq;
+		connectLive();
+		await vi.waitFor(() => expect(fetch).toHaveBeenCalledTimes(2), { timeout: 200 });
+		expect(Object.keys(live.readings)).toEqual(['n1', 'n2']);
+		expect(live.readings.n1?.observed_at).toBe('2026-10-29T10:00:01Z');
+		expect(live.fleet.seq).toBe(before);
+		expect(new Headers((fetch.mock.calls[1]![1] as RequestInit).headers).get('Last-Event-ID')).toBeNull();
+		disconnectLive();
+		expect(live.readings).toEqual({});
+	});
+
 	it('numbers on across a disconnect, which empties the facts and tells every page to read again', async () => {
 		const fetch = serving([() => Promise.resolve(stream(`retry: 1\n\n${state('1')}${state('2', 'n2')}`)), forever, () => Promise.resolve(stream(`retry: 1\n\n${state('1', 'n3')}`)), forever]);
 		const before = live.fleet.seq;

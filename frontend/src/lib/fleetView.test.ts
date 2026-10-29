@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { applyAdminEvent, freshFleetLive, NODE_PROGRESS_TYPES } from './adminEvents';
 import type { FleetNode } from './apiTypes';
-import { cardMemoryBytes, deviceLabel, elapsedSeconds, fleetTotals, groupDevices, knownWhileUp, lastSeen, nameOf, jobsNote, orderCounts, phaseLabel, waitingNote, readingsCaption, reportedAt, touchesFleet, touchesNode, NOT_KNOWN_WHILE_LOST, occupancy, marketLabel, marketNote, ownerAccount, ownerLabel, profileOf, seenAgo, sortNodes, filterNodes, fleetFilterSearch, isFiltered, NO_FILTER, parseFleetFilter, FILTER_TEXT_MAX, DEFAULT_SORT, nextSort, orderNodes, parseFleetSort } from './fleetView';
+import { cardMemoryBytes, deviceLabel, elapsedSeconds, fleetTotals, groupDevices, holdOf, knownWhileUp, lastSeen, nameOf, jobsNote, orderCounts, phaseLabel, waitingNote, readingsCaption, reportedAt, touchesFleet, touchesNode, NOT_KNOWN_WHILE_LOST, occupancy, marketLabel, marketNote, ownerAccount, ownerLabel, profileOf, seenAgo, sortNodes, filterNodes, fleetFilterSearch, isFiltered, NO_FILTER, parseFleetFilter, FILTER_TEXT_MAX, DEFAULT_SORT, nextSort, orderNodes, parseFleetSort } from './fleetView';
 import { MIG_INSTANCES, MOCK_ACCOUNTS, MOCK_NODE_IDS, mockDevices, mockFleet, mockNode } from './mockFixtures';
 
 const NOW = Date.parse('2026-10-26T12:00:00Z');
@@ -50,8 +50,16 @@ describe('occupancy and totals', () => {
 		expect(occupancy([])).toEqual({ busy: 0, free: 0 });
 	});
 
-	it('totals the fleet, counting free devices only on nodes that are up', () => {
-		expect(fleetTotals(fleet())).toEqual({ nodes: 4, up: 3, lost: 1, busy: 3, free: 3, running: 2, waiting: 2 });
+	it('counts a device an order holds as busy, though its owner leaves it free', () => {
+		const devices = mockDevices('rtx5090');
+		const order = { order: 'o1', account: MOCK_ACCOUNTS.renterOne, size: 'small', phase: 'pulling' as const, device: 'gpu-0', started_at: null };
+		expect(occupancy(devices, [order])).toEqual({ busy: 1, free: 0 });
+		expect(holdOf('gpu-0', [order])).toBe(order);
+		expect(holdOf('gpu-1', [order])).toBeNull();
+	});
+
+	it('totals the fleet, counting free devices only on nodes that are up, and a placed order as holding its device', () => {
+		expect(fleetTotals(fleet())).toEqual({ nodes: 4, up: 3, lost: 1, busy: 4, free: 2, running: 2, waiting: 2 });
 	});
 });
 

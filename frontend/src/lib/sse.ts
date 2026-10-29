@@ -94,6 +94,29 @@ export function toEnvelope(frame: SseFrame): CloudEventEnvelope | null {
 	return envelope;
 }
 
+export interface Telemetry {
+	type: string;
+	time: string;
+	data: Record<string, unknown>;
+}
+
+export function toTelemetry(frame: SseFrame): Telemetry | null {
+	if (frame.id !== null) return null;
+	let body: unknown;
+	try {
+		body = JSON.parse(frame.data);
+	} catch {
+		return null;
+	}
+	if (!body || typeof body !== 'object' || Array.isArray(body)) return null;
+	const o = body as Record<string, unknown>;
+	const type = text(o.type);
+	const time = text(o.time);
+	if (!type || !time || text(o.id)) return null;
+	const data = o.data && typeof o.data === 'object' && !Array.isArray(o.data) ? (o.data as Record<string, unknown>) : {};
+	return { type, time, data };
+}
+
 export function formatSseFrame(envelope: CloudEventEnvelope): string {
 	return `id: ${envelope.id}\nevent: ${envelope.type}\ndata: ${JSON.stringify({ specversion: '1.0', ...envelope })}\n\n`;
 }

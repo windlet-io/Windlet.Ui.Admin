@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { CloudEventEnvelope } from './apiTypes';
-import { createSseParser, formatSseFrame, toEnvelope, type SseFrame } from './sse';
+import { createSseParser, formatSseFrame, toEnvelope, toTelemetry, type SseFrame } from './sse';
 
 const frame = (data: string, id: string | null = null, event = 'message'): SseFrame => ({ id, event, data });
 
@@ -72,6 +72,26 @@ describe('toEnvelope', () => {
 		expect(toEnvelope(frame(JSON.stringify({ ...event, type: '' })))).toBeNull();
 		expect(toEnvelope(frame(JSON.stringify({ ...event, time: undefined })))).toBeNull();
 		expect(toEnvelope(frame(JSON.stringify({ ...event, id: undefined })))).toBeNull();
+	});
+});
+
+describe('toTelemetry', () => {
+	const readings = { specversion: '1.0', source: 'io.windlet.platform', type: 'NodeReadings', time: '2026-10-29T10:05:00Z', data: { node_id: 'n1', devices: [] } };
+
+	it('reads an event with no id as telemetry, its type, time and data', () => {
+		expect(toTelemetry(frame(JSON.stringify(readings)))).toEqual({ type: 'NodeReadings', time: '2026-10-29T10:05:00Z', data: readings.data });
+	});
+
+	it('leaves a fact, one with an id in its frame or its body, to toEnvelope', () => {
+		expect(toTelemetry(frame(JSON.stringify(readings), '41'))).toBeNull();
+		expect(toTelemetry(frame(JSON.stringify({ ...readings, id: '41' })))).toBeNull();
+		expect(toEnvelope(frame(JSON.stringify(readings)))).toBeNull();
+	});
+
+	it('refuses what does not read', () => {
+		expect(toTelemetry(frame('not json'))).toBeNull();
+		expect(toTelemetry(frame('[]'))).toBeNull();
+		expect(toTelemetry(frame(JSON.stringify({ type: 'NodeReadings' })))).toBeNull();
 	});
 });
 

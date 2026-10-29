@@ -1,13 +1,14 @@
 <script lang="ts">
 	import type { FleetNode } from '#lib/apiTypes.js';
 	import { formatBytes, formatCompute, formatNumber, shortId } from '#lib/format.js';
-	import { cardMemoryBytes, groupDevices, NOT_KNOWN_WHILE_LOST, profileOf, readingsCaption } from '#lib/fleetView.js';
+	import { cardMemoryBytes, groupDevices, holdOf, NOT_KNOWN_WHILE_LOST, phaseLabel, profileOf, readingsCaption } from '#lib/fleetView.js';
 	import { clock } from '#lib/state/clock.svelte.js';
 
 	let { node }: { node: FleetNode } = $props();
 
 	const cards = $derived(groupDevices(node.devices));
 	const caption = $derived(readingsCaption(node, clock.now));
+	const hold = (id: string) => holdOf(id, node.orders);
 
 	const reading = (value: number | null, unit: string) => (value === null ? '—' : `${formatNumber(value, 1)}${unit}`);
 </script>
@@ -30,7 +31,8 @@
 							<th class="right">Util</th>
 							<th class="right">Temp</th>
 							<th class="right">Power</th>
-							<th>Availability</th>
+							<th>Held by</th>
+							<th title="the host owner's own use of the device, as the node reads it">Owner's use</th>
 						</tr>
 					</thead>
 					<tbody>
@@ -42,7 +44,17 @@
 								<td data-label="Util" class="num right">{reading(d.utilisation_pct, '%')}</td>
 								<td data-label="Temp" class="num right">{reading(d.temperature_c, ' °C')}</td>
 								<td data-label="Power" class="num right">{reading(d.power_w, ' W')}</td>
-								<td data-label="Availability">
+								<td data-label="Held by">
+									{#if node.state === 'lost'}
+										<span class="muted" title={NOT_KNOWN_WHILE_LOST} aria-label={NOT_KNOWN_WHILE_LOST}>—</span>
+									{:else if hold(d.id)}
+										{@const o = hold(d.id)!}
+										<span class="status-line warning" title={o.order}><span class="status-dot warning"></span>{phaseLabel(o.phase)} <span class="mono">{shortId(o.order)}</span></span>
+									{:else}
+										<span class="muted">No order</span>
+									{/if}
+								</td>
+								<td data-label="Owner's use">
 									{#if node.state === 'lost'}
 										<span class="muted" title={NOT_KNOWN_WHILE_LOST} aria-label={NOT_KNOWN_WHILE_LOST}>—</span>
 									{:else if d.availability?.state === 'busy'}

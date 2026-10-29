@@ -2,7 +2,7 @@
 	import { onMount } from 'svelte';
 	import { page } from '$app/state';
 	import type { FleetNodeDetail } from '#lib/apiTypes.js';
-	import { foldFleetNode } from '#lib/adminEvents.js';
+	import { foldFleetNode, withNodeReadings } from '#lib/adminEvents.js';
 	import ContentCard from '#lib/components/ContentCard.svelte';
 	import DeviceCards from '#lib/components/DeviceCards.svelte';
 	import EmptyState from '#lib/components/EmptyState.svelte';
@@ -11,7 +11,7 @@
 	import OwnerCell from '#lib/components/OwnerCell.svelte';
 	import StatTile from '#lib/components/StatTile.svelte';
 	import { formatDate, formatTime, shortBuild } from '#lib/format.js';
-	import { BUILD_NOT_REPORTED, jobsNote, knownWhileUp, lastSeen, marketLabel, marketNote, NODE_STATE_LABEL, NOT_KNOWN_WHILE_LOST, orderCounts, READINGS_EVERY_MS, touchesNode, waitingNote } from '#lib/fleetView.js';
+	import { BUILD_NOT_REPORTED, jobsNote, knownWhileUp, lastSeen, marketLabel, marketNote, NODE_STATE_LABEL, NOT_KNOWN_WHILE_LOST, orderCounts, touchesNode, waitingNote } from '#lib/fleetView.js';
 	import { OwnResource } from '#lib/loader.svelte.js';
 	import { clock } from '#lib/state/clock.svelte.js';
 	import { live } from '#lib/state/live.svelte.js';
@@ -19,14 +19,13 @@
 
 	const res = new OwnResource<FleetNodeDetail>();
 	res.rereadOnFacts((fact) => touchesNode(fact, page.params.node ?? ''));
-	res.rereadEvery(READINGS_EVERY_MS);
 
 	onMount(() => {
 		void res.load(undefined, (data) => rememberNodeNames([data.node]));
 		return () => res.dispose();
 	});
 
-	const detail = $derived(res.data ? foldFleetNode(res.data, live.fleet, res.readAt) : null);
+	const detail = $derived(res.data ? withNodeReadings(foldFleetNode(res.data, live.fleet, res.readAt), live.readings) : null);
 	const known = $derived(detail ? knownWhileUp(detail.node) : null);
 	const counts = $derived(orderCounts(known?.orders ?? []));
 </script>

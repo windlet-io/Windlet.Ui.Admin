@@ -1,4 +1,4 @@
-import type { CloudEventEnvelope, FleetJob, FleetNode, FleetNodeDetail, FleetOrder, FleetOwner, JobOutcome, JobPhase, NodeState, NodeStatus } from './apiTypes';
+import type { CloudEventEnvelope, Device, FleetJob, FleetNode, FleetNodeDetail, FleetOrder, FleetOwner, JobOutcome, JobPhase, NodeState, NodeStatus } from './apiTypes';
 
 export const NODE_LOST_REASON = 'the node that ran it was lost';
 
@@ -228,4 +228,45 @@ export function foldFleetNode(detail: FleetNodeDetail, live: FleetLive, since: n
 	const [node] = foldFleet([detail.node], live, since);
 	const jobs = foldJobs(detail.jobs, live, detail.node.node_id, since);
 	return { node: node ?? detail.node, jobs, jobs_truncated: detail.jobs_truncated, key: detail.key };
+}
+
+export const READINGS_TYPE = 'NodeReadings';
+
+export interface NodeReadings {
+	node_id: string;
+	driver: string | null;
+	build: string | null;
+	devices: Device[];
+	observed_at: string;
+}
+
+function isDevice(v: unknown): v is Device {
+	if (!v || typeof v !== 'object') return false;
+	const d = v as Record<string, unknown>;
+	const memory = d.memory as Record<string, unknown> | null | undefined;
+	return text(d.id) !== null && typeof d.name === 'string' && Array.isArray(d.compute) && !!memory && typeof memory.total_bytes === 'number' && typeof memory.free_bytes === 'number';
+}
+
+export function readingsOf(data: Record<string, unknown>): NodeReadings | null {
+	const node_id = text(data.node_id);
+	const observed_at = text(data.observed_at);
+	const devices = data.devices;
+	if (!node_id || !observed_at || Number.isNaN(Date.parse(observed_at)) || !Array.isArray(devices) || !devices.every(isDevice)) return null;
+	return { node_id, driver: text(data.driver), build: text(data.build), devices, observed_at };
+}
+
+function newer(readings: NodeReadings, node: FleetNode): boolean {
+	return node.observed_at === null || Date.parse(readings.observed_at) > Date.parse(node.observed_at);
+}
+
+export function withReadings(nodes: FleetNode[], readings: Record<string, NodeReadings>): FleetNode[] {
+	return nodes.map((node) => {
+		const r = readings[node.node_id];
+		return r && newer(r, node) ? { ...node, driver: r.driver ?? node.driver, build: r.build ?? node.build, devices: r.devices, observed_at: r.observed_at } : node;
+	});
+}
+
+export function withNodeReadings(detail: FleetNodeDetail, readings: Record<string, NodeReadings>): FleetNodeDetail {
+	const [node] = withReadings([detail.node], readings);
+	return node === detail.node || !node ? detail : { ...detail, node };
 }

@@ -98,15 +98,17 @@ export interface Occupancy {
 	free: number;
 }
 
-export function occupancy(devices: Device[]): Occupancy {
+export function holdOf(deviceId: string, orders: FleetOrder[]): FleetOrder | null {
+	return orders.find((o) => o.device === deviceId) ?? null;
+}
+
+export function occupancy(devices: Device[], orders: FleetOrder[] = []): Occupancy {
 	const gpus = devices.filter(isCompute);
-	const busy = gpus.filter((d) => d.availability?.state === 'busy').length;
+	const busy = gpus.filter((d) => d.availability?.state === 'busy' || holdOf(d.id, orders) !== null).length;
 	return { busy, free: gpus.length - busy };
 }
 
 export const JOBS_LIMIT = 200;
-
-export const READINGS_EVERY_MS = 10_000;
 
 export function jobsNote(detail: { jobs_truncated: boolean }): string | null {
 	return detail.jobs_truncated ? `Showing every live job and the newest ${JOBS_LIMIT}; older ended jobs are left out` : null;
@@ -122,7 +124,7 @@ export interface KnownWhileUp {
 }
 
 export function knownWhileUp(node: FleetNode): KnownWhileUp | null {
-	return node.state === 'lost' ? null : { occupancy: occupancy(node.devices), orders: node.orders };
+	return node.state === 'lost' ? null : { occupancy: occupancy(node.devices, node.orders), orders: node.orders };
 }
 
 export function reportedAt(observedAt: string | null, locale = formatLocale()): string | null {
