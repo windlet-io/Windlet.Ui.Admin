@@ -1,6 +1,6 @@
 import { NODE_PROGRESS_TYPES, type AdminFact } from './adminEvents';
 import type { Device, FleetNode, FleetOrder, FleetOwner, JobPhase, NodeState, NodeStatus } from './apiTypes';
-import { formatLocale, shortId } from './format';
+import { formatLocale, formatNumber, shortId } from './format';
 
 export const NODE_STATE_LABEL: Record<NodeState, string> = {
 	registered: 'Registered',
@@ -96,6 +96,10 @@ export function cardMemoryBytes(card: DeviceCard): number {
 export interface Occupancy {
 	busy: number;
 	free: number;
+}
+
+export function readingText(value: number | null | undefined, unit: string, locale?: string): string {
+	return typeof value === 'number' ? `${formatNumber(value, 1, locale)}${unit}` : '—';
 }
 
 export function holdOf(deviceId: string, orders: FleetOrder[]): FleetOrder | null {

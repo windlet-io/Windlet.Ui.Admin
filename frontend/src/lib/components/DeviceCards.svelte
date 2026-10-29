@@ -1,7 +1,7 @@
 <script lang="ts">
 	import type { FleetNode } from '#lib/apiTypes.js';
-	import { formatBytes, formatCompute, formatNumber, shortId } from '#lib/format.js';
-	import { cardMemoryBytes, groupDevices, holdOf, NOT_KNOWN_WHILE_LOST, phaseLabel, profileOf, readingsCaption } from '#lib/fleetView.js';
+	import { formatBytes, formatCompute, shortId } from '#lib/format.js';
+	import { cardMemoryBytes, groupDevices, holdOf, NOT_KNOWN_WHILE_LOST, phaseLabel, profileOf, readingsCaption, readingText } from '#lib/fleetView.js';
 	import { clock } from '#lib/state/clock.svelte.js';
 
 	let { node }: { node: FleetNode } = $props();
@@ -10,7 +10,6 @@
 	const caption = $derived(readingsCaption(node, clock.now));
 	const hold = (id: string) => holdOf(id, node.orders);
 
-	const reading = (value: number | null, unit: string) => (value === null ? '—' : `${formatNumber(value, 1)}${unit}`);
 </script>
 
 <div class="cards">
@@ -41,9 +40,9 @@
 								<td data-label={card.kind === 'mig' ? 'Instance' : 'Device'} class="mono" title={d.id}>{card.kind === 'mig' ? profileOf(d) : shortId(d.id)}{#if card.kind === 'mig'} <span class="muted id">{shortId(d.id)}</span>{/if}</td>
 								<td data-label="Compute">{d.compute.map((c) => formatCompute(c)).join(', ')}</td>
 								<td data-label="Memory free / total" class="num right">{formatBytes(d.memory.free_bytes)} / {formatBytes(d.memory.total_bytes)}</td>
-								<td data-label="Util" class="num right">{reading(d.utilisation_pct, '%')}</td>
-								<td data-label="Temp" class="num right">{reading(d.temperature_c, ' °C')}</td>
-								<td data-label="Power" class="num right">{reading(d.power_w, ' W')}</td>
+								<td data-label="Util" class="num right">{readingText(d.utilisation_pct, '%')}</td>
+								<td data-label="Temp" class="num right">{readingText(d.temperature_c, ' °C')}</td>
+								<td data-label="Power" class="num right">{readingText(d.power_w, ' W')}</td>
 								<td data-label="Held by">
 									{#if node.state === 'lost'}
 										<span class="muted" title={NOT_KNOWN_WHILE_LOST} aria-label={NOT_KNOWN_WHILE_LOST}>—</span>

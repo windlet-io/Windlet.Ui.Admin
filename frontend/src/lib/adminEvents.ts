@@ -262,7 +262,7 @@ function newer(readings: NodeReadings, node: FleetNode): boolean {
 export function withReadings(nodes: FleetNode[], readings: Record<string, NodeReadings>): FleetNode[] {
 	return nodes.map((node) => {
 		const r = readings[node.node_id];
-		return r && newer(r, node) ? { ...node, driver: r.driver ?? node.driver, build: r.build ?? node.build, devices: r.devices, observed_at: r.observed_at } : node;
+		return r && newer(r, node) ? { ...node, driver: r.driver, build: r.build, devices: r.devices, observed_at: r.observed_at } : node;
 	});
 }
 

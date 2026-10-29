@@ -250,13 +250,13 @@ describe('readings', () => {
 		expect(readingsOf({ ...data, devices: [{ id: 'gpu-0', name: 'x', compute: [] }] })).toBeNull();
 	});
 
-	it("lays readings newer than the node's own over it, and leaves older ones and other nodes alone", () => {
+	it("lays readings newer than the node's own over it, a build it no longer reports included, and leaves older ones and other nodes alone", () => {
 		const node = { ...mockNode('rtx5090', NOW), observed_at: at(0) };
 		const other = mockNode('rtx4090', NOW);
 		const busy = [reportedAs(devices[0]!, 'busy'), ...devices.slice(1)];
 		const fresh: NodeReadings = { node_id: node.node_id, driver: '581.10', build: null, devices: busy, observed_at: at(5) };
 		const [laid, left] = withReadings([node, other], { [node.node_id]: fresh });
-		expect(laid).toEqual({ ...node, driver: '581.10', build: node.build, devices: busy, observed_at: at(5) });
+		expect(laid).toEqual({ ...node, driver: '581.10', build: null, devices: busy, observed_at: at(5) });
 		expect(left).toBe(other);
 		const [kept] = withReadings([node], { [node.node_id]: { ...fresh, observed_at: '2026-10-26T11:59:59.9999999Z' } });
 		expect(kept).toBe(node);
