@@ -248,6 +248,7 @@ describe('readings', () => {
 		expect(readingsOf({ ...data, observed_at: 'soon' })).toBeNull();
 		expect(readingsOf({ ...data, devices: 'gpu' })).toBeNull();
 		expect(readingsOf({ ...data, devices: [{ id: 'gpu-0', name: 'x', compute: [] }] })).toBeNull();
+		expect(readingsOf({ ...data, devices: [{ ...devices[0]!, compute: [null] }] })).toBeNull();
 	});
 
 	it("lays readings newer than the node's own over it, a build it no longer reports included, and leaves older ones and other nodes alone", () => {

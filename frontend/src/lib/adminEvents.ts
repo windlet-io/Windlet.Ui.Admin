@@ -244,7 +244,7 @@ function isDevice(v: unknown): v is Device {
 	if (!v || typeof v !== 'object') return false;
 	const d = v as Record<string, unknown>;
 	const memory = d.memory as Record<string, unknown> | null | undefined;
-	return text(d.id) !== null && typeof d.name === 'string' && Array.isArray(d.compute) && !!memory && typeof memory.total_bytes === 'number' && typeof memory.free_bytes === 'number';
+	return text(d.id) !== null && typeof d.name === 'string' && Array.isArray(d.compute) && d.compute.every((c) => !!c && typeof c === 'object' && typeof (c as Record<string, unknown>).api === 'string') && !!memory && typeof memory.total_bytes === 'number' && typeof memory.free_bytes === 'number';
 }
 
 export function readingsOf(data: Record<string, unknown>): NodeReadings | null {
