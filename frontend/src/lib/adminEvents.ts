@@ -237,8 +237,13 @@ export interface NodeReadings {
 	driver: string | null;
 	build: string | null;
 	devices: Device[];
+	download_bytes_per_second: number | null;
+	download_measured_at: string | null;
+	link_mbps: number | null;
 	observed_at: string;
 }
+
+const whole = (v: unknown): number | null => (typeof v === 'number' && Number.isFinite(v) && v >= 0 ? v : null);
 
 function isDevice(v: unknown): v is Device {
 	if (!v || typeof v !== 'object') return false;
@@ -252,7 +257,17 @@ export function readingsOf(data: Record<string, unknown>): NodeReadings | null {
 	const observed_at = text(data.observed_at);
 	const devices = data.devices;
 	if (!node_id || !observed_at || Number.isNaN(Date.parse(observed_at)) || !Array.isArray(devices) || !devices.every(isDevice)) return null;
-	return { node_id, driver: text(data.driver), build: text(data.build), devices, observed_at };
+	const measured = text(data.download_measured_at);
+	return {
+		node_id,
+		driver: text(data.driver),
+		build: text(data.build),
+		devices,
+		download_bytes_per_second: whole(data.download_bytes_per_second),
+		download_measured_at: measured && !Number.isNaN(Date.parse(measured)) ? measured : null,
+		link_mbps: whole(data.link_mbps),
+		observed_at
+	};
 }
 
 function newer(readings: NodeReadings, node: FleetNode): boolean {
@@ -262,7 +277,9 @@ function newer(readings: NodeReadings, node: FleetNode): boolean {
 export function withReadings(nodes: FleetNode[], readings: Record<string, NodeReadings>): FleetNode[] {
 	return nodes.map((node) => {
 		const r = readings[node.node_id];
-		return r && newer(r, node) ? { ...node, driver: r.driver, build: r.build, devices: r.devices, observed_at: r.observed_at } : node;
+		return r && newer(r, node)
+			? { ...node, driver: r.driver, build: r.build, devices: r.devices, download_bytes_per_second: r.download_bytes_per_second, download_measured_at: r.download_measured_at, link_mbps: r.link_mbps, observed_at: r.observed_at }
+			: node;
 	});
 }
 

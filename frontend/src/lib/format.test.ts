@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { FALLBACK_LOCALE, formatBytes, formatCompute, formatDate, formatDuration, formatLocale, formatNumber, formatTime, imageParts, shortBuild, shortId } from './format';
+import { FALLBACK_LOCALE, formatBytes, formatCompute, formatDate, formatDuration, formatLinkSpeed, formatLocale, formatNumber, formatRate, formatTime, imageParts, shortBuild, shortId } from './format';
 
 const GB = 'en-GB';
 
@@ -56,5 +56,15 @@ describe('long names', () => {
 		expect(imageParts(image)).toEqual(['registry.windlet.io/', 'a8a1eb85-5c30-49b4-a240-98856a5c56c6/', 'registry-test:1']);
 		expect(imageParts(image).join('')).toBe(image);
 		expect(imageParts('busybox')).toEqual(['busybox']);
+	});
+});
+
+describe('formatRate and formatLinkSpeed', () => {
+	it('reads a speed test in megabytes a second and a link in megabits or gigabits', () => {
+		expect(formatRate(12_500_000, GB)).toBe('12.5 MB/s');
+		expect(formatRate(422_000_000, GB)).toBe('422 MB/s');
+		expect(formatLinkSpeed(100, GB)).toBe('100 Mbit/s');
+		expect(formatLinkSpeed(1000, GB)).toBe('1 Gbit/s');
+		expect(formatLinkSpeed(2500, GB)).toBe('2.5 Gbit/s');
 	});
 });

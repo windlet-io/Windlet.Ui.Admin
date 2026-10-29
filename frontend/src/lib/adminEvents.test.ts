@@ -239,8 +239,18 @@ describe('readings', () => {
 	const data = { node_id: MOCK_NODE_IDS.rtx5090, node: 'fleet-5090-1', account: 'x', driver: '581.10', build: 'abc', host_memory_bytes: 1, devices, observed_at: at(5) };
 
 	it("reads a node's readings told on the stream", () => {
-		expect(readingsOf(data)).toEqual({ node_id: MOCK_NODE_IDS.rtx5090, driver: '581.10', build: 'abc', devices, observed_at: at(5) });
+		expect(readingsOf(data)).toEqual({ node_id: MOCK_NODE_IDS.rtx5090, driver: '581.10', build: 'abc', devices, download_bytes_per_second: null, download_measured_at: null, link_mbps: null, observed_at: at(5) });
 		expect(readingsOf({ ...data, driver: null, build: null })).toMatchObject({ driver: null, build: null });
+		expect(readingsOf({ ...data, download_bytes_per_second: 12_500_000, download_measured_at: at(1), link_mbps: 1000 })).toMatchObject({
+			download_bytes_per_second: 12_500_000,
+			download_measured_at: at(1),
+			link_mbps: 1000
+		});
+		expect(readingsOf({ ...data, download_bytes_per_second: -1, download_measured_at: 'soon', link_mbps: '1G' })).toMatchObject({
+			download_bytes_per_second: null,
+			download_measured_at: null,
+			link_mbps: null
+		});
 	});
 
 	it('refuses readings with no node, no time, or a device it cannot show', () => {
@@ -256,9 +266,9 @@ describe('readings', () => {
 		const node = { ...mockNode('rtx5090', NOW), observed_at: at(0) };
 		const other = mockNode('rtx4090', NOW);
 		const busy = [reportedAs(devices[0]!, 'busy'), ...devices.slice(1)];
-		const fresh: NodeReadings = { node_id: node.node_id, driver: '581.10', build: null, devices: busy, observed_at: at(5) };
+		const fresh: NodeReadings = { node_id: node.node_id, driver: '581.10', build: null, devices: busy, download_bytes_per_second: 12_500_000, download_measured_at: at(1), link_mbps: 1000, observed_at: at(5) };
 		const [laid, left] = withReadings([node, other], { [node.node_id]: fresh });
-		expect(laid).toEqual({ ...node, driver: '581.10', build: null, devices: busy, observed_at: at(5) });
+		expect(laid).toEqual({ ...node, driver: '581.10', build: null, devices: busy, download_bytes_per_second: 12_500_000, download_measured_at: at(1), link_mbps: 1000, observed_at: at(5) });
 		expect(left).toBe(other);
 		const [kept] = withReadings([node], { [node.node_id]: { ...fresh, observed_at: '2026-10-26T11:59:59.9999999Z' } });
 		expect(kept).toBe(node);
@@ -266,7 +276,7 @@ describe('readings', () => {
 
 	it("lays them over a node's detail, and keeps the detail when there are none", () => {
 		const detail = mockFleetNodeDetail(MOCK_NODE_IDS.rtx5090, NOW)!;
-		const fresh: NodeReadings = { node_id: detail.node.node_id, driver: null, build: null, devices, observed_at: at(60) };
+		const fresh: NodeReadings = { node_id: detail.node.node_id, driver: null, build: null, devices, download_bytes_per_second: null, download_measured_at: null, link_mbps: null, observed_at: at(60) };
 		expect(withNodeReadings(detail, { [detail.node.node_id]: fresh }).node.observed_at).toBe(at(60));
 		expect(withNodeReadings(detail, {})).toBe(detail);
 	});

@@ -11,7 +11,7 @@
 	import OwnerCell from '#lib/components/OwnerCell.svelte';
 	import StatTile from '#lib/components/StatTile.svelte';
 	import { formatDate, formatTime, shortBuild } from '#lib/format.js';
-	import { BUILD_NOT_REPORTED, jobsNote, knownWhileUp, lastSeen, marketLabel, marketNote, NODE_STATE_LABEL, NOT_KNOWN_WHILE_LOST, orderCounts, touchesNode, waitingNote } from '#lib/fleetView.js';
+	import { BUILD_NOT_REPORTED, jobsNote, knownWhileUp, lastSeen, linkTile, marketLabel, marketNote, NODE_STATE_LABEL, NOT_KNOWN_WHILE_LOST, orderCounts, touchesNode, waitingNote } from '#lib/fleetView.js';
 	import { OwnResource } from '#lib/loader.svelte.js';
 	import { clock } from '#lib/state/clock.svelte.js';
 	import { live } from '#lib/state/live.svelte.js';
@@ -28,6 +28,7 @@
 	const detail = $derived(res.data ? withNodeReadings(foldFleetNode(res.data, live.fleet, res.readAt), live.readings) : null);
 	const known = $derived(detail ? knownWhileUp(detail.node) : null);
 	const counts = $derived(orderCounts(known?.orders ?? []));
+	const link = $derived(detail ? linkTile(detail.node) : null);
 </script>
 
 <LoadState loading={res.loading} anonymous={res.anonymous} error={res.error} onretry={() => res.load()} signInBody="The fleet is for the platform's admins." />
@@ -40,6 +41,7 @@
 			<StatTile label="Market" value={marketLabel(n)} sub={marketNote(n)} />
 			<StatTile label="Build" value={n.build ? shortBuild(n.build) : '—'} title={n.build ?? undefined} sub={n.build ? 'the commit it was built from' : BUILD_NOT_REPORTED} />
 			<StatTile label="Registered" value={formatDate(n.registered_at)} sub={n.driver ? `driver ${n.driver}` : 'no driver reported'} />
+			<StatTile label="Download" value={link?.value ?? '—'} sub={link?.sub ?? ''} title="from the platform's registry, measured when the node started" />
 			<StatTile label="Devices busy / free" value={known ? `${known.occupancy.busy} / ${known.occupancy.free}` : '—'} sub={known ? 'held by an order or used by its owner' : NOT_KNOWN_WHILE_LOST} />
 			<StatTile label="Orders running" value={known ? String(counts.running) : '—'} sub={known ? waitingNote(counts, 'on this node now') : NOT_KNOWN_WHILE_LOST} live={counts.running > 0} />
 		</div>

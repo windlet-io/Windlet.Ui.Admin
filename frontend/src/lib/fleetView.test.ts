@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { applyAdminEvent, freshFleetLive, NODE_PROGRESS_TYPES } from './adminEvents';
 import type { FleetNode } from './apiTypes';
-import { cardMemoryBytes, deviceLabel, elapsedSeconds, fleetTotals, groupDevices, holdOf, readingText, knownWhileUp, lastSeen, nameOf, jobsNote, orderCounts, phaseLabel, waitingNote, readingsCaption, reportedAt, touchesFleet, touchesNode, NOT_KNOWN_WHILE_LOST, occupancy, marketLabel, marketNote, ownerAccount, ownerLabel, profileOf, seenAgo, sortNodes, filterNodes, fleetFilterSearch, isFiltered, NO_FILTER, parseFleetFilter, FILTER_TEXT_MAX, DEFAULT_SORT, nextSort, orderNodes, parseFleetSort } from './fleetView';
+import { cardMemoryBytes, deviceLabel, linkTile, SPEED_NOT_REPORTED, elapsedSeconds, fleetTotals, groupDevices, holdOf, readingText, knownWhileUp, lastSeen, nameOf, jobsNote, orderCounts, phaseLabel, waitingNote, readingsCaption, reportedAt, touchesFleet, touchesNode, NOT_KNOWN_WHILE_LOST, occupancy, marketLabel, marketNote, ownerAccount, ownerLabel, profileOf, seenAgo, sortNodes, filterNodes, fleetFilterSearch, isFiltered, NO_FILTER, parseFleetFilter, FILTER_TEXT_MAX, DEFAULT_SORT, nextSort, orderNodes, parseFleetSort } from './fleetView';
 import { MIG_INSTANCES, MOCK_ACCOUNTS, MOCK_NODE_IDS, mockDevices, mockFleet, mockNode } from './mockFixtures';
 
 const NOW = Date.parse('2026-10-26T12:00:00Z');
@@ -120,6 +120,18 @@ describe('market', () => {
 		expect(marketLabel({ status: 'retired' })).toBe('Retired');
 		expect(marketNote({ on_market: true })).toBe('takes new orders');
 		expect(marketNote({ on_market: false })).toBe('takes no new orders');
+	});
+});
+
+describe('linkTile', () => {
+	it("shows the speed test's rate with when it was measured and the link's speed, and says when the node reported none", () => {
+		expect(linkTile({ download_bytes_per_second: 12_500_000, download_measured_at: '2026-10-29T14:00:05Z', link_mbps: 1000 }, 'en-GB')).toEqual({
+			value: '12.5 MB/s',
+			sub: expect.stringMatching(/^measured 29 Oct, \d\d:00, link 1 Gbit\/s$/)
+		});
+		expect(linkTile({ download_bytes_per_second: 12_500_000, download_measured_at: null, link_mbps: null }, 'en-GB')).toEqual({ value: '12.5 MB/s', sub: 'from its speed test' });
+		expect(linkTile({ download_bytes_per_second: null, download_measured_at: null, link_mbps: 100 }, 'en-GB')).toEqual({ value: '—', sub: `${SPEED_NOT_REPORTED}, link 100 Mbit/s` });
+		expect(linkTile({}, 'en-GB')).toEqual({ value: '—', sub: SPEED_NOT_REPORTED });
 	});
 });
 

@@ -31,6 +31,17 @@ export function formatBytes(bytes: number, locale = formatLocale()): string {
 	return bytes > 0 ? `${formatNumber(bytes, 0, locale)} B` : '0';
 }
 
+/** A download rate, in megabytes a second as a speed test reads them. */
+export function formatRate(bytesPerSecond: number, locale = formatLocale()): string {
+	const mb = bytesPerSecond / 1e6;
+	return `${formatNumber(mb, mb >= 100 ? 0 : 1, locale)} MB/s`;
+}
+
+/** A network interface's nominal speed, given in megabits a second. */
+export function formatLinkSpeed(mbps: number, locale = formatLocale()): string {
+	return mbps >= 1000 ? `${formatNumber(mbps / 1000, 1, locale)} Gbit/s` : `${formatNumber(mbps, 0, locale)} Mbit/s`;
+}
+
 export function formatTime(iso: string | null, locale = formatLocale()): string {
 	if (!iso) return '—';
 	return new Intl.DateTimeFormat(locale, { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' }).format(new Date(iso));

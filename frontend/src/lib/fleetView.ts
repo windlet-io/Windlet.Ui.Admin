@@ -1,6 +1,6 @@
 import { NODE_PROGRESS_TYPES, type AdminFact } from './adminEvents';
 import type { Device, FleetNode, FleetOrder, FleetOwner, JobPhase, NodeState, NodeStatus } from './apiTypes';
-import { formatLocale, formatNumber, shortId } from './format';
+import { formatLinkSpeed, formatLocale, formatNumber, formatRate, formatTime, shortId } from './format';
 
 export const NODE_STATE_LABEL: Record<NodeState, string> = {
 	registered: 'Registered',
@@ -121,6 +121,17 @@ export function jobsNote(detail: { jobs_truncated: boolean }): string | null {
 export const NOT_KNOWN_WHILE_LOST = 'not known while the node is lost';
 
 export const BUILD_NOT_REPORTED = 'no build reported';
+
+export const SPEED_NOT_REPORTED = 'no speed test reported';
+
+/** The node's link as its Download tile shows it: the rate its speed test measured, then when and its interface's speed. */
+export function linkTile(node: Pick<FleetNode, 'download_bytes_per_second' | 'download_measured_at' | 'link_mbps'>, locale = formatLocale()): { value: string; sub: string } {
+	const rate = node.download_bytes_per_second;
+	const link = typeof node.link_mbps === 'number' ? `link ${formatLinkSpeed(node.link_mbps, locale)}` : null;
+	const measured = node.download_measured_at ? `measured ${formatTime(node.download_measured_at, locale)}` : null;
+	if (typeof rate !== 'number') return { value: '—', sub: link ? `${SPEED_NOT_REPORTED}, ${link}` : SPEED_NOT_REPORTED };
+	return { value: formatRate(rate, locale), sub: [measured, link].filter(Boolean).join(', ') || 'from its speed test' };
+}
 
 export interface KnownWhileUp {
 	occupancy: Occupancy;
