@@ -124,7 +124,6 @@ export const BUILD_NOT_REPORTED = 'no build reported';
 
 export const SPEED_NOT_REPORTED = 'no speed test reported';
 
-/** The node's link as its Download tile shows it: the rate its speed test measured, then when and its interface's speed. */
 export function linkTile(node: Pick<FleetNode, 'download_bytes_per_second' | 'download_measured_at' | 'link_mbps'>, locale = formatLocale()): { value: string; sub: string } {
 	const rate = node.download_bytes_per_second;
 	const link = typeof node.link_mbps === 'number' ? `link ${formatLinkSpeed(node.link_mbps, locale)}` : null;

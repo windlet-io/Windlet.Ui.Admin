@@ -57,10 +57,8 @@ export interface FleetNode {
 	registered_at: string;
 	observed_at: string | null;
 	devices: Device[];
-	/** How fast it downloaded from the platform's registry at its speed test when it started, and when (spec#165); absent from an API before it. */
 	download_bytes_per_second?: number | null;
 	download_measured_at?: string | null;
-	/** Its network interface's nominal speed, in megabits a second. */
 	link_mbps?: number | null;
 	orders: FleetOrder[];
 }
