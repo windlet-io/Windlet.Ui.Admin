@@ -1,6 +1,6 @@
 import type { SessionState } from './state/session.svelte';
 
-export type NavId = 'fleet' | 'logs' | 'settings';
+export type NavId = 'fleet' | 'logs' | 'prices' | 'settings';
 
 export interface NavItem {
 	id: NavId;
@@ -12,11 +12,13 @@ export interface NavItem {
 export const FLEET_HREF = '/fleet';
 export const LOGS_HREF = '/logs';
 export const PROFILE_HREF = '/profile';
+export const PRICES_HREF = '/prices';
 export const SETTINGS_HREF = '/settings';
 
 export const NAV_ITEMS: NavItem[] = [
 	{ id: 'fleet', label: 'Fleet', href: FLEET_HREF, isActive: (p) => /^\/fleet(\/|$)/.test(p) },
 	{ id: 'logs', label: 'Logs', href: LOGS_HREF, isActive: (p) => /^\/logs\/?$/.test(p) },
+	{ id: 'prices', label: 'Prices', href: PRICES_HREF, isActive: (p) => /^\/prices\/?$/.test(p) },
 	{ id: 'settings', label: 'Settings', href: SETTINGS_HREF, isActive: (p) => /^\/settings\/?$/.test(p) }
 ];
 

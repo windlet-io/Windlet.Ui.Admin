@@ -15,7 +15,7 @@ export const SET_UNCONFIRMED = 'The change was sent, and its answer did not come
 
 export function settingsOf(answer: PlatformSettingsAnswer): PlatformSettings {
 	return {
-		settings: answer.settings.map((s) => ({
+		settings: answer.settings.filter((s) => !s.name.startsWith('price.')).map((s) => ({
 			name: s.name,
 			label: sanitiseText(s.label, 120) || s.name,
 			description: sanitiseText(s.description, 1000),

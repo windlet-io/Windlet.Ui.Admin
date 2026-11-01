@@ -35,7 +35,9 @@ export type NodeStatusChangedEvent = Stamp & { type: 'NodeStatusChanged'; node_i
 
 export type PlatformSettingSetEvent = Stamp & { type: 'PlatformSettingSet'; name: string };
 
-export type AdminFactEvent = JobQueuedEvent | JobPlacedEvent | JobProgressEvent | NodeRegisteredEvent | NodeStateChangedEvent | NodeStatusChangedEvent | PlatformSettingSetEvent;
+export type AccountPriceSetEvent = Stamp & { type: 'AccountPriceSet'; account: string; name: string };
+
+export type AdminFactEvent = JobQueuedEvent | JobPlacedEvent | JobProgressEvent | NodeRegisteredEvent | NodeStateChangedEvent | NodeStatusChangedEvent | PlatformSettingSetEvent | AccountPriceSetEvent;
 
 export type AdminEvent = AdminFactEvent;
 
@@ -90,6 +92,11 @@ export function parseAdminEvent(envelope: CloudEventEnvelope): AdminEvent | null
 	if (type === 'PlatformSettingSet') {
 		const name = text(d.name);
 		return name ? { ...stamp, type, name } : null;
+	}
+	if (type === 'AccountPriceSet') {
+		const account = text(d.account);
+		const name = text(d.name);
+		return account && name ? { ...stamp, type, account, name } : null;
 	}
 	const order = text(d.order) ?? text(envelope.correlationid);
 	const account = text(d.account);
@@ -157,7 +164,7 @@ export function foldFleet(rows: FleetNode[], live: FleetLive, since: number): Fl
 	if (facts.length === 0) return rows;
 	const nodes = new Map(rows.map((n) => [n.node_id, n]));
 	for (const fact of facts) {
-		if (fact.type === 'JobQueued' || fact.type === 'PlatformSettingSet') continue;
+		if (fact.type === 'JobQueued' || fact.type === 'PlatformSettingSet' || fact.type === 'AccountPriceSet') continue;
 		if (fact.type === 'NodeRegistered') {
 			if (!nodes.has(fact.node_id)) {
 				nodes.set(fact.node_id, { node_id: fact.node_id, name: fact.node, owner: fact.owner, status: null, on_market: true, holds_key: true, state: 'registered', driver: null, build: null, registered_at: fact.time, observed_at: null, devices: [], orders: [] });
