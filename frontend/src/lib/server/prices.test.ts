@@ -59,6 +59,18 @@ describe('reading the prices', () => {
 		expect(body.account).toBeNull();
 	});
 
+	it('invents no currency when the menu publishes none, and says mock mode holds no prices', async () => {
+		env.WINDLET_API_URL = API;
+		const fetchFn = servingApi(API, {
+			[`${DOOR}/queries/get-platform-settings`]: () => answer(200, { settings: [] }),
+			[`${DOOR}/queries/get-menu`]: () => answer(200, { currency: null }),
+			[`${DOOR}/queries/get-fleet`]: () => answer(200, { nodes: [] })
+		});
+		expect((await (await readPrices(eventFor(asFetch(fetchFn), '/prices'))).json()).currency).toBe('units');
+		env.MOCK_MODE = 'true';
+		expect((await (await readPrices(eventFor(asFetch(servingApi(API, {})), '/prices'))).json()).refused).toContain('mock mode');
+	});
+
 	it('refuses an account that cannot be an id before asking the API', async () => {
 		const res = await readPrices(eventFor(asFetch(servingApi(API, {})), '/prices?account=two%20words'));
 		expect(res.status).toBe(400);

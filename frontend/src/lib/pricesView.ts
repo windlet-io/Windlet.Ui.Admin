@@ -1,5 +1,5 @@
 import type { PriceAmount } from './apiTypes';
-import type { Parsed } from './settingsView';
+import { type Parsed, without } from './settingsView';
 
 const AMOUNT = /^price\.([a-z0-9]+)\.(datacenter|consumer)\.(base|return)$/;
 const PER_MILLION = 1_000_000;
@@ -90,6 +90,21 @@ export function parseAmount(amount: PriceAmount, text: string, currency: string)
 	if (value < amount.minimum || value > amount.maximum)
 		return { value: null, error: `Enter between ${showAmount(amount, amount.minimum, currency)} and ${showAmount(amount, amount.maximum, currency)}.` };
 	return { value, error: null };
+}
+
+export interface AwaitedAmount {
+	value: number;
+	setAt: string | null;
+}
+
+export function settleAmounts(errors: Record<string, string>, awaited: Record<string, AwaitedAmount>, held: Record<string, PriceAmount>): { errors: Record<string, string>; awaited: Record<string, AwaitedAmount> } {
+	const done = Object.keys(awaited).filter((at) => {
+		const now = held[at];
+		const sent = awaited[at];
+		return now !== undefined && sent !== undefined && (now.value !== sent.value || now.set_at !== sent.setAt);
+	});
+	if (done.length === 0) return { errors, awaited };
+	return { errors: without(errors, done), awaited: without(awaited, done) };
 }
 
 export function provenance(amount: PriceAmount, formatAt: (iso: string | null) => string): string {

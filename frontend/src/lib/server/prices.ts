@@ -9,6 +9,7 @@ import { SET_UNCONFIRMED } from './settings';
 import { getApiOrigin, isMockMode, json } from './utils';
 
 const SET_TIMEOUT_MS = 30_000;
+const NO_CURRENCY = 'units';
 const SET_GLOBAL = { type: 'SetPlatformSetting', dataschema: 'set-platform-setting/1.0' } as const;
 const SET_ACCOUNT = { type: 'SetAccountPrice', dataschema: 'set-account-price/1.0' } as const;
 const PRICE = /^price(\.[a-z0-9_]+)+$/;
@@ -69,14 +70,14 @@ export function readPrices(event: RequestEvent): Promise<Response> {
 			]);
 			const refused = account && 'refused' in account ? sanitiseText(account.refused, 300) : null;
 			return {
-				currency: sanitiseText(menu.currency, 8) || 'EUR',
+				currency: sanitiseText(menu.currency, 8) || NO_CURRENCY,
 				amounts: globalAmounts(settings),
 				accounts: hostingAccounts(fleet),
 				account: account && !('refused' in account) ? { id: account.account, amounts: accountAmounts(account) } : null,
 				refused
 			};
 		},
-		mock: () => ({ currency: 'EUR', amounts: [], accounts: [], account: null, refused: null })
+		mock: () => ({ currency: NO_CURRENCY, amounts: [], accounts: [], account: null, refused: 'Prices are read and set against the Windlet API, not in mock mode.' })
 	});
 }
 

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { PriceAmount } from './apiTypes';
-import { bySize, consequence, FLEET_MULTIPLIER, inputOf, multiplierFor, multiplierOf, parseAmount, pendingOf, pricePerHour, provenance, showAmount } from './pricesView';
+import { bySize, consequence, FLEET_MULTIPLIER, inputOf, multiplierFor, multiplierOf, parseAmount, pendingOf, pricePerHour, provenance, settleAmounts, showAmount } from './pricesView';
 
 function amount(name: string, value: number, more: Partial<PriceAmount> = {}): PriceAmount {
 	return { name, label: name, description: '', value, minimum: 0, maximum: 1_000_000_000, global: null, override: null, set_by_you: false, set_at: null, ...more };
@@ -63,6 +63,16 @@ describe('the prices page', () => {
 	it('refuses what is no number or outside the bounds, in words', () => {
 		expect(parseAmount(BASE, 'abc', 'EUR').error).toContain('EUR per hour');
 		expect(parseAmount(MULTIPLIER, '3.01', 'EUR').error).toContain('between 0.00 and 3.00');
+	});
+
+	it('keeps a set it could not confirm until its amount changes on a re-read, and then drops its error', () => {
+		const at = BASE.name;
+		const errors = { [at]: 'Not confirmed.', other: 'Kept.' };
+		const awaited = { [at]: { value: BASE.value, setAt: BASE.set_at } };
+		expect(settleAmounts(errors, awaited, { [at]: BASE })).toEqual({ errors, awaited });
+		expect(settleAmounts(errors, awaited, {})).toEqual({ errors, awaited });
+		expect(settleAmounts(errors, awaited, { [at]: { ...BASE, value: 80_000 } })).toEqual({ errors: { other: 'Kept.' }, awaited: {} });
+		expect(settleAmounts(errors, awaited, { [at]: { ...BASE, set_at: '2026-11-01T10:00:00Z' } })).toEqual({ errors: { other: 'Kept.' }, awaited: {} });
 	});
 
 	it('says whose value it is', () => {

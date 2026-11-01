@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { onMount } from 'svelte';
+	import { onMount, untrack } from 'svelte';
 	import { toast } from 'svelte-5-french-toast';
 	import type { PriceAmount, Prices } from '#lib/apiTypes.js';
 	import AmountRow from '#lib/components/AmountRow.svelte';
@@ -11,7 +11,7 @@
 	import { BRAND } from '#lib/config.js';
 	import { OwnResource } from '#lib/loader.svelte.js';
 	import { PRICES_HREF } from '#lib/navItems.js';
-	import { bySize, consequence, multiplierFor, multiplierOf, NO_OVERRIDE, pricePerHour, showAmount, showPrice } from '#lib/pricesView.js';
+	import { type AwaitedAmount, bySize, consequence, multiplierFor, multiplierOf, NO_OVERRIDE, pricePerHour, settleAmounts, showAmount, showPrice } from '#lib/pricesView.js';
 	import { outcomeOfSet } from '#lib/settingsView.js';
 	import { connectLive } from '#lib/state/live.svelte.js';
 	import { ensureUserLoaded, onSessionReturn, recheckSession, session } from '#lib/state/session.svelte.js';
@@ -25,12 +25,25 @@
 	let accountInput = $state('');
 	let saving = $state('');
 	let errors = $state<Record<string, string>>({});
+	let awaited = $state<Record<string, AwaitedAmount>>({});
 	let asking = $state<{ amount: PriceAmount; value: number | typeof NO_OVERRIDE; account: string | null } | null>(null);
 
-	const currency = $derived(res.data?.currency ?? 'EUR');
+	const currency = $derived(res.data?.currency ?? '');
 	const fleetMultiplier = $derived(multiplierOf(res.data?.amounts ?? []));
 	const accountAmounts = $derived(res.data?.account?.amounts ?? []);
 	const accountMultiplier = $derived(multiplierOf(accountAmounts));
+
+	const held = $derived(
+		Object.fromEntries([...(res.data?.amounts ?? []).map((a) => [key(a.name, null), a] as const), ...accountAmounts.map((a) => [key(a.name, res.data?.account?.id ?? null), a] as const)])
+	);
+
+	$effect(() => {
+		const next = settleAmounts(untrack(() => errors), awaited, held);
+		if (next.awaited !== untrack(() => awaited)) {
+			errors = next.errors;
+			awaited = next.awaited;
+		}
+	});
 
 	function key(name: string, account: string | null): string {
 		return account ? `${account}/${name}` : name;
@@ -64,6 +77,8 @@
 			const outcome = outcomeOfSet(answer.status, body);
 			if (outcome.recheckSession) void recheckSession();
 			errors = { ...errors, [at]: outcome.error };
+			const { [at]: _settled, ...others } = awaited;
+			awaited = outcome.error && outcome.reread ? { ...others, [at]: { value: amount.value, setAt: amount.set_at } } : others;
 			if (outcome.reread) await res.refresh();
 			if (!outcome.error) toast.success(amount.label);
 		} catch {
