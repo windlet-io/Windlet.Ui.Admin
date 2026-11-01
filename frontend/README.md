@@ -20,14 +20,11 @@ what the stream said. Against the API, set `MOCK_MODE=false` and
 endpoints its `io.windlet.admin` service names (`{origin}/api/best/tenants/platform-001`, the admin lane), each with the admin's Hanko session as a
 bearer; the API takes the caller from that credential.
 
-On Windows, `scripts/gate.sh all` cannot load the `.svelte.test.ts` files (vite's module runner), so the gate's
-check, test and build run in a `node:24` container from what is committed, and the image step on the host, all from
-the repository's root (in a scratch worktree, its root):
+On Windows, `scripts/gate.sh all` runs on the host from Git Bash, on the working tree, with the dev server on 5184
+stopped first: its `npm ci` fails with EPERM while a server holds `node_modules`.
 
-```bash
-rm -rf /tmp/ui-gate && mkdir -p /tmp/ui-gate && git archive HEAD | tar -x -C /tmp/ui-gate
-MSYS_NO_PATHCONV=1 docker run --rm -v "$(cygpath -w /tmp/ui-gate):/w" -w /w node:24 bash -c 'for s in check test build; do bash scripts/gate.sh $s || exit 1; done'
-(cd /tmp/ui-gate && bash scripts/gate.sh image)
-```
+`vitest.client.ts` imports only types from vitest. On Windows, Vitest's loader of an environment file turns the `?v=`
+query Vite puts on a package that file imports into `%3Fv=`, and the worker fails to start with `Cannot find module
+vitest/dist/runtime.js?v=…`.
 
 The repo's contract is [`../.github/instructions/general.instructions.md`](../.github/instructions/general.instructions.md).
