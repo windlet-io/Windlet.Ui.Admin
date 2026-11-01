@@ -54,7 +54,8 @@ export function multiplierFor(tier: Tier, multiplier: number, account: string | 
 	return tier === 'consumer' && !account ? HUNDREDTHS : multiplier;
 }
 
-export function pendingOf(amount: PriceAmount, parsed: Parsed | null): number | null {
+export function pendingOf(amount: PriceAmount, parsed: Parsed | null, busy = false): number | null {
+	if (busy) return null;
 	const held = amount.global === null ? amount.value : amount.override;
 	return parsed?.value !== undefined && parsed.value !== null && parsed.value !== held ? parsed.value : null;
 }

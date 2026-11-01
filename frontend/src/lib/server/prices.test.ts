@@ -1,6 +1,7 @@
 import type { RequestEvent } from '@sveltejs/kit';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { hostingAccounts, readPrices, requestedPrice, setPrice } from './prices';
+import { SET_UNCONFIRMED } from './settings';
 import { forgetSurfaces } from './surface';
 import { answer, asFetch, servingApi } from './testApi';
 
@@ -63,6 +64,21 @@ describe('reading the prices', () => {
 		expect(res.status).toBe(400);
 	});
 
+	it('serves an account the API accepts, with its override beside the global amount', async () => {
+		env.WINDLET_API_URL = API;
+		const fetchFn = servingApi(API, {
+			[`${DOOR}/queries/get-platform-settings`]: () => answer(200, { settings: [] }),
+			[`${DOOR}/queries/get-menu`]: () => answer(200, { currency: 'EUR' }),
+			[`${DOOR}/queries/get-fleet`]: () => answer(200, { nodes: [] }),
+			[`${DOOR}/queries/get-account-prices?account=acct-1`]: () =>
+				answer(200, { account: 'acct-1', amounts: [{ name: 'price.small.consumer.base', label: 'small', description: 'd', unit: 'x', global: 50, override: 20, value: 20, minimum: 1, maximum: 100, set_by: 'a', set_by_self: true, set_at: '2026-11-01T10:00:00Z' }] })
+		});
+		const body = await (await readPrices(eventFor(asFetch(fetchFn), '/prices?account=acct-1'))).json();
+		expect(body.refused).toBeNull();
+		expect(body.account.id).toBe('acct-1');
+		expect(body.account.amounts[0]).toMatchObject({ name: 'price.small.consumer.base', global: 50, override: 20, value: 20, set_by_you: true, set_at: '2026-11-01T10:00:00Z' });
+	});
+
 	it('keeps the page when the API refuses the account, and says why', async () => {
 		env.WINDLET_API_URL = API;
 		const fetchFn = servingApi(API, {
@@ -91,6 +107,35 @@ describe('setting a price', () => {
 		expect(requestedPrice({ name: 'price.small.datacenter.base', value: 'default', account: 'a' })).toEqual({ name: 'price.small.datacenter.base', value: 'default', account: 'a' });
 		expect(requestedPrice({ name: 'registry.quota_bytes', value: '1' })).toBeNull();
 		expect(requestedPrice({ name: 'price.small.datacenter.base', value: '1', account: 'two words' })).toBeNull();
+	});
+
+	const WANTED = { name: 'price.small.datacenter.base', value: '72000' };
+
+	it('asks for a sign-in, a whole number and the real API before it sends anything', async () => {
+		const signedOut = eventFor(asFetch(servingApi(API, {})), '/prices', WANTED);
+		(signedOut.locals as { isAuthenticated: boolean }).isAuthenticated = false;
+		expect((await setPrice(signedOut)).status).toBe(401);
+		env.WINDLET_API_URL = API;
+		expect((await setPrice(eventFor(asFetch(servingApi(API, {})), '/prices', { name: 'registry.quota_bytes', value: '1' }))).status).toBe(400);
+		env.MOCK_MODE = 'true';
+		expect((await setPrice(eventFor(asFetch(servingApi(API, {})), '/prices', WANTED))).status).toBe(400);
+		env.MOCK_MODE = '';
+		env.WINDLET_API_URL = '';
+		expect((await setPrice(eventFor(asFetch(servingApi(API, {})), '/prices', WANTED))).status).toBe(503);
+	});
+
+	it("passes on the API's refusal, and says when the answer did not come back", async () => {
+		env.WINDLET_API_URL = API;
+		const answering = (status: number, body: unknown) => setPrice(eventFor(asFetch(servingApi(API, { [COMMANDS]: () => answer(status, body) })), '/prices', WANTED));
+		const refused = await answering(400, { error: { code: 'INVALID', message: 'Value must be between 1 and 2.' } });
+		expect(refused.status).toBe(400);
+		expect((await refused.json()).error).toContain('Value must be');
+		const late = await answering(504, {});
+		expect(late.status).toBe(503);
+		expect(await late.json()).toEqual({ error: SET_UNCONFIRMED, unconfirmed: true });
+		const unsure = await answering(503, { error: { code: 'UNAVAILABLE', message: 'not confirmed yet' } });
+		expect(unsure.status).toBe(503);
+		expect(await unsure.json()).toMatchObject({ unconfirmed: true });
 	});
 
 	it('sends set-account-price for an account and set-platform-setting without one', async () => {

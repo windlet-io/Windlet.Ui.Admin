@@ -39,6 +39,7 @@ describe('the prices page', () => {
 		expect(pendingOf(BASE, { value: null, error: 'no' })).toBeNull();
 		expect(pendingOf({ ...BASE, global: 72_000 }, { value: 72_000, error: null })).toBe(72_000);
 		expect(pendingOf({ ...BASE, global: 72_000, override: 80_000, value: 80_000 }, { value: 80_000, error: null })).toBeNull();
+		expect(pendingOf(BASE, { value: 80_000, error: null }, true)).toBeNull();
 	});
 
 	it('says what setting it does: holds now for a datacenter amount, kept for a consumer amount or an account', () => {

@@ -18,7 +18,7 @@
 
 	let draft = $state<string | null>(null);
 	const parsed = $derived(draft === null ? null : parseAmount(amount, draft, currency));
-	const pending = $derived(pendingOf(amount, parsed));
+	const pending = $derived(pendingOf(amount, parsed, busy));
 	const fieldId = $props.id();
 
 	$effect(() => {
@@ -31,7 +31,7 @@
 	class="row"
 	onsubmit={(e) => {
 		e.preventDefault();
-		if (pending !== null && !busy) onask(amount, pending);
+		if (pending !== null) onask(amount, pending);
 	}}
 >
 	<label class="field" for={fieldId}>
@@ -54,7 +54,7 @@
 		</span>
 	</label>
 	<div class="actions">
-		<button class="btn-primary" type="submit" disabled={pending === null || busy}>{saving ? 'Saving…' : 'Set'}</button>
+		<button class="btn-primary" type="submit" disabled={pending === null}>{saving ? 'Saving…' : 'Set'}</button>
 		{#if amount.override !== null}
 			<button class="btn-secondary" type="button" disabled={busy} onclick={() => onask(amount, NO_OVERRIDE)}>Use global</button>
 		{/if}
