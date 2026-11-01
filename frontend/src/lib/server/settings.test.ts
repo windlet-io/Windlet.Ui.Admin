@@ -1,7 +1,7 @@
 import type { RequestEvent } from '@sveltejs/kit';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { forgetMockSettings } from './mockData';
-import { readSettings, SET_UNCONFIRMED, setSetting } from './settings';
+import { readSettings, SET_UNCONFIRMED, setSetting, settingsOf } from './settings';
 import { forgetSurfaces } from './surface';
 import { answer, asFetch, servingApi } from './testApi';
 
@@ -38,6 +38,13 @@ const QUOTA = {
 	set_by_self: false,
 	set_at: '2026-10-28T10:00:00Z'
 };
+
+describe('the settings page', () => {
+	it('leaves the prices to their own page', () => {
+		const shown = settingsOf({ settings: [QUOTA, { ...QUOTA, name: 'price.small.datacenter.base' }, { ...QUOTA, name: 'price.fleet_return_multiplier' }] } as never);
+		expect(shown.settings.map((s) => s.name)).toEqual(['registry.quota_bytes']);
+	});
+});
 
 function eventFor(fetchFn: typeof fetch, init?: { method: string; body?: unknown }, isAuthenticated = true): RequestEvent {
 	const url = new URL('https://admin.windlet.example/settings');

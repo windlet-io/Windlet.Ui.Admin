@@ -33,6 +33,14 @@ describe('parseAdminEvent', () => {
 		expect(foldFleet(rows, feed(event('PlatformSettingSet', { name: 'registry.quota_bytes' })), 0)).toEqual(rows);
 	});
 
+	it("reads an account's price by its account and name, and lays nothing of it over the fleet", () => {
+		expect(parseAdminEvent(event('AccountPriceSet', { account: 'acct-1', name: 'price.small.consumer.base', value: '20000', set_by: 'a' }))).toMatchObject({ type: 'AccountPriceSet', account: 'acct-1', name: 'price.small.consumer.base' });
+		expect(parseAdminEvent(event('AccountPriceSet', { name: 'price.small.consumer.base' }))).toBeNull();
+		expect(parseAdminEvent(event('AccountPriceSet', { account: 'acct-1' }))).toBeNull();
+		const rows = [mockNode('mig', NOW)];
+		expect(foldFleet(rows, feed(event('AccountPriceSet', { account: 'acct-1', name: 'price.small.consumer.base' })), 0)).toEqual(rows);
+	});
+
 	it('takes the order from the correlation id when the data does not name it', () => {
 		const e = { ...event('JobStarted', { account: 'a', node_id: MIG }), correlationid: 'o-7' };
 		expect(parseAdminEvent(e)).toMatchObject({ order: 'o-7' });

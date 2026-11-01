@@ -8,12 +8,13 @@
 		label: string;
 		currency: string;
 		saving: boolean;
+		busy: boolean;
 		error: string;
 		onask: (amount: PriceAmount, value: number | typeof NO_OVERRIDE) => void;
 		onedit: (name: string) => void;
 	}
 
-	let { amount, label, currency, saving, error, onask, onedit }: Props = $props();
+	let { amount, label, currency, saving, busy, error, onask, onedit }: Props = $props();
 
 	let draft = $state<string | null>(null);
 	const parsed = $derived(draft === null ? null : parseAmount(amount, draft, currency));
@@ -30,7 +31,7 @@
 	class="row"
 	onsubmit={(e) => {
 		e.preventDefault();
-		if (pending !== null) onask(amount, pending);
+		if (pending !== null && !busy) onask(amount, pending);
 	}}
 >
 	<label class="field" for={fieldId}>
@@ -53,9 +54,9 @@
 		</span>
 	</label>
 	<div class="actions">
-		<button class="btn-primary" type="submit" disabled={pending === null || saving}>{saving ? 'Saving…' : 'Set'}</button>
+		<button class="btn-primary" type="submit" disabled={pending === null || busy}>{saving ? 'Saving…' : 'Set'}</button>
 		{#if amount.override !== null}
-			<button class="btn-secondary" type="button" disabled={saving} onclick={() => onask(amount, NO_OVERRIDE)}>Use global</button>
+			<button class="btn-secondary" type="button" disabled={busy} onclick={() => onask(amount, NO_OVERRIDE)}>Use global</button>
 		{/if}
 	</div>
 	<p class="meta">
