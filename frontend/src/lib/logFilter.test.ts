@@ -253,7 +253,7 @@ describe('the cloud of services', () => {
 	});
 
 	it('says a count short', () => {
-		expect(compactCount(1200, 'en-GB')).toBe('1.2K');
+		expect(compactCount(1200, 'en-US')).toBe('1.2K');
 	});
 });
 
