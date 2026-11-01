@@ -165,6 +165,19 @@ function timelineOf(lines: LogLine[], from: number, to: number, size: number): L
 	return timeline;
 }
 
+const ORDERED_COLUMNS = ['service', 'level', 'correlationId', 'errorType', 'logger'];
+
+function inOrder(lines: LogLine[], sort: string | undefined, order: string | undefined): LogLine[] {
+	if (!sort || !ORDERED_COLUMNS.includes(sort)) return order === 'asc' ? [...lines].reverse() : lines;
+	const sign = order === 'asc' ? 1 : -1;
+	const held = (l: LogLine): string | null => l[sort as keyof LogLine] ?? null;
+	return [...lines].sort((a, b) => {
+		const [x, y] = [held(a), held(b)];
+		if (x === null || y === null) return x === y ? 0 : x === null ? 1 : -1;
+		return sign * x.localeCompare(y);
+	});
+}
+
 export function mockLogs(filters: QueryParams, limit: number, after?: string, now = Date.now()): LogsAnswer {
 	const to = filters.to ? Date.parse(filters.to) : now;
 	const from = filters.from ? Date.parse(filters.from) : to - DAY_MS;
@@ -175,7 +188,7 @@ export function mockLogs(filters: QueryParams, limit: number, after?: string, no
 		.filter((l) => saysAllOf(l, filters.text));
 	const kept = namesIn(filters.service);
 	const left = namesIn(filters.excludeService);
-	const lines = narrowed.filter((l) => (kept.length === 0 || kept.includes(l.service)) && !left.includes(l.service));
+	const lines = inOrder(narrowed.filter((l) => (kept.length === 0 || kept.includes(l.service)) && !left.includes(l.service)), filters.sort, filters.order);
 	const offset = after ? Number(after.split('_')[1]) : 0;
 	const end = offset + limit;
 	return {

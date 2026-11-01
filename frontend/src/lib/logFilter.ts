@@ -1,10 +1,14 @@
-import type { LogBucket, LogLine, LogsAnswer } from './apiTypes';
+import type { LogBucket, LogCount, LogLine, LogsAnswer } from './apiTypes';
 import { formatLocale, formatNumber, formatTime } from './format';
 import { LOGS_HREF } from './navItems';
 
 export type LogRange = '15m' | '1h' | '24h' | '7d' | 'custom';
 
 export type LogLevel = '' | 'Information' | 'Warning' | 'Error';
+
+export type LogColumn = 'at' | 'service' | 'level' | 'correlationId' | 'errorType' | 'logger';
+
+export type LogOrder = 'asc' | 'desc';
 
 export interface LogFilterState {
 	range: LogRange;
@@ -15,12 +19,17 @@ export interface LogFilterState {
 	level: LogLevel;
 	text: string;
 	correlationId: string;
+	sort: LogColumn;
+	order: LogOrder;
 }
 
 export const REFRESH_MS = 10_000;
 export const LOG_TEXT_MAX = 200;
 export const LOG_CORRELATION_MAX = 128;
 
+const WORD_SMALLEST_REM = 0.8;
+const WORD_LARGEST_REM = 1.7;
+const FILTERABLE_LEVELS: LogLevel[] = ['Information', 'Warning', 'Error'];
 const MINUTE_MS = 60_000;
 const HOUR_MS = 60 * MINUTE_MS;
 
@@ -39,7 +48,7 @@ export const LOG_LEVELS: { value: LogLevel; label: string }[] = [
 	{ value: 'Error', label: 'Error' }
 ];
 
-export const NO_LOG_FILTER: LogFilterState = { range: '1h', from: '', to: '', service: [], excludeService: [], level: '', text: '', correlationId: '' };
+export const NO_LOG_FILTER: LogFilterState = { range: '1h', from: '', to: '', service: [], excludeService: [], level: '', text: '', correlationId: '', sort: 'at', order: 'desc' };
 
 function isoOf(local: string): string {
 	const at = new Date(local);
@@ -64,6 +73,10 @@ export function toParams(filter: LogFilterState, now: number): URLSearchParams {
 	setIf(params, 'level', filter.level);
 	setIf(params, 'text', filter.text.trim());
 	setIf(params, 'correlationId', filter.correlationId.trim());
+	if (filter.sort !== 'at' || filter.order !== 'desc') {
+		params.set('sort', filter.sort);
+		params.set('order', filter.order);
+	}
 	return params;
 }
 
@@ -72,6 +85,11 @@ export function logsPath(filter: LogFilterState, now: number, after: string | nu
 	if (after) params.set('after', after);
 	const search = params.toString();
 	return search ? `${LOGS_HREF}?${search}` : LOGS_HREF;
+}
+
+export function orderBy(filter: LogFilterState, column: LogColumn): LogFilterState {
+	if (filter.sort === column) return { ...filter, order: filter.order === 'asc' ? 'desc' : 'asc' };
+	return { ...filter, sort: column, order: column === 'at' ? 'desc' : 'asc' };
 }
 
 export function onlyService(filter: LogFilterState, name: string): LogFilterState {
@@ -96,6 +114,40 @@ export function dropService(filter: LogFilterState, name: string): LogFilterStat
 
 export function serviceChips(filter: LogFilterState): { name: string; out: boolean }[] {
 	return [...filter.service.map((name) => ({ name, out: false })), ...filter.excludeService.map((name) => ({ name, out: true }))];
+}
+
+export function serviceCloud(services: LogCount[]): LogCount[] {
+	return [...services].sort((a, b) => a.name.localeCompare(b.name));
+}
+
+export function wordRem(count: number, largest: number): number {
+	return WORD_SMALLEST_REM + (WORD_LARGEST_REM - WORD_SMALLEST_REM) * (Math.log1p(count) / Math.log1p(Math.max(1, largest)));
+}
+
+export function compactCount(count: number, locale = formatLocale()): string {
+	return new Intl.NumberFormat(locale, { notation: 'compact' }).format(count);
+}
+
+export interface LevelRow {
+	name: string;
+	count: number | null;
+	target: LogLevel;
+	chosen: boolean;
+}
+
+export function levelFilterOf(name: string): LogLevel {
+	if (name === 'Critical') return 'Error';
+	return (FILTERABLE_LEVELS as string[]).includes(name) ? (name as LogLevel) : '';
+}
+
+export function levelRows(levels: LogCount[], selected: LogLevel): LevelRow[] {
+	const names = [...FILTERABLE_LEVELS, ...levels.map((l) => l.name).filter((name) => !(FILTERABLE_LEVELS as string[]).includes(name))];
+	return names.map((name) => {
+		const target = levelFilterOf(name);
+		const chosen = target !== '' && target === selected;
+		const answered = levels.find((l) => l.name === name)?.count;
+		return { name, target, chosen, count: answered ?? (selected && !chosen ? null : 0) };
+	});
 }
 
 export function errorShare(lines: number, errors: number): number {
@@ -128,6 +180,10 @@ export function tableHeld(table: LogTable): boolean {
 
 export function withRead(table: LogTable, answer: Pick<LogsAnswer, 'lines' | 'after'>): LogTable {
 	return tableHeld(table) ? table : { ...table, lines: answer.lines, after: answer.after };
+}
+
+export function withFirstRead(table: LogTable, answer: Pick<LogsAnswer, 'lines' | 'after'>): LogTable {
+	return withRead(released(table), answer);
 }
 
 export function readingFurther(table: LogTable): LogTable {
@@ -167,6 +223,37 @@ export function bucketTip(point: LogBucket, bucket: string, locale = formatLocal
 }
 
 export function bucketAt(x: number, width: number, count: number): number | null {
-	if (count === 0 || width <= 0 || x < 0 || x >= width) return null;
-	return Math.min(count - 1, Math.floor((x / width) * count));
+	if (count === 0 || width <= 0 || x < 0 || x > width) return null;
+	return Math.round((x / width) * (count - 1));
+}
+
+function roundStep(rough: number): number {
+	const power = 10 ** Math.floor(Math.log10(rough));
+	const leading = rough / power;
+	return Math.max(1, (leading <= 1 ? 1 : leading <= 2 ? 2 : leading <= 5 ? 5 : 10) * power);
+}
+
+export function timelineScale(values: number[]): { ceiling: number; ticks: number[] } {
+	const busiest = Math.max(1, ...values);
+	const step = roundStep(busiest / 4);
+	const ceiling = Math.ceil(busiest / step) * step;
+	return { ceiling, ticks: Array.from({ length: Math.round(ceiling / step) + 1 }, (_, i) => i * step) };
+}
+
+export function timelineX(index: number, count: number, width: number): number {
+	return count < 2 ? width / 2 : (index / (count - 1)) * width;
+}
+
+export function timelineY(value: number, ceiling: number, height: number): number {
+	return height - (value / ceiling) * height;
+}
+
+export function timelinePath(values: number[], ceiling: number, width: number, height: number): string {
+	const path = values.map((value, i) => `${i ? 'L' : 'M'}${timelineX(i, values.length, width)},${timelineY(value, ceiling, height)}`).join(' ');
+	return values.length === 1 ? `${path} ${path.replace('M', 'L')}` : path;
+}
+
+export function tickIndexes(count: number, wanted: number): number[] {
+	if (count <= wanted) return Array.from({ length: count }, (_, i) => i);
+	return Array.from({ length: wanted }, (_, i) => Math.round((i * (count - 1)) / (wanted - 1)));
 }

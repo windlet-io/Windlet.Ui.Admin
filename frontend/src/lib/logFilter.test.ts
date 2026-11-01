@@ -4,23 +4,33 @@ import {
 	bucketAt,
 	bucketLabel,
 	bucketTip,
+	compactCount,
 	dropService,
 	EMPTY_TABLE,
 	errorArc,
 	errorShareLabel,
 	leaveOutService,
+	levelFilterOf,
+	levelRows,
 	lineKey,
 	lineTime,
 	logsPath,
 	NO_LOG_FILTER,
 	onlyService,
+	orderBy,
 	readingFurther,
 	released,
 	serviceChips,
+	serviceCloud,
 	tableHeld,
+	tickIndexes,
+	timelinePath,
+	timelineScale,
 	toggledLine,
 	toParams,
+	wordRem,
 	withOlder,
+	withFirstRead,
 	withRead,
 	type LogFilterState
 } from './logFilter';
@@ -210,13 +220,107 @@ describe('the clock of a line and a bucket', () => {
 	});
 });
 
+describe('the order of the lines', () => {
+	it('sends nothing for the newest first, and both for anything else', () => {
+		expect([...toParams(NO_LOG_FILTER, NOW).keys()]).toEqual(['from']);
+		const oldest = toParams({ ...NO_LOG_FILTER, order: 'asc' }, NOW);
+		expect([oldest.get('sort'), oldest.get('order')]).toEqual(['at', 'asc']);
+		const service = toParams({ ...NO_LOG_FILTER, sort: 'service', order: 'desc' }, NOW);
+		expect([service.get('sort'), service.get('order')]).toEqual(['service', 'desc']);
+	});
+
+	it('starts a column from its first value and the time from the newest, and a second click turns it round', () => {
+		const service = orderBy(NO_LOG_FILTER, 'service');
+		expect([service.sort, service.order]).toEqual(['service', 'asc']);
+		expect(orderBy(service, 'service').order).toBe('desc');
+		const back = orderBy(service, 'at');
+		expect([back.sort, back.order]).toEqual(['at', 'desc']);
+		expect(orderBy(NO_LOG_FILTER, 'at').order).toBe('asc');
+	});
+});
+
+describe('the cloud of services', () => {
+	it('stays in name order whatever the counts, so a refresh moves no word', () => {
+		const cloud = serviceCloud([{ name: 'pricing', count: 900 }, { name: 'api', count: 1 }]);
+		expect(cloud.map((s) => s.name)).toEqual(['api', 'pricing']);
+	});
+
+	it('sizes a word on a log scale, the quietest still readable and the busiest the largest', () => {
+		expect(wordRem(0, 1000)).toBe(0.8);
+		expect(wordRem(1000, 1000)).toBeCloseTo(1.7);
+		expect(wordRem(10, 1000)).toBeGreaterThan(1.1);
+		expect(wordRem(0, 0)).toBe(0.8);
+	});
+
+	it('says a count short', () => {
+		expect(compactCount(1200, 'en-GB')).toBe('1.2K');
+	});
+});
+
+describe('the levels', () => {
+	const ALL = [{ name: 'Information', count: 7 }, { name: 'Error', count: 2 }];
+
+	it('keeps the levels the filter takes in place, a level with no line at zero', () => {
+		expect(levelRows(ALL, '').map((r) => [r.name, r.count, r.chosen])).toEqual([['Information', 7, false], ['Warning', 0, false], ['Error', 2, false]]);
+	});
+
+	it('has no count for a level not chosen while another is, and a chosen one with no line is zero', () => {
+		expect(levelRows([{ name: 'Error', count: 2 }], 'Error').map((r) => [r.name, r.count, r.chosen])).toEqual([['Information', null, false], ['Warning', null, false], ['Error', 2, true]]);
+		expect(levelRows([], 'Warning').find((r) => r.name === 'Warning')?.count).toBe(0);
+	});
+
+	it('takes Critical to the filter that holds it, and a level the filter cannot ask for to none', () => {
+		expect(levelFilterOf('Critical')).toBe('Error');
+		expect(levelFilterOf('Debug')).toBe('');
+		const rows = levelRows([{ name: 'Error', count: 1 }, { name: 'Critical', count: 1 }], 'Error');
+		expect(rows.filter((r) => r.chosen).map((r) => r.name)).toEqual(['Error', 'Critical']);
+	});
+});
+
+describe('the timeline', () => {
+	it('rounds its ceiling above the busiest bucket, and an empty window still has a scale', () => {
+		expect(timelineScale([120, 620, 40])).toEqual({ ceiling: 800, ticks: [0, 200, 400, 600, 800] });
+		expect(timelineScale([]).ceiling).toBe(1);
+	});
+
+	it('draws a line through the points, and one point in the middle', () => {
+		expect(timelinePath([0, 10, 5], 10, 200, 100)).toBe('M0,100 L100,0 L200,50');
+		expect(timelinePath([5], 10, 200, 100)).toBe('M100,50 L100,50');
+	});
+
+	it('labels the ends and spreads the rest', () => {
+		expect(tickIndexes(61, 3)).toEqual([0, 30, 60]);
+		expect(tickIndexes(2, 5)).toEqual([0, 1]);
+		expect(tickIndexes(0, 5)).toEqual([]);
+	});
+});
+
+describe('a lone point on the timeline', () => {
+	it('goes on to itself, because a path of one move draws nothing', () => {
+		expect(timelinePath([3], 3, 100, 100)).toBe('M50,0 L50,0');
+		expect(timelinePath([3, 0], 3, 100, 100)).toBe('M0,0 L100,100');
+	});
+});
+
+describe('the first answer to a filter', () => {
+	it('takes the table from a line opened on what it replaces, where a later read leaves it held', () => {
+		const old = { ...EMPTY_TABLE, lines: [], open: 'a line', after: null };
+		const answer = { lines: [], after: 'next' };
+		expect(withRead(old, answer).after).toBeNull();
+		const first = withFirstRead(old, answer);
+		expect(first.after).toBe('next');
+		expect(first.open).toBeNull();
+	});
+});
+
 describe('the bucket under the pointer', () => {
 	it('finds the column, and none off the plot or on an empty one', () => {
-		expect(bucketAt(0, 600, 60)).toBe(0);
-		expect(bucketAt(305, 600, 60)).toBe(30);
-		expect(bucketAt(599.9, 600, 60)).toBe(59);
-		expect(bucketAt(600, 600, 60)).toBeNull();
-		expect(bucketAt(-1, 600, 60)).toBeNull();
+		expect(bucketAt(0, 600, 61)).toBe(0);
+		expect(bucketAt(304, 600, 61)).toBe(30);
+		expect(bucketAt(306, 600, 61)).toBe(31);
+		expect(bucketAt(600, 600, 61)).toBe(60);
+		expect(bucketAt(601, 600, 61)).toBeNull();
+		expect(bucketAt(-1, 600, 61)).toBeNull();
 		expect(bucketAt(10, 600, 0)).toBeNull();
 		expect(bucketAt(10, 0, 60)).toBeNull();
 	});

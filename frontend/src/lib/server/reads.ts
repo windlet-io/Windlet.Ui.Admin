@@ -31,14 +31,16 @@ export function readFleetNode(event: RequestEvent): Promise<Response> {
 export function readLogs(event: RequestEvent): Promise<Response> {
 	const filters = logFiltersOf(event.url.searchParams);
 	const after = event.url.searchParams.get('after') ?? undefined;
+	const sort = event.url.searchParams.get('sort') ?? undefined;
+	const order = event.url.searchParams.get('order') ?? undefined;
 	return proxyQueries<LogsAnswer>(event, {
 		read: async (run) => {
 			const [page, summary] = await Promise.all([
-				run<LogLinesAnswer>('list-log-lines', { ...filters, limit: String(LOG_PAGE_SIZE), after }),
+				run<LogLinesAnswer>('list-log-lines', { ...filters, limit: String(LOG_PAGE_SIZE), after, sort, order }),
 				after ? Promise.resolve(null) : run<LogSummary>('get-log-summary', filters)
 			]);
 			return { summary, lines: page.lines, after: page.after };
 		},
-		mock: () => mockLogs(filters, LOG_PAGE_SIZE, after)
+		mock: () => mockLogs({ ...filters, sort, order }, LOG_PAGE_SIZE, after)
 	});
 }

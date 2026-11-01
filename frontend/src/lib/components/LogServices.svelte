@@ -1,7 +1,7 @@
 <script lang="ts">
 	import type { LogCount } from '#lib/apiTypes.js';
 	import { formatNumber } from '#lib/format.js';
-	import { dropService, leaveOutService, onlyService, serviceChips, type LogFilterState } from '#lib/logFilter.js';
+	import { compactCount, dropService, leaveOutService, onlyService, serviceChips, serviceCloud, wordRem, type LogFilterState } from '#lib/logFilter.js';
 
 	interface Props {
 		services: LogCount[];
@@ -12,10 +12,11 @@
 	let { services, filter, onchange }: Props = $props();
 
 	const largest = $derived(Math.max(1, ...services.map((s) => s.count)));
+	const cloud = $derived(serviceCloud(services));
 	const chips = $derived(serviceChips(filter));
 </script>
 
-<section class="services">
+<section class="services panel">
 	<h2 class="section-title">Services</h2>
 	{#if chips.length > 0}
 		<div class="chips">
@@ -30,11 +31,10 @@
 		<p class="muted none">No lines in this window.</p>
 	{:else}
 		<ul>
-			{#each services as service (service.name)}
-				<li class:left-out={filter.excludeService.includes(service.name)}>
-					<button type="button" class="name" title="Only this service" onclick={() => onchange(onlyService(filter, service.name))}>{service.name}</button>
-					<span class="bar" aria-hidden="true"><span style:width="{(service.count / largest) * 100}%"></span></span>
-					<span class="count num">{formatNumber(service.count, 0)}</span>
+			{#each cloud as service (service.name)}
+				<li class:only={filter.service.includes(service.name)} class:left-out={filter.excludeService.includes(service.name)}>
+					<button type="button" class="name" style:font-size="{wordRem(service.count, largest)}rem" title="{formatNumber(service.count, 0)} lines: only this service" onclick={() => onchange(onlyService(filter, service.name))}>{service.name}</button>
+					<span class="count num">{compactCount(service.count)}</span>
 					<button type="button" class="hide" title="Leave this service out" aria-label="Leave {service.name} out" onclick={() => onchange(leaveOutService(filter, service.name))}>⊘</button>
 				</li>
 			{/each}
@@ -49,62 +49,58 @@
 	}
 
 	ul {
-		list-style: none;
+		display: flex;
+		flex-wrap: wrap;
+		justify-content: center;
+		align-items: baseline;
+		gap: 2px 12px;
 		margin: 0;
 		padding: 0;
+		list-style: none;
 	}
 
 	li {
-		display: grid;
-		grid-template-columns: minmax(0, 1fr) 72px 3.5rem 32px;
-		align-items: center;
-		gap: 8px;
-		min-height: 36px;
-		border-bottom: 1px solid var(--color-border);
+		display: inline-flex;
+		align-items: baseline;
+		gap: 3px;
+		min-width: 0;
 	}
 
 	li.left-out {
 		opacity: 0.5;
 	}
 
+	li.left-out .name {
+		text-decoration: line-through;
+	}
+
+	li.only .name {
+		color: var(--color-accent);
+	}
+
 	.name {
-		min-height: 36px;
 		padding: 0;
-		overflow: hidden;
 		color: var(--color-text-hi);
-		font-size: 0.875rem;
+		line-height: 1.5;
+		overflow-wrap: anywhere;
 		text-align: left;
-		text-overflow: ellipsis;
-		white-space: nowrap;
 	}
 
 	.name:hover {
 		color: var(--color-accent);
 	}
 
-	.bar {
-		height: 6px;
-		overflow: hidden;
-		border-radius: 3px;
-		background: var(--color-surface-subtle);
-	}
-
-	.bar span {
-		display: block;
-		height: 100%;
-		background: var(--viz-cat-1);
-	}
-
 	.count {
 		color: var(--color-text-med);
-		font-size: 0.8rem;
-		text-align: right;
+		font-size: 0.7rem;
 	}
 
 	.hide {
-		min-height: 36px;
+		min-width: 24px;
+		min-height: 24px;
 		padding: 0;
 		color: var(--color-text-med);
+		font-size: 0.8rem;
 	}
 
 	.hide:hover {
@@ -135,9 +131,20 @@
 		font-size: 0.875rem;
 	}
 
-	@media (min-width: 768px) {
-		li {
-			grid-template-columns: minmax(0, 1fr) 160px 72px 32px;
+	@media (min-width: 900px) {
+		.services {
+			flex: 0 1 420px;
+		}
+	}
+
+	@media (hover: hover) {
+		.hide {
+			opacity: 0;
+		}
+
+		li:hover .hide,
+		.hide:focus-visible {
+			opacity: 1;
 		}
 	}
 </style>

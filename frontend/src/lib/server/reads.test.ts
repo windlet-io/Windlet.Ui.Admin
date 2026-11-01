@@ -132,6 +132,15 @@ describe('readLogs', () => {
 		expect((await readLogs(logsEvent('?text=%00', asFetch(servingApi(API, bare))))).status).toBe(200);
 	});
 
+	it('asks for an order on the lines alone: the summary takes none', async () => {
+		env.WINDLET_API_URL = API;
+		const fetchFn = servingApi(API, {
+			[`${QUERIES}/list-log-lines?limit=50&sort=service&order=asc`]: () => answer(200, { lines: [], after: null }),
+			[`${QUERIES}/get-log-summary`]: () => answer(200, SUMMARY)
+		});
+		expect((await readLogs(logsEvent('?sort=service&order=asc', asFetch(fetchFn)))).status).toBe(200);
+	});
+
 	it('answers 404 when the host serves no such queries, for the page to say it has no log store', async () => {
 		env.WINDLET_API_URL = API;
 		vi.spyOn(console, 'error').mockImplementation(() => {});
@@ -187,6 +196,13 @@ describe('readLogs', () => {
 			const hour = await mockAnswer(`?from=${new Date(now - 3_600_000).toISOString()}&to=${new Date(now).toISOString()}`);
 			expect(hour.summary?.bucket).toBe('1m');
 			expect((await mockAnswer('')).summary?.bucket).toBe('30m');
+			const services = (await mockAnswer('?sort=service&order=asc')).lines.map((l) => l.service);
+			expect(services).toEqual([...services].sort((a, b) => a.localeCompare(b)));
+			const backwards = (await mockAnswer('?sort=service&order=desc')).lines.map((l) => l.service);
+			expect(backwards).toEqual([...backwards].sort((a, b) => b.localeCompare(a)));
+			const newest = (await mockAnswer('')).lines[0]?.message;
+			expect((await mockAnswer('?sort=at&order=asc')).lines[0]?.message).not.toBe(newest);
+			expect((await mockAnswer('?sort=toString')).lines[0]?.message).toBe(newest);
 		});
 
 		it("holds a placeholder for every line's text, no job's arguments and no email", async () => {

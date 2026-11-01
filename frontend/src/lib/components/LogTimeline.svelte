@@ -1,54 +1,72 @@
 <script lang="ts">
 	import type { LogBucket } from '#lib/apiTypes.js';
-	import { bucketAt, bucketLabel, bucketTip } from '#lib/logFilter.js';
+	import { bucketAt, bucketLabel, bucketTip, compactCount, tickIndexes, timelinePath, timelineScale, timelineX, timelineY } from '#lib/logFilter.js';
 
 	let { points, bucket }: { points: LogBucket[]; bucket: string } = $props();
 
-	const HEIGHT = 140;
-	const BOTTOM = 18;
-	const PLOT = HEIGHT - BOTTOM;
+	const HEIGHT = 200;
+	const LEFT = 40;
+	const RIGHT = 8;
+	const TOP = 8;
+	const BOTTOM = 20;
+	const PLOT = HEIGHT - TOP - BOTTOM;
 
 	let width = $state(600);
-	let hovered = $state<LogBucket | null>(null);
+	let hovered = $state<number | null>(null);
 
-	const step = $derived(points.length > 0 ? width / points.length : width);
-	const barWidth = $derived(Math.max(1, step - (step > 4 ? 2 : 0)));
-	const top = $derived(Math.max(1, ...points.map((p) => p.lines)));
-	const first = $derived(points[0]);
-	const middle = $derived(points[Math.floor(points.length / 2)]);
-	const last = $derived(points[points.length - 1]);
+	const inner = $derived(Math.max(1, width - LEFT - RIGHT));
+	const scale = $derived(timelineScale(points.map((p) => p.lines)));
+	const linesPath = $derived(timelinePath(points.map((p) => p.lines), scale.ceiling, inner, PLOT));
+	const errorsPath = $derived(points.some((p) => p.errors > 0) ? timelinePath(points.map((p) => p.errors), scale.ceiling, inner, PLOT) : '');
+	const labels = $derived(tickIndexes(points.length, width < 480 ? 3 : 5));
+	const shown = $derived(hovered === null ? undefined : points[hovered]);
+
+	function x(index: number): number {
+		return timelineX(index, points.length, inner);
+	}
+
+	function y(value: number): number {
+		return timelineY(value, scale.ceiling, PLOT);
+	}
 
 	function hover(e: PointerEvent & { currentTarget: HTMLElement }): void {
-		const box = e.currentTarget.getBoundingClientRect();
-		const index = bucketAt(e.clientX - box.left, box.width, points.length);
-		hovered = index === null ? null : (points[index] ?? null);
+		hovered = bucketAt(e.clientX - e.currentTarget.getBoundingClientRect().left - LEFT, inner, points.length);
 	}
 </script>
 
-<section class="timeline">
+<section class="timeline panel">
 	<h2 class="section-title heading">
 		<span>Lines per {bucket === '1m' ? 'minute' : '30 minutes'}</span>
 		<span class="legend"><span class="key lines"></span>Lines <span class="key errors"></span>Errors</span>
 	</h2>
 	<div class="plot" role="presentation" bind:clientWidth={width} onpointermove={hover} onpointerdown={hover} onpointerleave={() => (hovered = null)}>
 		<svg {width} height={HEIGHT} role="img" aria-label="Lines and errors over the window">
-			{#each points as point, i (point.at)}
-				{#if point.lines > 0}
-					<rect class="lines" x={i * step} y={PLOT - (point.lines / top) * PLOT} width={barWidth} height={(point.lines / top) * PLOT} />
+			<g transform="translate({LEFT},{TOP})">
+				{#each scale.ticks as tick (tick)}
+					<line class="grid" x1="0" x2={inner} y1={y(tick)} y2={y(tick)} />
+					<text class="tick" x="-6" y={y(tick) + 3} text-anchor="end">{compactCount(tick)}</text>
+				{/each}
+				{#each labels as index, i (index)}
+					{@const point = points[index]}
+					{#if point}
+						<text class="tick" x={x(index)} y={PLOT + 14} text-anchor={i === 0 ? 'start' : i === labels.length - 1 ? 'end' : 'middle'}>{bucketLabel(point.at, bucket)}</text>
+					{/if}
+				{/each}
+				<path class="lines" d={linesPath} />
+				{#if errorsPath}
+					<path class="errors" d={errorsPath} />
 				{/if}
-				{#if point.errors > 0}
-					<rect class="errors" x={i * step} y={PLOT - Math.max((point.errors / top) * PLOT, 2)} width={barWidth} height={Math.max((point.errors / top) * PLOT, 2)} />
+				{#if hovered !== null && shown}
+					<line class="cross" x1={x(hovered)} x2={x(hovered)} y1="0" y2={PLOT} />
+					<circle class="dot lines" cx={x(hovered)} cy={y(shown.lines)} r="4" />
+					{#if shown.errors > 0}
+						<circle class="dot errors" cx={x(hovered)} cy={y(shown.errors)} r="4" />
+					{/if}
 				{/if}
-			{/each}
-			<line class="axis" x1="0" x2={width} y1={PLOT} y2={PLOT} />
-			{#if first && middle && last}
-				<text class="tick" x="0" y={HEIGHT - 4} text-anchor="start">{bucketLabel(first.at, bucket)}</text>
-				<text class="tick" x={width / 2} y={HEIGHT - 4} text-anchor="middle">{bucketLabel(middle.at, bucket)}</text>
-				<text class="tick" x={width} y={HEIGHT - 4} text-anchor="end">{bucketLabel(last.at, bucket)}</text>
-			{/if}
+			</g>
 		</svg>
-		{#if hovered}
-			<div class="tip">{bucketTip(hovered, bucket)}</div>
+		{#if hovered !== null && shown}
+			<div class="tip" class:flipped={x(hovered) > inner / 2} style:left="{LEFT + x(hovered)}px">{bucketTip(shown, bucket)}</div>
 		{/if}
 	</div>
 </section>
@@ -99,16 +117,41 @@
 		display: block;
 	}
 
-	rect.lines {
+	path {
+		fill: none;
+		stroke-width: 2;
+		stroke-linejoin: round;
+		stroke-linecap: round;
+	}
+
+	path.lines {
+		stroke: var(--viz-cat-1);
+	}
+
+	path.errors {
+		stroke: var(--color-danger);
+	}
+
+	.grid {
+		stroke: var(--color-border);
+	}
+
+	.cross {
+		stroke: var(--color-text-med);
+		stroke-dasharray: 3 3;
+	}
+
+	.dot {
+		stroke: var(--color-card-bg);
+		stroke-width: 2;
+	}
+
+	.dot.lines {
 		fill: var(--viz-cat-1);
 	}
 
-	rect.errors {
+	.dot.errors {
 		fill: var(--color-danger);
-	}
-
-	.axis {
-		stroke: var(--color-border);
 	}
 
 	.tick {
@@ -119,15 +162,25 @@
 	.tip {
 		position: absolute;
 		top: 0;
-		right: 0;
-		max-width: 100%;
-		box-sizing: border-box;
+		margin-left: 8px;
 		padding: 2px 8px;
 		border: 1px solid var(--color-border);
 		border-radius: var(--radius-chip);
 		background: var(--color-modal-bg);
 		color: var(--color-text-hi);
 		font-size: 0.75rem;
+		white-space: nowrap;
 		pointer-events: none;
+	}
+
+	.tip.flipped {
+		margin-left: -8px;
+		transform: translateX(-100%);
+	}
+
+	@media (min-width: 900px) {
+		.timeline {
+			flex: 1 1 360px;
+		}
 	}
 </style>

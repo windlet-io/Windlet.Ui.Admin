@@ -12,7 +12,7 @@
 	import MobileBottomNav from '#lib/components/MobileBottomNav.svelte';
 	import { BRAND } from '#lib/config.js';
 	import { fetchOwn, OwnFetchError } from '#lib/fetchOwn.js';
-	import { EMPTY_TABLE, logsPath, NO_LOG_FILTER, readingFurther, REFRESH_MS, released, tableHeld, toggledLine, withOlder, withRead, type LogFilterState, type LogTable } from '#lib/logFilter.js';
+	import { EMPTY_TABLE, logsPath, NO_LOG_FILTER, readingFurther, REFRESH_MS, orderBy, released, tableHeld, toggledLine, withFirstRead, withOlder, withRead, type LogFilterState, type LogTable } from '#lib/logFilter.js';
 	import { ensureUserLoaded, onSessionReturn, recheckSession, session, whenSessionResolved } from '#lib/state/session.svelte.js';
 
 	const READ_FAILED = 'The logs could not be read.';
@@ -52,11 +52,12 @@
 		try {
 			const answer = await fetchOwn<LogsAnswer>(logsPath(filter, Date.now()));
 			if (ask !== asked) return;
+			const first = unread;
 			unread = false;
 			unavailable = false;
 			error = '';
 			summary = answer.summary;
-			table = withRead(table, answer);
+			table = first ? withFirstRead(table, answer) : withRead(table, answer);
 		} catch (err) {
 			if (ask === asked) failed(err);
 		} finally {
@@ -150,11 +151,14 @@
 					{#if error}<p class="error" role="alert">{error}</p>{/if}
 					<div class="overview">
 						<LogServices services={summary.services} {filter} onchange={applyFilter} />
-						<LogLevels lines={summary.lines} errors={summary.errors} levels={summary.levels} />
+						<LogLevels lines={summary.lines} errors={summary.errors} levels={summary.levels} selected={filter.level} onchange={(level) => applyFilter({ ...filter, level })} />
+						<LogTimeline points={summary.timeline} bucket={summary.bucket} />
 					</div>
-					<LogTimeline points={summary.timeline} bucket={summary.bucket} />
 					<LogLines
 						lines={table.lines}
+						sort={filter.sort}
+						order={filter.order}
+						onsort={(column) => applyFilter(orderBy(filter, column))}
 						hasMore={table.after !== null}
 						{loadingMore}
 						open={table.open}
@@ -222,7 +226,7 @@
 	@media (min-width: 900px) {
 		.overview {
 			flex-direction: row;
-			align-items: flex-start;
+			flex-wrap: wrap;
 		}
 	}
 </style>
