@@ -1,9 +1,10 @@
 import type { RequestEvent } from '@sveltejs/kit';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { MOCK_NODE_IDS } from '#lib/mockFixtures.js';
-import { readFleet, readFleetNode } from './reads';
+import type { LogsAnswer } from '#lib/apiTypes.js';
+import { readFleet, readFleetNode, readLogs } from './reads';
 import { forgetSurfaces } from './surface';
-import { answer, asFetch, servingApi } from './testApi';
+import { answer, asFetch, servingApi, sessionToken } from './testApi';
 
 const env = vi.hoisted(() => ({ MOCK_MODE: '', WINDLET_API_URL: '' }));
 
@@ -77,5 +78,122 @@ describe('readFleetNode', () => {
 		const fetchFn = servingApi(API, { [`${QUERIES}/get-fleet-node?node=${MOCK_NODE_IDS.mig}`]: () => answer(200, { served: true }) });
 		const res = await readFleetNode(eventFor({ node: MOCK_NODE_IDS.mig }, asFetch(fetchFn)));
 		expect(await res.json()).toEqual({ served: true });
+	});
+});
+
+describe('readLogs', () => {
+	const SUMMARY = { from: 'a', to: 'b', lines: 0, errors: 0, services: [], levels: [], bucket: '1m', timeline: [] };
+
+	function logsEvent(search: string, fetchFn: typeof fetch = vi.fn(), token = 'jwt-1', isAuthenticated = true): RequestEvent {
+		return {
+			params: {},
+			locals: { isAuthenticated, subject: 'hanko-1', userEmail: '' },
+			url: new URL(`https://admin.windlet.example/logs${search}`),
+			fetch: fetchFn,
+			cookies: { get: () => token },
+			request: new Request(`https://admin.windlet.example/logs${search}`)
+		} as unknown as RequestEvent;
+	}
+
+	async function mockAnswer(search: string): Promise<LogsAnswer> {
+		env.MOCK_MODE = 'true';
+		return (await (await readLogs(logsEvent(search))).json()) as LogsAnswer;
+	}
+
+	it('asks anonymous visitors to sign in, in MOCK_MODE too', async () => {
+		expect((await readLogs(logsEvent('', vi.fn(), 'jwt-1', false))).status).toBe(401);
+		env.MOCK_MODE = 'true';
+		expect((await readLogs(logsEvent('', vi.fn(), 'jwt-1', false))).status).toBe(401);
+	});
+
+	it('runs both queries with the filters, the summary without limit or after, the lines with limit', async () => {
+		env.WINDLET_API_URL = API;
+		const fetchFn = servingApi(API, {
+			[`${QUERIES}/list-log-lines?service=api&level=Error&limit=50`]: () => answer(200, { from: 'a', to: 'b', lines: [{ message: 'one' }], after: '1_2' }),
+			[`${QUERIES}/get-log-summary?service=api&level=Error`]: () => answer(200, SUMMARY)
+		});
+		const res = await readLogs(logsEvent('?service=api&level=Error&unknown=x', asFetch(fetchFn)));
+		expect(await res.json()).toEqual({ summary: SUMMARY, lines: [{ message: 'one' }], after: '1_2' });
+	});
+
+	it('reads only the next page of lines when given after, passing it as the cursor', async () => {
+		env.WINDLET_API_URL = API;
+		const fetchFn = servingApi(API, { [`${QUERIES}/list-log-lines?limit=50&after=1_2`]: () => answer(200, { lines: [], after: null }) });
+		const res = await readLogs(logsEvent('?after=1_2', asFetch(fetchFn)));
+		expect(await res.json()).toEqual({ summary: null, lines: [], after: null });
+		expect(fetchFn.mock.calls.some(([url]) => url.includes('get-log-summary'))).toBe(false);
+	});
+
+	it('strips control characters from the text and drops a text left empty', async () => {
+		env.WINDLET_API_URL = API;
+		const lines = { [`${QUERIES}/list-log-lines?text=placed&limit=50`]: () => answer(200, { lines: [], after: null }), [`${QUERIES}/get-log-summary?text=placed`]: () => answer(200, SUMMARY) };
+		expect((await readLogs(logsEvent('?text=%00placed%07', asFetch(servingApi(API, lines))))).status).toBe(200);
+		const bare = { [`${QUERIES}/list-log-lines?limit=50`]: () => answer(200, { lines: [], after: null }), [`${QUERIES}/get-log-summary`]: () => answer(200, SUMMARY) };
+		expect((await readLogs(logsEvent('?text=%00', asFetch(servingApi(API, bare))))).status).toBe(200);
+	});
+
+	it('answers 404 when the host serves no such queries, for the page to say it has no log store', async () => {
+		env.WINDLET_API_URL = API;
+		vi.spyOn(console, 'error').mockImplementation(() => {});
+		expect((await readLogs(logsEvent('', asFetch(servingApi(API))))).status).toBe(404);
+	});
+
+	it("carries a refused parameter's message to the page", async () => {
+		env.WINDLET_API_URL = API;
+		vi.spyOn(console, 'error').mockImplementation(() => {});
+		const refused = () => answer(400, { error: { code: 'INVALID_PARAMETER', message: 'from must be before to.' } });
+		const fetchFn = servingApi(API, { [`${QUERIES}/list-log-lines?from=b&to=a&limit=50`]: refused, [`${QUERIES}/get-log-summary?from=b&to=a`]: refused });
+		const res = await readLogs(logsEvent('?from=b&to=a', asFetch(fetchFn)));
+		expect(res.status).toBe(400);
+		expect(await res.json()).toEqual({ error: 'from must be before to.' });
+	});
+
+	it('tells a signed-in person who is not an admin so', async () => {
+		env.WINDLET_API_URL = API;
+		vi.spyOn(console, 'error').mockImplementation(() => {});
+		const forbidden = () => answer(401, {});
+		const fetchFn = servingApi(API, { [`${QUERIES}/list-log-lines?limit=50`]: forbidden, [`${QUERIES}/get-log-summary`]: forbidden });
+		expect((await readLogs(logsEvent('', asFetch(fetchFn), sessionToken(Date.now() / 1000 + 600)))).status).toBe(403);
+	});
+
+	describe('in MOCK_MODE', () => {
+		it('pages the lines newest first by after, with the summary on the first page only', async () => {
+			const first = await mockAnswer('');
+			expect(first.lines).toHaveLength(50);
+			expect(first.summary?.lines).toBeGreaterThan(50);
+			expect(first.after).toMatch(/^[0-9]{1,18}_[0-9]{1,18}$/);
+			const times = first.lines.map((l) => Date.parse(l.at));
+			expect(times).toEqual([...times].sort((a, b) => b - a));
+			const next = await mockAnswer(`?after=${first.after}`);
+			expect(next.summary).toBeNull();
+			expect(next.lines.length).toBeGreaterThan(0);
+			expect(Date.parse(next.lines[0]?.at ?? '')).toBeLessThan(times[times.length - 1] ?? 0);
+		});
+
+		it('leaves a service out of the lines and still lists it among the services', async () => {
+			const body = await mockAnswer('?excludeService=telemetry');
+			expect(body.lines.some((l) => l.service === 'telemetry')).toBe(false);
+			expect(body.summary?.services.map((s) => s.name)).toContain('telemetry');
+		});
+
+		it('narrows by service, level, text and correlation id, and splits the timeline as the query does', async () => {
+			expect((await mockAnswer('?service=market')).lines.every((l) => l.service === 'market')).toBe(true);
+			const errors = await mockAnswer('?level=Error');
+			expect(errors.lines.every((l) => l.level === 'Error')).toBe(true);
+			expect(errors.summary?.errors).toBe(errors.summary?.lines);
+			expect((await mockAnswer('?text=projection%20caught')).lines.every((l) => l.service === 'synchroniser')).toBe(true);
+			expect((await mockAnswer('?correlationId=a1b2c3d4-order')).lines.every((l) => l.correlationId === 'a1b2c3d4-order')).toBe(true);
+			const now = Date.now();
+			const hour = await mockAnswer(`?from=${new Date(now - 3_600_000).toISOString()}&to=${new Date(now).toISOString()}`);
+			expect(hour.summary?.bucket).toBe('1m');
+			expect((await mockAnswer('')).summary?.bucket).toBe('30m');
+		});
+
+		it("holds a placeholder for every line's text, no job's arguments and no email", async () => {
+			const body = await mockAnswer('');
+			const text = JSON.stringify(body);
+			expect(text).not.toMatch(/@|"args"|"email"/i);
+			expect(body.lines.every((l) => l.message.startsWith('Placeholder line:'))).toBe(true);
+		});
 	});
 });

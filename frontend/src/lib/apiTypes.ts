@@ -181,3 +181,52 @@ export interface PlatformSetting {
 export interface PlatformSettings {
 	settings: PlatformSetting[];
 }
+
+export interface LogCount {
+	name: string;
+	count: number;
+}
+
+export interface LogBucket {
+	at: string;
+	lines: number;
+	errors: number;
+}
+
+export interface LogSummary {
+	from: string;
+	to: string;
+	lines: number;
+	errors: number;
+	services: LogCount[];
+	levels: LogCount[];
+	bucket: string;
+	timeline: LogBucket[];
+}
+
+export interface LogLine {
+	at: string;
+	service: string;
+	level: string;
+	correlationId: string | null;
+	commandType: string | null;
+	message: string;
+	errorType: string | null;
+	errorMessage: string | null;
+	stackTrace: string | null;
+	logger: string | null;
+	pod: string | null;
+	node: string | null;
+	image: string | null;
+}
+
+export interface LogLinesAnswer {
+	lines: LogLine[];
+	after: string | null;
+}
+
+export interface LogsAnswer {
+	summary: LogSummary | null;
+	lines: LogLine[];
+	after: string | null;
+}
