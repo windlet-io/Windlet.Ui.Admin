@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { PriceAmount } from './apiTypes';
-import { bySize, consequence, FLEET_MULTIPLIER, inputOf, multiplierFor, multiplierOf, parseAmount, pendingOf, pricePerHour, provenance, settleAmounts, showAmount } from './pricesView';
+import { bySize, consequence, FLEET_MULTIPLIER, inputOf, multiplierFor, multiplierOf, ofTier, parseAmount, pendingOf, pricePerHour, provenance, settleAmounts, showAmount } from './pricesView';
 
 function amount(name: string, value: number, more: Partial<PriceAmount> = {}): PriceAmount {
 	return { name, label: name, description: '', value, minimum: 0, maximum: 1_000_000_000, global: null, override: null, set_by_you: false, set_at: null, ...more };
@@ -17,6 +17,15 @@ describe('the prices page', () => {
 		expect(sizes[0]?.tiers.map((t) => t.tier)).toEqual(['datacenter', 'consumer']);
 		expect(sizes[0]?.tiers[0]?.base.value).toBe(72_000);
 		expect(multiplierOf([BASE, MULTIPLIER])?.name).toBe(FLEET_MULTIPLIER);
+	});
+
+	it('gives one tab its tier, size by size in the order they came, and a size without that tier is left out', () => {
+		const amounts = [BASE, RET, amount('price.large.datacenter.base', 3), amount('price.large.datacenter.return', 4), amount('price.large.consumer.base', 5), amount('price.large.consumer.return', 6), MULTIPLIER];
+		expect(ofTier(amounts, 'datacenter').map((s) => [s.size, s.row.base.value])).toEqual([
+			['small', 72_000],
+			['large', 3]
+		]);
+		expect(ofTier(amounts, 'consumer').map((s) => s.size)).toEqual(['large']);
 	});
 
 	it('prices a tier at base plus return times the multiplier, so 0 still pays the base', () => {
@@ -77,8 +86,8 @@ describe('the prices page', () => {
 
 	it('says whose value it is', () => {
 		const at = () => 'today';
-		expect(provenance(BASE, at)).toContain('The default');
-		expect(provenance({ ...BASE, global: 1 }, at)).toContain('no override');
+		expect(provenance(BASE, at)).toBe('The default.');
+		expect(provenance({ ...BASE, global: 1 }, at)).toBe('No override.');
 		expect(provenance({ ...BASE, global: 1, override: 2, set_at: '2026-11-01T10:00:00Z', set_by_you: true }, at)).toBe('Set by you, today.');
 	});
 });

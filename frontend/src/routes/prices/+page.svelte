@@ -8,10 +8,11 @@
 	import Header from '#lib/components/Header.svelte';
 	import LoadState from '#lib/components/LoadState.svelte';
 	import MobileBottomNav from '#lib/components/MobileBottomNav.svelte';
+	import Tabs from '#lib/components/Tabs.svelte';
 	import { BRAND } from '#lib/config.js';
 	import { OwnResource } from '#lib/loader.svelte.js';
 	import { PRICES_HREF } from '#lib/navItems.js';
-	import { type AwaitedAmount, bySize, consequence, multiplierFor, multiplierOf, NO_OVERRIDE, pricePerHour, settleAmounts, showAmount, showPrice } from '#lib/pricesView.js';
+	import { type AwaitedAmount, consequence, multiplierFor, multiplierOf, NO_OVERRIDE, ofTier, pricePerHour, settleAmounts, showAmount, showPrice, type Tier } from '#lib/pricesView.js';
 	import { outcomeOfSet } from '#lib/settingsView.js';
 	import { connectLive } from '#lib/state/live.svelte.js';
 	import { ensureUserLoaded, onSessionReturn, recheckSession, session } from '#lib/state/session.svelte.js';
@@ -21,7 +22,18 @@
 	onSessionReturn(connectLive);
 
 	const NOT_YET = 'Held, and not applied yet: consumer orders and prices per account wait for placement by tier (spec#201).';
+	const TABS = [
+		{ id: 'datacenter', label: 'Datacenter' },
+		{ id: 'consumer', label: 'Consumer' },
+		{ id: 'account', label: 'One account' }
+	];
+	const ACCOUNT_TABS = [
+		{ id: 'account-datacenter', label: 'Datacenter' },
+		{ id: 'account-consumer', label: 'Consumer' }
+	];
 
+	let tab = $state('datacenter');
+	let accountTab = $state('account-datacenter');
 	let accountInput = $state('');
 	let saving = $state('');
 	let errors = $state<Record<string, string>>({});
@@ -106,23 +118,22 @@
 	<title>Prices · {BRAND}</title>
 </svelte:head>
 
-{#snippet grid(amounts: PriceAmount[], multiplier: number, account: string | null)}
-	{#each bySize(amounts) as size (size.size)}
-		<ContentCard title={size.size}>
-			<div class="tiers">
-				{#each size.tiers as row (row.tier)}
-					{@const at = multiplierFor(row.tier, multiplier, account)}
-					<div class="tier">
-						<h3>{row.tier}</h3>
-						{#if row.tier === 'consumer' || account}<p class="meta">{NOT_YET}</p>{/if}
-						<AmountRow busy={saving !== ''} amount={row.base} label="Base" {currency} saving={saving === key(row.base.name, account)} error={errors[key(row.base.name, account)] ?? ''} onask={(amount, value) => (asking = { amount, value, account })} onedit={(name) => clearError(name, account)} />
-						<AmountRow busy={saving !== ''} amount={row.ret} label="Return" {currency} saving={saving === key(row.ret.name, account)} error={errors[key(row.ret.name, account)] ?? ''} onask={(amount, value) => (asking = { amount, value, account })} onedit={(name) => clearError(name, account)} />
-						<p class="price">Price at {(at / 100).toFixed(2)}: {showPrice(pricePerHour(row, at), currency)}</p>
-					</div>
-				{/each}
-			</div>
-		</ContentCard>
-	{/each}
+{#snippet amountRow(amount: PriceAmount, label: string, account: string | null)}
+	<AmountRow busy={saving !== ''} {amount} {label} {currency} saving={saving === key(amount.name, account)} error={errors[key(amount.name, account)] ?? ''} onask={(wanted, value) => (asking = { amount: wanted, value, account })} onedit={(name) => clearError(name, account)} />
+{/snippet}
+
+{#snippet sizes(amounts: PriceAmount[], tier: Tier, multiplier: number, account: string | null)}
+	{@const at = multiplierFor(tier, multiplier, account)}
+	<div class="sizes">
+		{#each ofTier(amounts, tier) as { size, row } (size)}
+			<ContentCard title={size} subtitle={`Price at ${(at / 100).toFixed(2)}`} badge={showPrice(pricePerHour(row, at), currency)}>
+				<div class="amounts">
+					{@render amountRow(row.base, 'Base', account)}
+					{@render amountRow(row.ret, 'Return', account)}
+				</div>
+			</ContentCard>
+		{/each}
+	</div>
 {/snippet}
 
 <div class="app">
@@ -132,50 +143,68 @@
 
 		{#if res.data}
 			<div class="page">
-				<p class="intro">
-					A price is its base plus its return times the multiplier. The base is the rent, or the platform's fee on a consumer machine, and is paid at every multiplier: 0 charges nothing on top and is never a free job. A change holds for orders placed from then on; an order placed already keeps its receipt.
-				</p>
+				<ContentCard
+					title="Amounts"
+					subtitle="A price is its base plus its return times the multiplier. The base is the rent, or the platform's fee on a consumer machine, and is paid at every multiplier: 0 charges nothing on top and is never a free job. A change holds for orders placed from then on; an order placed already keeps its receipt."
+				>
+					{#if res.data.refused && (tab === 'account' || res.data.amounts.length === 0)}<p class="refused" role="alert">{res.data.refused}</p>{/if}
+					<Tabs tabs={TABS} bind:active={tab} label="Prices" />
 
-				{#if fleetMultiplier}
-					<ContentCard title={fleetMultiplier.label} subtitle="1.00 is the default return, 0 none, 1.20 a return 20% larger.">
-						<AmountRow busy={saving !== ''} amount={fleetMultiplier} label="Multiplier" {currency} saving={saving === fleetMultiplier.name} error={errors[fleetMultiplier.name] ?? ''} onask={(amount, value) => (asking = { amount, value, account: null })} onedit={(name) => clearError(name, null)} />
-					</ContentCard>
-				{/if}
-
-				{@render grid(res.data.amounts, fleetMultiplier?.value ?? 100, null)}
-
-				<ContentCard title="An exception for one account" subtitle="Override a global amount for the account that hosts a node. The fleet takes none: its amounts are the ones above.">
-					<form
-						class="find"
-						onsubmit={(e) => {
-							e.preventDefault();
-							showAccount();
-						}}
-					>
-						<label class="find-field">
-							<span class="field-label">Account</span>
-							<input type="text" list="hosting-accounts" autocomplete="off" bind:value={accountInput} />
-						</label>
-						<datalist id="hosting-accounts">
-							{#each res.data.accounts as id (id)}<option value={id}></option>{/each}
-						</datalist>
-						<button class="btn-secondary" type="submit">Show</button>
-					</form>
-					{#if res.data.refused}<p class="refused" role="alert">{res.data.refused}</p>{/if}
-				</ContentCard>
-
-				{#if res.data.account}
-					{@const id = res.data.account.id}
-					{#key id}
-						<h2 class="account mono">{id}</h2>
-						{#if accountMultiplier}
-							<ContentCard title={accountMultiplier.label} subtitle={NOT_YET}>
-								<AmountRow busy={saving !== ''} amount={accountMultiplier} label="Multiplier" {currency} saving={saving === key(accountMultiplier.name, id)} error={errors[key(accountMultiplier.name, id)] ?? ''} onask={(amount, value) => (asking = { amount, value, account: id })} onedit={(name) => clearError(name, id)} />
+					<div id="panel-datacenter" class="tab-pane" role="tabpanel" aria-labelledby="tab-datacenter" hidden={tab !== 'datacenter'}>
+						{#if fleetMultiplier}
+							<ContentCard title={fleetMultiplier.label} subtitle="1.00 is the default return, 0 none, 1.20 a return 20% larger.">
+								{@render amountRow(fleetMultiplier, 'Multiplier', null)}
 							</ContentCard>
 						{/if}
-						{@render grid(accountAmounts, accountMultiplier?.value ?? 100, id)}
-					{/key}
-				{/if}
+						{@render sizes(res.data.amounts, 'datacenter', fleetMultiplier?.value ?? 100, null)}
+					</div>
+
+					<div id="panel-consumer" class="tab-pane" role="tabpanel" aria-labelledby="tab-consumer" hidden={tab !== 'consumer'}>
+						<p class="meta">{NOT_YET}</p>
+						{@render sizes(res.data.amounts, 'consumer', fleetMultiplier?.value ?? 100, null)}
+					</div>
+
+					<div id="panel-account" class="tab-pane" role="tabpanel" aria-labelledby="tab-account" hidden={tab !== 'account'}>
+						<ContentCard title="An exception for one account" subtitle="Override a global amount for the account that hosts a node. The fleet takes none: its amounts are the ones on the Datacenter tab.">
+							<form
+								class="find"
+								onsubmit={(e) => {
+									e.preventDefault();
+									showAccount();
+								}}
+							>
+								<label class="find-field">
+									<span class="field-label">Account</span>
+									<input type="text" list="hosting-accounts" autocomplete="off" bind:value={accountInput} />
+								</label>
+								<datalist id="hosting-accounts">
+									{#each res.data.accounts as id (id)}<option value={id}></option>{/each}
+								</datalist>
+								<button class="btn-secondary" type="submit">Show</button>
+							</form>
+						</ContentCard>
+
+						{#if res.data.account}
+							{@const id = res.data.account.id}
+							{#key id}
+								<h3 class="account mono">{id}</h3>
+								<p class="meta">{NOT_YET}</p>
+								{#if accountMultiplier}
+									<ContentCard title={accountMultiplier.label}>
+										{@render amountRow(accountMultiplier, 'Multiplier', id)}
+									</ContentCard>
+								{/if}
+								<Tabs tabs={ACCOUNT_TABS} bind:active={accountTab} label="This account's prices" inAddress={false} />
+								<div id="panel-account-datacenter" class="tab-pane" role="tabpanel" aria-labelledby="tab-account-datacenter" hidden={accountTab !== 'account-datacenter'}>
+									{@render sizes(accountAmounts, 'datacenter', accountMultiplier?.value ?? 100, id)}
+								</div>
+								<div id="panel-account-consumer" class="tab-pane" role="tabpanel" aria-labelledby="tab-account-consumer" hidden={accountTab !== 'account-consumer'}>
+									{@render sizes(accountAmounts, 'consumer', accountMultiplier?.value ?? 100, id)}
+								</div>
+							{/key}
+						{/if}
+					</div>
+				</ContentCard>
 			</div>
 		{/if}
 	</main>
@@ -213,40 +242,32 @@
 		display: grid;
 		grid-template-columns: minmax(0, 1fr);
 		gap: 12px;
-		max-width: 720px;
+		max-width: 1040px;
 		width: 100%;
 		margin: 0 auto;
 	}
 
-	.intro {
-		margin: 0;
-		font-size: 0.9rem;
-		color: var(--color-text-med);
+	.tab-pane {
+		display: grid;
+		grid-template-columns: minmax(0, 1fr);
+		gap: 12px;
+		padding-top: 12px;
 	}
 
-	.tiers {
-		display: grid;
-		gap: 20px;
+	.tab-pane[hidden] {
+		display: none;
 	}
 
-	.tier {
+	.sizes {
 		display: grid;
+		grid-template-columns: minmax(0, 1fr);
 		gap: 12px;
 	}
 
-	h3 {
-		margin: 0;
-		font-size: 0.95rem;
-		font-weight: 600;
-		color: var(--color-text-hi);
-		text-transform: capitalize;
-	}
-
-	.price {
-		margin: 0;
-		font-weight: 600;
-		color: var(--color-text-hi);
-		overflow-wrap: anywhere;
+	.amounts {
+		display: grid;
+		grid-template-columns: minmax(0, 1fr);
+		gap: 12px;
 	}
 
 	.meta {
@@ -256,13 +277,13 @@
 	}
 
 	.refused {
-		margin: 8px 0 0;
+		margin: 0 0 8px;
 		font-size: 0.85rem;
 		color: var(--color-danger);
 	}
 
 	.account {
-		margin: 8px 0 0;
+		margin: 4px 0 0;
 		font-size: 0.95rem;
 		color: var(--color-text-hi);
 		overflow-wrap: anywhere;
@@ -306,5 +327,11 @@
 
 	.find-field input:focus {
 		border-color: var(--color-accent);
+	}
+
+	@media (min-width: 641px) {
+		.sizes {
+			grid-template-columns: repeat(2, minmax(0, 1fr));
+		}
 	}
 </style>

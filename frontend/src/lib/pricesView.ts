@@ -42,6 +42,13 @@ export function bySize(amounts: PriceAmount[]): SizeAmounts[] {
 	}));
 }
 
+export function ofTier(amounts: PriceAmount[], tier: Tier): { size: string; row: TierAmounts }[] {
+	return bySize(amounts).flatMap(({ size, tiers }) => {
+		const row = tiers.find((t) => t.tier === tier);
+		return row ? [{ size, row }] : [];
+	});
+}
+
 export function multiplierOf(amounts: PriceAmount[]): PriceAmount | undefined {
 	return amounts.find(isMultiplier);
 }
@@ -108,6 +115,6 @@ export function settleAmounts(errors: Record<string, string>, awaited: Record<st
 }
 
 export function provenance(amount: PriceAmount, formatAt: (iso: string | null) => string): string {
-	if (!amount.set_at) return amount.global === null ? 'The default: no administrator has set it.' : 'This account has no override.';
+	if (!amount.set_at) return amount.global === null ? 'The default.' : 'No override.';
 	return `Set by ${amount.set_by_you ? 'you' : 'another administrator'}, ${formatAt(amount.set_at)}.`;
 }

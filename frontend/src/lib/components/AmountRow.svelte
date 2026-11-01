@@ -78,7 +78,8 @@
 		display: flex;
 		flex-direction: column;
 		gap: 4px;
-		flex: 1 1 100%;
+		flex: 1 1 160px;
+		min-width: 0;
 	}
 
 	.field-label {
@@ -122,11 +123,7 @@
 		display: flex;
 		flex-wrap: wrap;
 		gap: 8px;
-		flex: 1 1 100%;
-	}
-
-	.actions button {
-		flex: 1 1 120px;
+		flex: 0 0 auto;
 	}
 
 	.meta {
@@ -142,16 +139,5 @@
 		margin: 0;
 		font-size: 0.85rem;
 		color: var(--color-danger);
-	}
-
-	@media (min-width: 641px) {
-		.field {
-			flex: 0 1 260px;
-		}
-
-		.actions,
-		.actions button {
-			flex: 0 0 auto;
-		}
 	}
 </style>
