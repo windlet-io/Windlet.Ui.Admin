@@ -72,6 +72,7 @@ describe('a category', () => {
 	it('gives a tab an id that holds in the page and the address, whatever the API calls it', () => {
 		const named = (category: string): PlatformSetting => ({ ...quota, category });
 		expect(categoriesOf([named('Node limits'), named('Jobs'), named('jobs'), named('!!')]).map((c) => c.id)).toEqual(['node-limits', 'jobs', 'jobs-2', 'category']);
+		expect(categoriesOf([named('x'), named('x-2'), named('X')]).map((c) => c.id)).toEqual(['x', 'x-2', 'x-3']);
 	});
 });
 

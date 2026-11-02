@@ -98,7 +98,7 @@ describe('reading the settings', () => {
 		const fetchFn = servingApi(API, { [SETTINGS]: () => answer(200, { settings: [QUOTA] }), [`${DOOR}/queries/get-menu`]: () => answer(500, {}) });
 		const res = await readSettings(eventFor(asFetch(fetchFn)));
 		expect(res.status).toBe(200);
-		expect((JSON.parse(await res.text()) as { settings: { currency: string }[] }).settings[0].currency).toBe('units');
+		expect((JSON.parse(await res.text()) as { settings: { currency: string }[] }).settings[0]?.currency).toBe('units');
 	});
 
 	it('runs get-platform-settings under the session and never passes on who set a value, only whether it was the caller', async () => {

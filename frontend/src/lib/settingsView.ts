@@ -70,9 +70,10 @@ export function categoriesOf(settings: PlatformSetting[]): SettingCategory[] {
 	const categories = new Map<string, PlatformSetting[]>();
 	for (const setting of settings) categories.set(setting.category, [...(categories.get(setting.category) ?? []), setting]);
 	const ids = new Set<string>();
-	return [...categories].map(([label, held], index) => {
+	return [...categories].map(([label, held]) => {
 		const slug = label.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'category';
-		const id = ids.has(slug) ? `${slug}-${index}` : slug;
+		let id = slug;
+		for (let next = 2; ids.has(id); next++) id = `${slug}-${next}`;
 		ids.add(id);
 		return { id, label, settings: held };
 	});
