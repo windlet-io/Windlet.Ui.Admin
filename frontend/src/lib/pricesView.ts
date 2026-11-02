@@ -61,7 +61,7 @@ export function multiplierFor(tier: Tier, multiplier: number, account: string | 
 	return tier === 'consumer' && !account ? HUNDREDTHS : multiplier;
 }
 
-export function pendingOf(amount: PriceAmount, parsed: Parsed | null, busy = false): number | null {
+export function pendingOf(amount: PriceAmount, parsed: Parsed<number> | null, busy = false): number | null {
 	if (busy) return null;
 	const held = amount.global === null ? amount.value : amount.override;
 	return parsed?.value !== undefined && parsed.value !== null && parsed.value !== held ? parsed.value : null;
@@ -89,7 +89,7 @@ export function inputOf(amount: PriceAmount): string {
 	return isMultiplier(amount) ? (amount.value / HUNDREDTHS).toFixed(2) : money(amount.value);
 }
 
-export function parseAmount(amount: PriceAmount, text: string, currency: string): Parsed {
+export function parseAmount(amount: PriceAmount, text: string, currency: string): Parsed<number> {
 	const trimmed = text.trim();
 	if (!/^\d+(\.\d+)?$/.test(trimmed)) return { value: null, error: isMultiplier(amount) ? 'Enter a multiplier, such as 1.20.' : `Enter an amount of ${currency} per hour.` };
 	const value = Math.round(Number(trimmed) * (isMultiplier(amount) ? HUNDREDTHS : PER_MILLION));

@@ -14,7 +14,7 @@ const REGISTRATION_TTL_MS = 15 * 60_000;
 
 let decided: 'approve' | 'deny' | null = null;
 let revoked = false;
-let settingsSet: Record<string, { value: number; by: string; at: string }> = {};
+let settingsSet: Record<string, { value: number | string; by: string; at: string }> = {};
 
 const MOCK_SELF: AdministratorEntry = {
 	adminId: '00000000-0000-4000-8000-000000000001',
@@ -53,17 +53,25 @@ export function mockPlatformSettings(): PlatformSettingsAnswer {
 	return {
 		settings: MOCK_PLATFORM_SETTINGS.map((s) => {
 			const set = settingsSet[s.name];
-			return set
-				? { ...s, value: set.value, is_default: false, set_by: set.by, set_by_self: set.by === MOCK_USER.subject, set_at: set.at }
-				: { ...s, value: s.default, is_default: true, set_by: null, set_by_self: false, set_at: null };
+			return (
+				set
+					? { ...s, value: set.value, is_default: false, set_by: set.by, set_by_self: set.by === MOCK_USER.subject, set_at: set.at }
+					: { ...s, value: s.default, is_default: true, set_by: null, set_by_self: false, set_at: null }
+			) as PlatformSettingsAnswer['settings'][number];
 		})
 	};
 }
 
-export function mockSetPlatformSetting(name: string, value: number, by: string): CommandAccepted | null {
+export function mockSetPlatformSetting(name: string, value: string, by: string): CommandAccepted | null {
 	const setting = MOCK_PLATFORM_SETTINGS.find((s) => s.name === name);
-	if (!setting || value < setting.minimum || value > setting.maximum) return null;
-	settingsSet[name] = { value, by, at: new Date().toISOString() };
+	if (!setting) return null;
+	if (setting.type !== 'integer') {
+		settingsSet[name] = { value, by, at: new Date().toISOString() };
+		return { id: crypto.randomUUID(), correlationId: 'platform-001' };
+	}
+	const number = Number(value);
+	if (!/^\d+$/.test(value) || number < setting.minimum || number > setting.maximum) return null;
+	settingsSet[name] = { value: number, by, at: new Date().toISOString() };
 	return { id: crypto.randomUUID(), correlationId: 'platform-001' };
 }
 

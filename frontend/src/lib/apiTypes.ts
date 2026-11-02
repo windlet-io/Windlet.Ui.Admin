@@ -146,10 +146,11 @@ export interface CommandAccepted {
 
 export interface PlatformSettingEntry {
 	name: string;
+	category: string;
 	label: string;
 	description: string;
 	type: 'integer';
-	unit: 'bytes' | null;
+	unit: string;
 	value: number;
 	default: number;
 	minimum: number;
@@ -160,23 +161,47 @@ export interface PlatformSettingEntry {
 	set_at: string | null;
 }
 
-export interface PlatformSettingsAnswer {
-	settings: PlatformSettingEntry[];
+/** A setting that holds text rather than a number: `jobs.allowed_sites` its hosts, `console.model` a name. */
+export interface PlatformTextSettingEntry extends Omit<PlatformSettingEntry, 'type' | 'value' | 'default' | 'minimum' | 'maximum'> {
+	type: 'sites' | 'text';
+	value: string;
+	default: string;
+	minimum: null;
+	maximum: null;
 }
 
-export interface PlatformSetting {
+export interface PlatformSettingsAnswer {
+	settings: (PlatformSettingEntry | PlatformTextSettingEntry)[];
+}
+
+interface SettingFacts {
 	name: string;
+	category: string;
 	label: string;
 	description: string;
-	unit: 'bytes' | null;
-	value: number;
-	default: number;
-	minimum: number;
-	maximum: number;
 	is_default: boolean;
 	set_by_you: boolean;
 	set_at: string | null;
 }
+
+export interface NumberSetting extends SettingFacts {
+	kind: 'number';
+	unit: string;
+	currency: string;
+	value: number;
+	default: number;
+	minimum: number;
+	maximum: number;
+}
+
+export interface TextSetting extends SettingFacts {
+	kind: 'text';
+	list: boolean;
+	value: string;
+	default: string;
+}
+
+export type PlatformSetting = NumberSetting | TextSetting;
 
 export interface PlatformSettings {
 	settings: PlatformSetting[];

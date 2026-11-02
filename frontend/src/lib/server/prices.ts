@@ -1,15 +1,14 @@
 import type { RequestEvent } from '@sveltejs/kit';
-import type { AccountPricesAnswer, CommandAccepted, FleetNodes, PlatformSettingsAnswer, PriceAmount, Prices } from '#lib/apiTypes.js';
+import type { AccountPricesAnswer, CommandAccepted, FleetNodes, PlatformSettingEntry, PlatformSettingsAnswer, PriceAmount, Prices } from '#lib/apiTypes.js';
 import { createCloudEvent } from '#lib/cloudEvent.js';
 import { FetchError } from './fetchTyped';
 import { apiErrorText, proxyQueries, refusalOf } from './proxy';
 import { sanitiseText } from './sanitise';
 import { sendCloudEventCommand } from './sendCloudEventCommand';
-import { SET_UNCONFIRMED } from './settings';
+import { NO_CURRENCY, SET_UNCONFIRMED } from './settings';
 import { getApiOrigin, isMockMode, json } from './utils';
 
 const SET_TIMEOUT_MS = 30_000;
-const NO_CURRENCY = 'units';
 const SET_GLOBAL = { type: 'SetPlatformSetting', dataschema: 'set-platform-setting/1.0' } as const;
 const SET_ACCOUNT = { type: 'SetAccountPrice', dataschema: 'set-account-price/1.0' } as const;
 const PRICE = /^price(\.[a-z0-9_]+)+$/;
@@ -17,7 +16,7 @@ const ACCOUNT = /^\S{1,64}$/;
 
 export function globalAmounts(answer: PlatformSettingsAnswer): PriceAmount[] {
 	return answer.settings
-		.filter((s) => PRICE.test(s.name))
+		.filter((s): s is PlatformSettingEntry => s.type === 'integer' && PRICE.test(s.name))
 		.map((s) => ({
 			name: s.name,
 			label: sanitiseText(s.label, 120) || s.name,

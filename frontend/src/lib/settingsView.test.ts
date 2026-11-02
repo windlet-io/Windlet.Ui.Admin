@@ -1,8 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import type { PlatformSetting } from './apiTypes';
-import { answered, awaitedFrom, edited, GIB, inputOf, NO_EDITS, outcomeOfSet, parseInput, pendingValue, provenance, settle, showValue } from './settingsView';
+import { answered, awaitedFrom, boundsOf, categoriesOf, edited, GIB, inputOf, NO_EDITS, outcomeOfSet, parseInput, pendingValue, provenance, settle, showValue, unitOf } from './settingsView';
 
-const quota: PlatformSetting = {
+const quota: PlatformSetting & { kind: 'number' } = {
+	kind: 'number',
+	currency: 'EUR',
+	category: 'Storage',
 	name: 'registry.quota_bytes',
 	label: 'Registry quota per account',
 	description: 'What each account may keep in the registry.',
@@ -15,6 +18,78 @@ const quota: PlatformSetting = {
 	set_by_you: false,
 	set_at: null
 };
+
+const model: PlatformSetting = {
+	kind: 'text',
+	list: false,
+	category: 'Console',
+	name: 'console.model',
+	label: 'Console model',
+	description: 'The model the Console runs on.',
+	value: 'gpt-5.6-luna',
+	default: 'gpt-5.6-luna',
+	is_default: true,
+	set_by_you: false,
+	set_at: null
+};
+
+const topUp: PlatformSetting & { kind: 'number' } = { ...quota, category: 'Funding', name: 'funding.min_top_up', unit: 'millionths', value: 5_000_000, default: 5_000_000, minimum: 500_000, maximum: 999_999_990_000 };
+const lifetime: PlatformSetting & { kind: 'number' } = { ...quota, name: 'storage.url_seconds', unit: 'seconds', value: 900, default: 900, minimum: 60, maximum: 86400 };
+
+describe('the categories of the settings', () => {
+	it('are the ones the API serves, in its order, each with its settings', () => {
+		expect(categoriesOf([quota, topUp, lifetime, model]).map((c) => [c.id, c.label, c.settings.map((s) => s.name)])).toEqual([
+			['storage', 'Storage', ['registry.quota_bytes', 'storage.url_seconds']],
+			['funding', 'Funding', ['funding.min_top_up']],
+			['console', 'Console', ['console.model']]
+		]);
+		expect(categoriesOf([])).toEqual([]);
+	});
+});
+
+describe('a setting in another unit', () => {
+	it('shows and edits an amount of money in its currency, sending millionths', () => {
+		expect(showValue(topUp, topUp.value)).toBe('5.00 EUR');
+		expect(inputOf(topUp)).toBe('5.00');
+		expect(unitOf(topUp)).toBe('EUR');
+		expect(boundsOf(topUp)).toBe('between 0.50 and 999999.99 EUR');
+		expect(pendingValue(topUp, '5.00')).toBeNull();
+		expect(pendingValue(topUp, '12.50')).toBe(12_500_000);
+		expect(parseInput(topUp, 'lots').error).toBe('Enter a number of EUR.');
+		expect(parseInput(topUp, '0.10').error).toBe('Enter between 0.50 and 999999.99 EUR.');
+	});
+
+	it('names its unit, and takes a whole number of it', () => {
+		expect(showValue(lifetime, 900)).toBe('900 seconds');
+		expect(unitOf(lifetime)).toBe('seconds');
+		expect(boundsOf(lifetime)).toBe('between 60 and 86,400 seconds');
+		expect(parseInput(lifetime, '1.5').error).toBe('Enter a whole number.');
+		expect(parseInput(lifetime, '120')).toEqual({ value: 120, error: null });
+	});
+});
+
+describe('a setting that holds text', () => {
+	it('shows and edits the text as it is, with no unit', () => {
+		expect(showValue(model, model.value)).toBe('gpt-5.6-luna');
+		expect(inputOf(model)).toBe('gpt-5.6-luna');
+		expect(unitOf(model)).toBe('');
+	});
+
+	it('has something to save once the field holds other text, trimmed, and nothing when it is empty or the same', () => {
+		expect(pendingValue(model, undefined)).toBeNull();
+		expect(pendingValue(model, ' gpt-5.6-luna ')).toBeNull();
+		expect(pendingValue(model, '  ')).toBeNull();
+		expect(pendingValue(model, ' gpt-next ')).toBe('gpt-next');
+		expect(parseInput(model, '  ')).toEqual({ value: null, error: 'Enter a value.' });
+	});
+
+	it('settles an unconfirmed set once the text changes', () => {
+		const sent = awaitedFrom(model);
+		const waiting = answered({ ...NO_EDITS, drafts: { [model.name]: 'gpt-next' } }, model.name, { error: 'Not confirmed.', reread: true }, sent);
+		expect(settle(waiting, [model])).toBe(waiting);
+		expect(settle(waiting, [{ ...model, value: 'gpt-next' }]).drafts).toEqual({});
+	});
+});
 
 describe('a platform setting on the page', () => {
 	it('shows bytes in GiB and edits them in GiB', () => {

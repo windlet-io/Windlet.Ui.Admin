@@ -25,6 +25,7 @@ const GIB = 1024 ** 3;
 
 const QUOTA = {
 	name: 'registry.quota_bytes',
+	category: 'Storage',
 	label: 'Registry quota per account',
 	description: 'What each account may keep in the registry.',
 	type: 'integer',
@@ -40,6 +41,29 @@ const QUOTA = {
 };
 
 describe('the settings page', () => {
+	it('carries a setting that holds text as text, with no bounds', () => {
+		const shown = settingsOf({
+			settings: [QUOTA, { ...QUOTA, name: 'console.model', type: 'text', unit: 'name', value: 'gpt-next', default: 'gpt-5.6-luna', minimum: null, maximum: null }]
+		} as never);
+		expect(shown.settings[0]).toMatchObject({ kind: 'number', value: 100 * GIB, minimum: GIB });
+		expect(shown.settings[1]).toEqual(expect.objectContaining({ kind: 'text', value: 'gpt-next', default: 'gpt-5.6-luna' }));
+		expect(shown.settings[1]).not.toHaveProperty('minimum');
+	});
+
+	it('carries the category and the unit the API serves, a list of sites marked as one, and the currency an amount is in', () => {
+		const shown = settingsOf(
+			{
+				settings: [
+					{ ...QUOTA, name: 'funding.min_top_up', category: 'Funding', unit: 'millionths' },
+					{ ...QUOTA, name: 'jobs.allowed_sites', category: 'Jobs', type: 'sites', unit: 'hosts', value: 'a.example', default: 'a.example', minimum: null, maximum: null }
+				]
+			} as never,
+			'EUR'
+		);
+		expect(shown.settings[0]).toMatchObject({ category: 'Funding', unit: 'millionths', currency: 'EUR' });
+		expect(shown.settings[1]).toMatchObject({ category: 'Jobs', kind: 'text', list: true });
+	});
+
 	it('leaves the prices to their own page', () => {
 		const shown = settingsOf({ settings: [QUOTA, { ...QUOTA, name: 'price.small.datacenter.base' }, { ...QUOTA, name: 'price.fleet_return_multiplier' }] } as never);
 		expect(shown.settings.map((s) => s.name)).toEqual(['registry.quota_bytes']);
@@ -71,17 +95,20 @@ afterEach(() => {
 describe('reading the settings', () => {
 	it('runs get-platform-settings under the session and never passes on who set a value, only whether it was the caller', async () => {
 		env.WINDLET_API_URL = API;
-		const fetchFn = servingApi(API, { [SETTINGS]: () => answer(200, { settings: [QUOTA] }) });
+		const fetchFn = servingApi(API, { [SETTINGS]: () => answer(200, { settings: [QUOTA] }), [`${DOOR}/queries/get-menu`]: () => answer(200, { currency: 'EUR' }) });
 		const res = await readSettings(eventFor(asFetch(fetchFn)));
 		expect(res.status).toBe(200);
 		const text = await res.text();
 		expect(JSON.parse(text)).toEqual({
 			settings: [
 				{
+					kind: 'number',
 					name: 'registry.quota_bytes',
+					category: 'Storage',
 					label: 'Registry quota per account',
 					description: 'What each account may keep in the registry.',
 					unit: 'bytes',
+					currency: 'EUR',
 					value: 100 * GIB,
 					default: 50 * GIB,
 					minimum: GIB,
@@ -122,11 +149,20 @@ describe('setting a value', () => {
 	it('refuses a name or a value it cannot send before reaching the API', async () => {
 		env.WINDLET_API_URL = API;
 		const fetchFn = servingApi(API);
-		for (const body of [null, {}, { name: 'Registry Quota', value: '1' }, { name: 'registry.quota_bytes', value: 5 }, { name: 'registry.quota_bytes', value: '-1' }, { name: 'registry.quota_bytes', value: '1e9' }]) {
+		for (const body of [null, {}, { name: 'Registry Quota', value: '1' }, { name: 'registry.quota_bytes', value: 5 }, { name: 'registry.quota_bytes', value: '   ' }, { name: 'console.model', value: 'x'.repeat(4097) }]) {
 			expect((await setSetting(post(asFetch(fetchFn), body))).status).toBe(400);
 		}
 		expect((await setSetting(post(asFetch(fetchFn), { name: 'registry.quota_bytes', value: '1' }, false))).status).toBe(401);
 		expect(fetchFn).not.toHaveBeenCalled();
+	});
+
+	it('sends a text value as it is, for the API to judge', async () => {
+		env.WINDLET_API_URL = API;
+		const fetchFn = servingApi(API, { [COMMANDS]: () => answer(201, { id: 'e-1', correlationId: 'platform-001' }) });
+		const res = await setSetting(post(asFetch(fetchFn), { name: 'console.model', value: ' gpt-next ' }));
+		expect(res.status).toBe(201);
+		const [, init] = fetchFn.mock.calls.find(([url]) => url === COMMANDS) as unknown as [string, RequestInit];
+		expect((JSON.parse(init.body as string) as { data: unknown }).data).toEqual({ Name: 'console.model', Value: 'gpt-next' });
 	});
 
 	it("passes the API's own words on a refusal", async () => {

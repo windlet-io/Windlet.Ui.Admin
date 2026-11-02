@@ -259,6 +259,7 @@ export function mockFleetNodeDetail(id: string, now: number): FleetNodeDetail | 
 export const MOCK_PLATFORM_SETTINGS = [
 	{
 		name: 'registry.quota_bytes',
+		category: 'Storage',
 		label: 'Registry quota per account',
 		description: "What each account may keep in the platform's image registry, its images' layers counted once each. Not enforced yet: no push is refused for it.",
 		type: 'integer' as const,
@@ -266,5 +267,27 @@ export const MOCK_PLATFORM_SETTINGS = [
 		default: 50 * GIB,
 		minimum: GIB,
 		maximum: 10 * 1024 * GIB
+	},
+	{
+		name: 'console.model',
+		category: 'Console',
+		label: 'Console model',
+		description: 'The model the Console runs on, for every person, on the platform\'s key and on a person\'s own.',
+		type: 'text' as const,
+		unit: 'name',
+		default: 'gpt-5.6-luna',
+		minimum: null,
+		maximum: null
+	},
+	{
+		name: 'console.turns_per_day',
+		category: 'Console',
+		label: 'Console turns per person per day',
+		description: 'How many turns of the Console one person starts in a day, whichever key pays for them.',
+		type: 'integer' as const,
+		unit: 'turns',
+		default: 100,
+		minimum: 1,
+		maximum: 100000
 	}
 ];

@@ -7,11 +7,12 @@
 	import Header from '#lib/components/Header.svelte';
 	import LoadState from '#lib/components/LoadState.svelte';
 	import MobileBottomNav from '#lib/components/MobileBottomNav.svelte';
+	import Tabs from '#lib/components/Tabs.svelte';
 	import { BRAND } from '#lib/config.js';
 	import { formatTime } from '#lib/format.js';
 	import { OwnResource } from '#lib/loader.svelte.js';
 	import { SETTINGS_HREF } from '#lib/navItems.js';
-	import { answered, awaitedFrom, edited, type Edits, inputOf, NO_EDITS, outcomeOfSet, parseInput, pendingValue, provenance, SET_WARNING, settle, showValue, unitOf } from '#lib/settingsView.js';
+	import { answered, awaitedFrom, boundsOf, categoriesOf, edited, type Edits, inputOf, NO_EDITS, outcomeOfSet, parseInput, pendingValue, provenance, SET_WARNING, type SettingValue, settle, showValue, unitOf } from '#lib/settingsView.js';
 	import { connectLive } from '#lib/state/live.svelte.js';
 	import { ensureUserLoaded, onSessionReturn, recheckSession, session } from '#lib/state/session.svelte.js';
 
@@ -19,9 +20,12 @@
 	res.rereadOnFacts((fact) => fact.type === 'PlatformSettingSet');
 	onSessionReturn(connectLive);
 
+	const categories = $derived(categoriesOf(res.data?.settings ?? []));
+	let chosen = $state('');
+	const tab = $derived(chosen || categories[0]?.id || '');
 	let edits = $state<Edits>(NO_EDITS);
 	let saving = $state('');
-	let asking = $state<{ setting: PlatformSetting; value: number } | null>(null);
+	let asking = $state<{ setting: PlatformSetting; value: SettingValue } | null>(null);
 
 	$effect(() => {
 		const next = settle(edits, res.data?.settings ?? []);
@@ -36,7 +40,7 @@
 		return parseInput(setting, draftOf(setting));
 	}
 
-	function ask(setting: PlatformSetting, value: number | null) {
+	function ask(setting: PlatformSetting, value: SettingValue | null) {
 		if (value === null || value === setting.value) return;
 		asking = { setting, value };
 	}
@@ -88,6 +92,54 @@
 	<title>Settings · {BRAND}</title>
 </svelte:head>
 
+{#snippet settingCard(setting: PlatformSetting)}
+	{@const parsed = parsedOf(setting)}
+	{@const pending = pendingValue(setting, edits.drafts[setting.name])}
+	{@const busy = saving === setting.name}
+	<ContentCard title={setting.label} subtitle={setting.description}>
+		<form
+			class="row"
+			onsubmit={(e) => {
+				e.preventDefault();
+				ask(setting, pending);
+			}}
+		>
+			<label class="field" class:wide={setting.kind === 'text' && setting.list}>
+				<span class="field-label">Value</span>
+				<span class="input-wrap">
+					{#if setting.kind === 'text' && setting.list}
+						<textarea rows="5" autocomplete="off" spellcheck="false" value={draftOf(setting)} aria-invalid={parsed.error ? 'true' : undefined} aria-describedby={`${setting.name}-about`} disabled={busy} oninput={(e) => edit(setting, e.currentTarget.value)}></textarea>
+					{:else}
+						<input
+							type="text"
+							inputmode={setting.kind === 'text' ? 'text' : 'decimal'}
+							autocomplete="off"
+							value={draftOf(setting)}
+							aria-invalid={parsed.error ? 'true' : undefined}
+							aria-describedby={`${setting.name}-about`}
+							disabled={busy}
+							oninput={(e) => edit(setting, e.currentTarget.value)}
+						/>
+					{/if}
+					{#if unitOf(setting)}<span class="unit">{unitOf(setting)}</span>{/if}
+				</span>
+			</label>
+			<div class="actions">
+				<button class="btn-primary" type="submit" disabled={pending === null || busy}>{busy ? 'Saving…' : 'Set'}</button>
+				{#if !setting.is_default && setting.value !== setting.default}
+					<button class="btn-secondary" type="button" disabled={busy} onclick={() => ask(setting, setting.default)}>Use default</button>
+				{/if}
+			</div>
+			<p class="meta" id={`${setting.name}-about`}>
+				{#if setting.kind === 'number'}Default {showValue(setting, setting.default)}, {boundsOf(setting)}.{:else if !setting.list}Default {setting.default}.{/if}
+				{provenance(setting, formatTime)}
+			</p>
+			{#if parsed.error && draftOf(setting) !== inputOf(setting)}<p class="error" role="alert">{parsed.error}</p>{/if}
+			{#if edits.errors[setting.name]}<p class="error" role="alert">{edits.errors[setting.name]}</p>{/if}
+		</form>
+	</ContentCard>
+{/snippet}
+
 <div class="app">
 	<Header title="Settings" subtitle={BRAND} titleAs="h1" />
 	<main class="content">
@@ -95,55 +147,16 @@
 
 		{#if res.data}
 			<div class="page">
-				<p class="intro">What the platform allows every account. A change holds from the moment it is set, with no deploy.</p>
-				{#each res.data.settings as setting (setting.name)}
-					{@const parsed = parsedOf(setting)}
-					{@const pending = pendingValue(setting, edits.drafts[setting.name])}
-					<ContentCard title={setting.label} subtitle={setting.description}>
-						<div class="setting">
-							<div class="now">
-								<p class="value">{showValue(setting, setting.value)}</p>
-								<p class="meta">{provenance(setting, formatTime)}</p>
-								<p class="meta mono">{setting.name}</p>
-							</div>
-							<form
-								class="edit"
-								onsubmit={(e) => {
-									e.preventDefault();
-									ask(setting, pending);
-								}}
-							>
-								<label class="field">
-									<span class="field-label">New value</span>
-									<span class="input-wrap">
-										<input
-											type="text"
-											inputmode="decimal"
-											autocomplete="off"
-											value={draftOf(setting)}
-											aria-invalid={parsed.error ? 'true' : undefined}
-											aria-describedby={`${setting.name}-bounds`}
-											disabled={saving === setting.name}
-											oninput={(e) => edit(setting, e.currentTarget.value)}
-										/>
-										{#if unitOf(setting)}<span class="unit">{unitOf(setting)}</span>{/if}
-									</span>
-								</label>
-								<div class="actions">
-									<button class="btn-primary" type="submit" disabled={pending === null || saving === setting.name}>{saving === setting.name ? 'Saving…' : 'Save'}</button>
-									{#if !setting.is_default && setting.value !== setting.default}
-										<button class="btn-secondary" type="button" disabled={saving === setting.name} onclick={() => ask(setting, setting.default)}>Use default</button>
-									{/if}
-								</div>
-							</form>
-							<p class="meta" id={`${setting.name}-bounds`}>
-								Default {showValue(setting, setting.default)}; between {showValue(setting, setting.minimum)} and {showValue(setting, setting.maximum)}.
-							</p>
-							{#if parsed.error && draftOf(setting) !== inputOf(setting)}<p class="error" role="alert">{parsed.error}</p>{/if}
-							{#if edits.errors[setting.name]}<p class="error" role="alert">{edits.errors[setting.name]}</p>{/if}
+				<ContentCard title="Platform settings" subtitle="What the platform allows every account. A change holds from the moment it is set, with no deploy.">
+					<Tabs tabs={categories.map(({ id, label }) => ({ id, label }))} bind:active={() => tab, (id) => (chosen = id)} label="Settings" />
+					{#each categories as category (category.id)}
+						<div id={`panel-${category.id}`} class="tab-pane" class:one={category.settings.length === 1} role="tabpanel" aria-labelledby={`tab-${category.id}`} hidden={tab !== category.id}>
+							{#each category.settings as setting (setting.name)}
+								{@render settingCard(setting)}
+							{/each}
 						</div>
-					</ContentCard>
-				{/each}
+					{/each}
+				</ContentCard>
 			</div>
 		{/if}
 	</main>
@@ -188,52 +201,45 @@
 		display: grid;
 		grid-template-columns: minmax(0, 1fr);
 		gap: 12px;
-		max-width: 720px;
+		max-width: 1040px;
 		width: 100%;
 		margin: 0 auto;
 	}
 
-	.intro {
-		margin: 0;
-		font-size: 0.9rem;
-		color: var(--color-text-med);
-	}
-
-	.setting {
+	.tab-pane {
 		display: grid;
+		grid-template-columns: minmax(0, 1fr);
 		gap: 12px;
+		padding-top: 12px;
 	}
 
-	.value {
-		margin: 0;
-		font-size: 1.5rem;
-		font-weight: 600;
-		color: var(--color-text-hi);
+	.tab-pane[hidden] {
+		display: none;
 	}
 
-	.meta {
-		margin: 2px 0 0;
-		font-size: 0.8rem;
-		color: var(--color-text-med);
-		overflow-wrap: anywhere;
+	.tab-pane :global(.card) {
+		display: flex;
+		flex-direction: column;
 	}
 
-	.mono {
-		font-family: var(--font-mono);
-	}
-
-	.edit {
+	.row {
 		display: flex;
 		flex-wrap: wrap;
 		align-items: flex-end;
 		gap: 8px;
+		margin-top: auto;
 	}
 
 	.field {
 		display: flex;
 		flex-direction: column;
 		gap: 4px;
-		flex: 1 1 100%;
+		flex: 1 1 160px;
+		min-width: 0;
+	}
+
+	.field.wide {
+		flex-basis: 100%;
 	}
 
 	.field-label {
@@ -255,7 +261,8 @@
 		border-color: var(--color-accent);
 	}
 
-	input {
+	input,
+	textarea {
 		flex: 1;
 		min-width: 0;
 		padding: 10px 12px;
@@ -266,37 +273,44 @@
 		outline: none;
 	}
 
+	textarea {
+		font-family: var(--font-mono);
+		resize: vertical;
+		overflow-wrap: anywhere;
+	}
+
 	.unit {
 		padding: 0 12px;
 		color: var(--color-text-med);
 		font-size: 0.9rem;
+		white-space: nowrap;
 	}
 
 	.actions {
 		display: flex;
 		flex-wrap: wrap;
 		gap: 8px;
-		flex: 1 1 100%;
+		flex: 0 0 auto;
 	}
 
-	.actions button {
-		flex: 1 1 120px;
+	.meta {
+		flex: 1 1 100%;
+		margin: 0;
+		font-size: 0.8rem;
+		color: var(--color-text-med);
+		overflow-wrap: anywhere;
 	}
 
 	.error {
+		flex: 1 1 100%;
 		margin: 0;
 		font-size: 0.85rem;
 		color: var(--color-danger);
 	}
 
 	@media (min-width: 641px) {
-		.field {
-			flex: 0 1 240px;
-		}
-
-		.actions,
-		.actions button {
-			flex: 0 0 auto;
+		.tab-pane:not(.one) {
+			grid-template-columns: repeat(2, minmax(0, 1fr));
 		}
 	}
 

@@ -1,5 +1,5 @@
 import type { RequestEvent } from '@sveltejs/kit';
-import type { CommandAccepted, PlatformSettings, PlatformSettingsAnswer } from '#lib/apiTypes.js';
+import type { CommandAccepted, PlatformSetting, PlatformSettings, PlatformSettingsAnswer } from '#lib/apiTypes.js';
 import { createCloudEvent } from '#lib/cloudEvent.js';
 import { FetchError } from './fetchTyped';
 import { mockPlatformSettings, mockSetPlatformSetting } from './mockData';
@@ -11,29 +11,37 @@ import { getApiOrigin, isMockMode, json } from './utils';
 const SET_TIMEOUT_MS = 30_000;
 const SET = { type: 'SetPlatformSetting', dataschema: 'set-platform-setting/1.0' } as const;
 const NAME = /^[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*)+$/;
+const VALUE_MAX = 4096;
+export const NO_CURRENCY = 'units';
 export const SET_UNCONFIRMED = 'The change was sent, and its answer did not come back in time: the settings are read again.';
 
-export function settingsOf(answer: PlatformSettingsAnswer): PlatformSettings {
+export function settingsOf(answer: PlatformSettingsAnswer, currency = NO_CURRENCY): PlatformSettings {
 	return {
-		settings: answer.settings.filter((s) => !s.name.startsWith('price.')).map((s) => ({
-			name: s.name,
-			label: sanitiseText(s.label, 120) || s.name,
-			description: sanitiseText(s.description, 1000),
-			unit: s.unit === 'bytes' ? 'bytes' : null,
-			value: s.value,
-			default: s.default,
-			minimum: s.minimum,
-			maximum: s.maximum,
-			is_default: s.is_default,
-			set_by_you: s.set_by_self === true,
-			set_at: s.set_at
-		}))
+		settings: answer.settings
+			.filter((s) => !s.name.startsWith('price.'))
+			.map((s): PlatformSetting => {
+				const facts = {
+					name: s.name,
+					category: sanitiseText(s.category, 40) || 'General',
+					label: sanitiseText(s.label, 120) || s.name,
+					description: sanitiseText(s.description, 1000),
+					is_default: s.is_default,
+					set_by_you: s.set_by_self === true,
+					set_at: s.set_at
+				};
+				return s.type === 'integer'
+					? { ...facts, kind: 'number', unit: sanitiseText(s.unit, 40), currency, value: s.value, default: s.default, minimum: s.minimum, maximum: s.maximum }
+					: { ...facts, kind: 'text', list: s.type === 'sites', value: s.value, default: s.default };
+			})
 	};
 }
 
 export function readSettings(event: RequestEvent): Promise<Response> {
 	return proxyQueries<PlatformSettings>(event, {
-		read: async (run) => settingsOf(await run<PlatformSettingsAnswer>('get-platform-settings')),
+		read: async (run) => {
+			const [settings, menu] = await Promise.all([run<PlatformSettingsAnswer>('get-platform-settings'), run<{ currency: string | null }>('get-menu')]);
+			return settingsOf(settings, sanitiseText(menu.currency, 8) || NO_CURRENCY);
+		},
 		mock: () => settingsOf(mockPlatformSettings())
 	});
 }
@@ -42,16 +50,17 @@ export function requestedSetting(body: unknown): { name: string; value: string }
 	if (!body || typeof body !== 'object') return null;
 	const { name, value } = body as { name?: unknown; value?: unknown };
 	if (typeof name !== 'string' || name.length > 64 || !NAME.test(name)) return null;
-	if (typeof value !== 'string' || !/^\d{1,16}$/.test(value)) return null;
-	return { name, value };
+	if (typeof value !== 'string' || !value.isWellFormed()) return null;
+	const clean = sanitiseText(value, VALUE_MAX + 1);
+	return clean && clean.length <= VALUE_MAX ? { name, value: clean } : null;
 }
 
 export async function setSetting(event: RequestEvent): Promise<Response> {
 	if (!event.locals.isAuthenticated) return json({ error: 'Sign in to see this.' }, 401);
 	const wanted = requestedSetting(await event.request.json().catch(() => null));
-	if (!wanted) return json({ error: 'Name a setting and give its value as a whole number.' }, 400);
+	if (!wanted) return json({ error: 'Name a setting and give its value.' }, 400);
 	if (isMockMode()) {
-		const accepted = mockSetPlatformSetting(wanted.name, Number(wanted.value), event.locals.subject ?? '');
+		const accepted = mockSetPlatformSetting(wanted.name, wanted.value, event.locals.subject ?? '');
 		return accepted ? json(accepted, 201) : json({ error: 'No such setting, or a value outside its bounds.' }, 400);
 	}
 	if (!getApiOrigin()) return json({ error: 'The Windlet API is not configured.' }, 503);

@@ -1,43 +1,77 @@
-import type { PlatformSetting } from './apiTypes';
+import type { NumberSetting, PlatformSetting } from './apiTypes';
 import { formatBytes, formatNumber } from './format';
 
 export const GIB = 1024 ** 3;
+const PER_MILLION = 1_000_000;
 
 export const SET_WARNING = 'The value holds for every account from the moment it is set.';
 
+export type SettingValue = number | string;
+
 export function unitOf(setting: PlatformSetting): string {
-	return setting.unit === 'bytes' ? 'GiB' : '';
+	if (setting.kind === 'text') return '';
+	if (setting.unit === 'bytes') return 'GiB';
+	return setting.unit === 'millionths' ? setting.currency : setting.unit;
 }
 
-export function showValue(setting: PlatformSetting, value: number): string {
-	if (setting.unit !== 'bytes') return formatNumber(value, 0);
+function figureOf(setting: NumberSetting, value: number): string {
+	return setting.unit === 'millionths' ? (value / PER_MILLION).toFixed(2) : formatNumber(value, 0);
+}
+
+export function showValue(setting: PlatformSetting, value: SettingValue): string {
+	if (typeof value === 'string') return value;
+	if (setting.kind === 'text') return formatNumber(value, 0);
+	if (setting.unit !== 'bytes') return `${figureOf(setting, value)} ${unitOf(setting)}`;
 	return value % GIB === 0 ? `${formatNumber(value / GIB, 0)} GiB` : `${formatBytes(value)} (${formatNumber(value, 0)} bytes)`;
 }
 
+export function boundsOf(setting: NumberSetting): string {
+	const least = setting.unit === 'bytes' ? showValue(setting, setting.minimum) : figureOf(setting, setting.minimum);
+	return `between ${least} and ${showValue(setting, setting.maximum)}`;
+}
+
 export function inputOf(setting: PlatformSetting): string {
+	if (setting.kind === 'text') return setting.value;
+	if (setting.unit === 'millionths') return figureOf(setting, setting.value);
 	return setting.unit === 'bytes' ? String(Math.round((setting.value / GIB) * 100) / 100) : String(setting.value);
 }
 
-export type Parsed = { value: number; error: null } | { value: null; error: string };
+export type Parsed<V extends SettingValue = SettingValue> = { value: V; error: null } | { value: null; error: string };
 
 export function parseInput(setting: PlatformSetting, text: string): Parsed {
 	const trimmed = text.trim();
-	if (!/^\d+(\.\d+)?$/.test(trimmed)) return { value: null, error: `Enter a number${setting.unit === 'bytes' ? ' of GiB' : ''}.` };
-	const value = setting.unit === 'bytes' ? Math.round(Number(trimmed) * GIB) : Number(trimmed);
+	// What a text setting takes is the API's to say: its refusal names the field and the shape.
+	if (setting.kind === 'text') return trimmed ? { value: trimmed, error: null } : { value: null, error: 'Enter a value.' };
+	if (!/^\d+(\.\d+)?$/.test(trimmed)) return { value: null, error: `Enter a number of ${unitOf(setting)}.` };
+	const scale = setting.unit === 'bytes' ? GIB : setting.unit === 'millionths' ? PER_MILLION : 1;
+	const value = scale === 1 ? Number(trimmed) : Math.round(Number(trimmed) * scale);
 	if (!Number.isSafeInteger(value)) return { value: null, error: 'Enter a whole number.' };
 	if (value < setting.minimum || value > setting.maximum)
-		return { value: null, error: `Enter between ${showValue(setting, setting.minimum)} and ${showValue(setting, setting.maximum)}.` };
+		return { value: null, error: `Enter ${boundsOf(setting)}.` };
 	return { value, error: null };
 }
 
-export function pendingValue(setting: PlatformSetting, draft: string | undefined): number | null {
+export function pendingValue(setting: PlatformSetting, draft: string | undefined): SettingValue | null {
 	if (draft === undefined) return null;
 	const { value } = parseInput(setting, draft);
 	return value !== null && value !== setting.value ? value : null;
 }
 
+export interface SettingCategory {
+	id: string;
+	label: string;
+	settings: PlatformSetting[];
+}
+
+/** The categories the API serves, in the order it lists them, so a new one is a new tab with no change here. */
+export function categoriesOf(settings: PlatformSetting[]): SettingCategory[] {
+	const categories = new Map<string, PlatformSetting[]>();
+	for (const setting of settings) categories.set(setting.category, [...(categories.get(setting.category) ?? []), setting]);
+	return [...categories].map(([label, held]) => ({ id: label.toLowerCase(), label, settings: held }));
+}
+
 export interface Awaited {
-	value: number;
+	value: SettingValue;
 	setAt: string | null;
 }
 
