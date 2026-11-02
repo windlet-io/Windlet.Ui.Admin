@@ -161,7 +161,6 @@ export interface PlatformSettingEntry {
 	set_at: string | null;
 }
 
-/** A setting that holds text rather than a number: `jobs.allowed_sites` its hosts, `console.model` a name. */
 export interface PlatformTextSettingEntry extends Omit<PlatformSettingEntry, 'type' | 'value' | 'default' | 'minimum' | 'maximum'> {
 	type: 'sites' | 'text';
 	value: string;

@@ -3,6 +3,7 @@ import { formatBytes, formatNumber } from './format';
 
 export const GIB = 1024 ** 3;
 const PER_MILLION = 1_000_000;
+export const SETTING_TEXT_MAX = 4096;
 
 export const SET_WARNING = 'The value holds for every account from the moment it is set.';
 
@@ -15,7 +16,7 @@ export function unitOf(setting: PlatformSetting): string {
 }
 
 function figureOf(setting: NumberSetting, value: number): string {
-	return setting.unit === 'millionths' ? (value / PER_MILLION).toFixed(2) : formatNumber(value, 0);
+	return setting.unit === 'millionths' ? (value / PER_MILLION).toFixed(6).replace(/0{1,4}$/, '') : formatNumber(value, 0);
 }
 
 export function showValue(setting: PlatformSetting, value: SettingValue): string {
@@ -40,8 +41,10 @@ export type Parsed<V extends SettingValue = SettingValue> = { value: V; error: n
 
 export function parseInput(setting: PlatformSetting, text: string): Parsed {
 	const trimmed = text.trim();
-	// What a text setting takes is the API's to say: its refusal names the field and the shape.
-	if (setting.kind === 'text') return trimmed ? { value: trimmed, error: null } : { value: null, error: 'Enter a value.' };
+	if (setting.kind === 'text') {
+		if (!trimmed) return { value: null, error: 'Enter a value.' };
+		return trimmed.length <= SETTING_TEXT_MAX ? { value: trimmed, error: null } : { value: null, error: `Enter at most ${SETTING_TEXT_MAX} characters.` };
+	}
 	if (!/^\d+(\.\d+)?$/.test(trimmed)) return { value: null, error: `Enter a number of ${unitOf(setting)}.` };
 	const scale = setting.unit === 'bytes' ? GIB : setting.unit === 'millionths' ? PER_MILLION : 1;
 	const value = scale === 1 ? Number(trimmed) : Math.round(Number(trimmed) * scale);
@@ -63,11 +66,16 @@ export interface SettingCategory {
 	settings: PlatformSetting[];
 }
 
-/** The categories the API serves, in the order it lists them, so a new one is a new tab with no change here. */
 export function categoriesOf(settings: PlatformSetting[]): SettingCategory[] {
 	const categories = new Map<string, PlatformSetting[]>();
 	for (const setting of settings) categories.set(setting.category, [...(categories.get(setting.category) ?? []), setting]);
-	return [...categories].map(([label, held]) => ({ id: label.toLowerCase(), label, settings: held }));
+	const ids = new Set<string>();
+	return [...categories].map(([label, held], index) => {
+		const slug = label.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'category';
+		const id = ids.has(slug) ? `${slug}-${index}` : slug;
+		ids.add(id);
+		return { id, label, settings: held };
+	});
 }
 
 export interface Awaited {

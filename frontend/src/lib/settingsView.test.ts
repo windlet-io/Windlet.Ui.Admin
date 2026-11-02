@@ -68,7 +68,31 @@ describe('a setting in another unit', () => {
 	});
 });
 
+describe('a category', () => {
+	it('gives a tab an id that holds in the page and the address, whatever the API calls it', () => {
+		const named = (category: string): PlatformSetting => ({ ...quota, category });
+		expect(categoriesOf([named('Node limits'), named('Jobs'), named('jobs'), named('!!')]).map((c) => c.id)).toEqual(['node-limits', 'jobs', 'jobs-2', 'category']);
+	});
+});
+
+describe('an amount of money', () => {
+	it('shows and edits what the API holds, to the millionth', () => {
+		const exact = { ...topUp, value: 1_234_567 };
+		expect(showValue(exact, exact.value)).toBe('1.234567 EUR');
+		expect(inputOf(exact)).toBe('1.234567');
+		expect(parseInput(exact, inputOf(exact))).toEqual({ value: 1_234_567, error: null });
+		expect(showValue(topUp, 5_000_000)).toBe('5.00 EUR');
+		expect(showValue(topUp, 1_250_000)).toBe('1.25 EUR');
+		expect(showValue(topUp, 5_000)).toBe('0.005 EUR');
+	});
+});
+
 describe('a setting that holds text', () => {
+	it('names the limit when the text is too long, before anything is sent', () => {
+		expect(parseInput(model, 'x'.repeat(4096)).error).toBeNull();
+		expect(parseInput(model, 'x'.repeat(4097)).error).toBe('Enter at most 4096 characters.');
+	});
+
 	it('shows and edits the text as it is, with no unit', () => {
 		expect(showValue(model, model.value)).toBe('gpt-5.6-luna');
 		expect(inputOf(model)).toBe('gpt-5.6-luna');

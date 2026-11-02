@@ -93,6 +93,14 @@ afterEach(() => {
 });
 
 describe('reading the settings', () => {
+	it('still serves the settings when the menu cannot be read, an amount then in no named currency', async () => {
+		env.WINDLET_API_URL = API;
+		const fetchFn = servingApi(API, { [SETTINGS]: () => answer(200, { settings: [QUOTA] }), [`${DOOR}/queries/get-menu`]: () => answer(500, {}) });
+		const res = await readSettings(eventFor(asFetch(fetchFn)));
+		expect(res.status).toBe(200);
+		expect((JSON.parse(await res.text()) as { settings: { currency: string }[] }).settings[0].currency).toBe('units');
+	});
+
 	it('runs get-platform-settings under the session and never passes on who set a value, only whether it was the caller', async () => {
 		env.WINDLET_API_URL = API;
 		const fetchFn = servingApi(API, { [SETTINGS]: () => answer(200, { settings: [QUOTA] }), [`${DOOR}/queries/get-menu`]: () => answer(200, { currency: 'EUR' }) });
