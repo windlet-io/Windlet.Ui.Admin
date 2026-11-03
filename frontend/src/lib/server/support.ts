@@ -1,7 +1,7 @@
 import type { RequestEvent } from '@sveltejs/kit';
 import type { CommandAccepted, OpenSupportThread, SupportEmail, SupportFeedback, SupportInbox, SupportMessage, SupportThread } from '#lib/apiTypes.js';
 import { createCloudEvent } from '#lib/cloudEvent.js';
-import { SUPPORT_MESSAGE_MAX } from '#lib/supportView.js';
+import { LIST_LIMIT, SUPPORT_MESSAGE_MAX, THREAD_LIMIT } from '#lib/supportView.js';
 import { FetchError } from './fetchTyped';
 import { mockSupportInbox, mockSupportReply, mockSupportThread } from './mockData';
 import { apiErrorText, proxyQueries, refusalOf } from './proxy';
@@ -16,7 +16,6 @@ const UUID = /^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a
 const WORDS_MAX = SUPPORT_MESSAGE_MAX;
 const SHORT_MAX = 300;
 const TRAIL_MAX = 160;
-const LIST_LIMIT = 200;
 export const REPLY_UNCONFIRMED = 'The platform did not confirm that in time. Sending the same words again counts once.';
 
 type Raw = Record<string, unknown>;
@@ -127,7 +126,7 @@ export function readInbox(event: RequestEvent): Promise<Response> {
 export function readThread(event: RequestEvent, account: string): Promise<Response> {
 	if (!ACCOUNT.test(account)) return Promise.resolve(json({ error: 'Not found.' }, 404));
 	return proxyQueries<SupportThread>(event, {
-		read: async (run) => threadOf(account, await run<{ messages?: Raw[]; last_author?: unknown }>('get-account-support-thread', { account })),
+		read: async (run) => threadOf(account, await run<{ messages?: Raw[]; last_author?: unknown }>('get-account-support-thread', { account, limit: String(THREAD_LIMIT) })),
 		mock: () => threadOf(account, mockSupportThread())
 	});
 }

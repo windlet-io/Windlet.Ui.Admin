@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { SupportMessage } from './apiTypes';
-import { attached, authorWords, canSend, draftAfterRefusal, emailWords, idForWords, SUPPORT_MESSAGE_MAX, withPending } from './supportView';
+import { attached, authorWords, canSend, draftAfterRefusal, emailWords, idForWords, LIST_LIMIT, messagesCut, rowKey, SUPPORT_MESSAGE_MAX, THREAD_LIMIT, threadCut, waitingCut, withPending } from './supportView';
 
 const message = (id: string): SupportMessage => ({ id, author: 'support', message: 'hello', page: null, context: {}, trail: [], at: '2026-11-03T10:00:00Z', answered_by: null, answered_by_self: true, email: null });
 
@@ -43,6 +43,19 @@ describe('the thread on the screen', () => {
 		expect(authorWords({ author: 'support', answered_by: 'abcdef012345', answered_by_self: true })).toBe('You');
 		expect(authorWords({ author: 'support', answered_by: 'abcdef012345', answered_by_self: false })).toBe('Administrator abcdef01');
 		expect(authorWords({ author: 'support', answered_by: null, answered_by_self: false })).toBe('An administrator');
+	});
+
+	it('keeps two accounts apart when each holds a message under the same id', () => {
+		expect(rowKey({ account: 'acct-1', id: 'm-1' })).not.toBe(rowKey({ account: 'acct-2', id: 'm-1' }));
+	});
+
+	it('says when a list or a conversation shows less than there is, and nothing when it shows it all', () => {
+		expect(waitingCut(200, 250)).toBe('The 200 who have waited longest, of 250.');
+		expect(waitingCut(3, 3)).toBeNull();
+		expect(messagesCut(LIST_LIMIT)).toContain(`newest ${LIST_LIMIT}`);
+		expect(messagesCut(LIST_LIMIT - 1)).toBeNull();
+		expect(threadCut(THREAD_LIMIT)).toContain(`newest ${THREAD_LIMIT}`);
+		expect(threadCut(THREAD_LIMIT - 1)).toBeNull();
 	});
 
 	it('offers what the client attached only when there is some', () => {

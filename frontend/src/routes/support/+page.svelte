@@ -14,7 +14,7 @@
 	import { SUPPORT_HREF, supportHref } from '#lib/navItems.js';
 	import { connectLive } from '#lib/state/live.svelte.js';
 	import { ensureUserLoaded, onSessionReturn, session } from '#lib/state/session.svelte.js';
-	import { DATA_NOTE } from '#lib/supportView.js';
+	import { DATA_NOTE, messagesCut, rowKey, waitingCut } from '#lib/supportView.js';
 
 	const res = new OwnResource<SupportInbox>();
 	res.rereadOnFacts(isSupportFact);
@@ -63,6 +63,7 @@
 									{@render row(thread.account, thread.waiting_since, thread.last_message, thread.page, thread.unanswered === 1 ? '1 waiting' : `${thread.unanswered} waiting`)}
 								{/each}
 							</ul>
+							{#if waitingCut(res.data.threads.length, res.data.waiting)}<p class="cut">{waitingCut(res.data.threads.length, res.data.waiting)}</p>{/if}
 						{/if}
 					</div>
 					<div id="panel-all" class="pane" role="tabpanel" aria-labelledby="tab-all" hidden={tab !== 'all'}>
@@ -70,10 +71,11 @@
 							<EmptyState title="Nobody has written yet" description="Every message shows here, the newest first, answered or not." />
 						{:else}
 							<ul class="rows">
-								{#each res.data.feedbacks as feedback (feedback.id)}
+								{#each res.data.feedbacks as feedback (rowKey(feedback))}
 									{@render row(feedback.account, feedback.at, feedback.message, feedback.page, '')}
 								{/each}
 							</ul>
+							{#if messagesCut(res.data.feedbacks.length)}<p class="cut">{messagesCut(res.data.feedbacks.length)}</p>{/if}
 						{/if}
 					</div>
 				</ContentCard>
@@ -164,6 +166,12 @@
 
 	.page {
 		overflow-wrap: anywhere;
+	}
+
+	.cut {
+		margin: 10px 0 0;
+		font-size: 0.8rem;
+		color: var(--color-text-tertiary);
 	}
 
 	.words {

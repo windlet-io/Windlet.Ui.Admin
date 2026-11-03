@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { applyAdminEvent, freshFleetLive, foldFleet, foldFleetNode, foldJobs, MAX_FACTS, MAX_IDS, orderJobs, trimmedPast, NODE_LOST_REASON, parseAdminEvent, readingsOf, withNodeReadings, withReadings, type FleetLive, type NodeReadings } from './adminEvents';
+import { applyAdminEvent, freshFleetLive, foldFleet, foldFleetNode, foldJobs, MAX_FACTS, MAX_IDS, orderJobs, trimmedPast, NODE_LOST_REASON, parseAdminEvent, readingsOf, withNodeReadings, withReadings, type FleetLive, type NodeReadings, touchesThread } from './adminEvents';
 import type { CloudEventEnvelope, FleetNode } from './apiTypes';
 import { MIG_INSTANCES, MOCK_ACCOUNTS, MOCK_NODE_IDS, mockDevices, mockFleet, mockFleetNodeDetail, mockNode, reportedAs } from './mockFixtures';
 
@@ -40,6 +40,12 @@ describe('parseAdminEvent', () => {
 		}
 		const rows = [mockNode('mig', NOW)];
 		expect(foldFleet(rows, feed(event('FeedbackSubmitted', { account: 'acct-1' })), 0)).toEqual(rows);
+	});
+
+	it("takes a support fact as touching one account's thread only", () => {
+		expect(touchesThread({ type: 'SupportReplyEmailed', account: 'acct-1' }, 'acct-1')).toBe(true);
+		expect(touchesThread({ type: 'SupportReplyEmailed', account: 'acct-2' }, 'acct-1')).toBe(false);
+		expect(touchesThread({ type: 'AccountPriceSet', account: 'acct-1' }, 'acct-1')).toBe(false);
 	});
 
 	it("reads an account's price by its account and name, and lays nothing of it over the fleet", () => {

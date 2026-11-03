@@ -45,6 +45,10 @@ export function isSupportFact(fact: { type: string }): fact is SupportFactEvent 
 	return (SUPPORT_TYPES as readonly string[]).includes(fact.type);
 }
 
+export function touchesThread(fact: { type: string; account?: string }, account: string): boolean {
+	return isSupportFact(fact) && fact.account === account;
+}
+
 export type AdminFactEvent = SupportFactEvent | JobQueuedEvent | JobPlacedEvent | JobProgressEvent | NodeRegisteredEvent | NodeStateChangedEvent | NodeStatusChangedEvent | PlatformSettingSetEvent | AccountPriceSetEvent;
 
 export type AdminEvent = AdminFactEvent;

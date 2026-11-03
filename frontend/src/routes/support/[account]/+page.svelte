@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
 	import { page } from '$app/state';
-	import { isSupportFact } from '#lib/adminEvents.js';
+	import { touchesThread } from '#lib/adminEvents.js';
 	import type { SupportMessage, SupportThread } from '#lib/apiTypes.js';
 	import ConfirmModal from '#lib/components/ConfirmModal.svelte';
 	import ContentCard from '#lib/components/ContentCard.svelte';
@@ -16,13 +16,13 @@
 	import { breadcrumbOf, supportHref } from '#lib/navItems.js';
 	import { connectLive } from '#lib/state/live.svelte.js';
 	import { ensureUserLoaded, onSessionReturn, recheckSession, session } from '#lib/state/session.svelte.js';
-	import { attached, authorWords, canSend, DATA_NOTE, draftAfterRefusal, emailWords, idForWords, REPLY_WARNING, SUPPORT_MESSAGE_MAX, withPending } from '#lib/supportView.js';
+	import { attached, authorWords, canSend, DATA_NOTE, draftAfterRefusal, emailWords, idForWords, REPLY_WARNING, SUPPORT_MESSAGE_MAX, threadCut, withPending } from '#lib/supportView.js';
 
 	const account = $derived(page.params.account ?? '');
 	const href = $derived(supportHref(account));
 
 	const res = new OwnResource<SupportThread>();
-	res.rereadOnFacts((fact) => isSupportFact(fact) && fact.account === account);
+	res.rereadOnFacts((fact) => touchesThread(fact, account));
 	onSessionReturn(connectLive);
 
 	let draft = $state('');
@@ -88,6 +88,7 @@
 		{#if res.data}
 			<div class="page-grid">
 				<ContentCard title="The conversation" subtitle={DATA_NOTE}>
+					{#if threadCut(res.data.messages.length)}<p class="cut">{threadCut(res.data.messages.length)}</p>{/if}
 					{#if messages.length === 0}
 						<EmptyState title="Nothing written" description="This account has not written to Windlet." />
 					{:else}
@@ -179,6 +180,12 @@
 		max-width: 800px;
 		width: 100%;
 		margin: 0 auto;
+	}
+
+	.cut {
+		margin: 0 0 10px;
+		font-size: 0.8rem;
+		color: var(--color-text-tertiary);
 	}
 
 	.thread,
