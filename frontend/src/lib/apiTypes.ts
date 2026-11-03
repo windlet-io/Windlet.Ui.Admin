@@ -295,3 +295,50 @@ export interface Prices {
 	account: { id: string; amounts: PriceAmount[] } | null;
 	refused: string | null;
 }
+
+export interface OpenSupportThread {
+	account: string;
+	waiting_since: string | null;
+	last_message_at: string | null;
+	last_message: string;
+	page: string | null;
+	messages: number;
+	unanswered: number;
+}
+
+export interface SupportFeedback {
+	id: string;
+	account: string;
+	message: string;
+	page: string | null;
+	context: Record<string, string>;
+	trail: string[];
+	at: string;
+}
+
+export interface SupportInbox {
+	waiting: number;
+	threads: OpenSupportThread[];
+	feedbacks: SupportFeedback[];
+}
+
+export type SupportEmail = 'sent' | 'refused' | 'closed' | null;
+
+export interface SupportMessage {
+	id: string;
+	author: 'user' | 'support';
+	message: string;
+	page: string | null;
+	context: Record<string, string>;
+	trail: string[];
+	at: string;
+	answered_by: string | null;
+	answered_by_self: boolean;
+	email: SupportEmail;
+}
+
+export interface SupportThread {
+	account: string;
+	messages: SupportMessage[];
+	last_author: 'user' | 'support' | null;
+}

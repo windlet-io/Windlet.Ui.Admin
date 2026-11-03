@@ -45,6 +45,25 @@ export function mockRevoke(): CommandAccepted {
 	return { id: crypto.randomUUID(), correlationId: MOCK_SELF.adminId };
 }
 
+export function mockSupportInbox() {
+	const at = '2026-11-03T09:00:00Z';
+	const words = 'The job stopped at the pull. Is the registry down?';
+	return {
+		waiting: 1,
+		threads: [{ account: 'mock-account', waiting_since: at, last_message_at: at, last_message: words, page: '/accounts', messages: 1, unanswered: 1 }],
+		feedbacks: [{ id: 'mock-message', account: 'mock-account', message: words, page: '/accounts', context: { route: '/accounts' }, trail: ['09:00:00 opened /accounts'], at }]
+	};
+}
+
+export function mockSupportThread() {
+	const [message] = mockSupportInbox().feedbacks;
+	return { messages: [{ ...message, author: 'user' }], last_author: 'user' };
+}
+
+export function mockSupportReply(id: string): CommandAccepted {
+	return { id, correlationId: id };
+}
+
 export function forgetMockSettings(): void {
 	settingsSet = {};
 }

@@ -1,11 +1,14 @@
 import { describe, expect, it } from 'vitest';
-import { backLinkOf, breadcrumbOf, isHomePage, nodeHref, NAV_ITEMS, userMenuLinks } from './navItems';
+import { backLinkOf, breadcrumbOf, isHomePage, nodeHref, NAV_ITEMS, supportHref, userMenuLinks } from './navItems';
 
 describe('navigation', () => {
-	it('lists the fleet, lit on the fleet and on every node under it, the logs, the prices and the settings', () => {
-		expect(NAV_ITEMS.map((i) => i.id)).toEqual(['fleet', 'logs', 'prices', 'settings']);
-		expect(NAV_ITEMS.map((i) => i.label)).toEqual(['Fleet', 'Logs', 'Prices', 'Settings']);
-		const [fleet, logs, prices, settings] = NAV_ITEMS;
+	it('lists the fleet, lit on the fleet and on every node under it, support, the logs, the prices and the settings', () => {
+		expect(NAV_ITEMS.map((i) => i.id)).toEqual(['fleet', 'support', 'logs', 'prices', 'settings']);
+		expect(NAV_ITEMS.map((i) => i.label)).toEqual(['Fleet', 'Support', 'Logs', 'Prices', 'Settings']);
+		const [fleet, support, logs, prices, settings] = NAV_ITEMS;
+		expect(support?.isActive('/support')).toBe(true);
+		expect(support?.isActive('/support/acct-1')).toBe(true);
+		expect(support?.isActive('/supported')).toBe(false);
 		expect(logs?.href).toBe('/logs');
 		expect(logs?.isActive('/logs')).toBe(true);
 		expect(logs?.isActive('/logs/')).toBe(true);
@@ -29,6 +32,16 @@ describe('navigation', () => {
 		expect(isHomePage('/fleet/')).toBe(true);
 		expect(isHomePage('/fleet/node-a1')).toBe(false);
 		expect(isHomePage('/')).toBe(false);
+	});
+
+	it('crumbs a thread under support, and goes back to the list from it', () => {
+		expect(supportHref('acct 1')).toBe('/support/acct%201');
+		expect(breadcrumbOf('/support/acct-1')).toEqual([
+			{ label: 'Support', href: '/support' },
+			{ label: 'acct-1', href: '/support/acct-1' }
+		]);
+		expect(backLinkOf('/support/acct-1')).toEqual({ label: 'Support', href: '/support' });
+		expect(backLinkOf('/support')).toBeNull();
 	});
 
 	it('crumbs a node under the fleet, with the node name as the platform spells it', () => {

@@ -33,6 +33,15 @@ describe('parseAdminEvent', () => {
 		expect(foldFleet(rows, feed(event('PlatformSettingSet', { name: 'registry.quota_bytes' })), 0)).toEqual(rows);
 	});
 
+	it('reads what happened on a support thread by its account, whatever else it says, and lays nothing of it over the fleet', () => {
+		for (const type of ['FeedbackSubmitted', 'SupportReplyPosted', 'SupportReplyEmailed', 'SupportReplyEmailRejected', 'SupportThreadClosed']) {
+			expect(parseAdminEvent(event(type, { account: 'acct-1', message_id: 'm-1' }))).toMatchObject({ type, account: 'acct-1' });
+			expect(parseAdminEvent(event(type, { message_id: 'm-1' }))).toBeNull();
+		}
+		const rows = [mockNode('mig', NOW)];
+		expect(foldFleet(rows, feed(event('FeedbackSubmitted', { account: 'acct-1' })), 0)).toEqual(rows);
+	});
+
 	it("reads an account's price by its account and name, and lays nothing of it over the fleet", () => {
 		expect(parseAdminEvent(event('AccountPriceSet', { account: 'acct-1', name: 'price.small.consumer.base', value: '20000', set_by: 'a' }))).toMatchObject({ type: 'AccountPriceSet', account: 'acct-1', name: 'price.small.consumer.base' });
 		expect(parseAdminEvent(event('AccountPriceSet', { name: 'price.small.consumer.base' }))).toBeNull();

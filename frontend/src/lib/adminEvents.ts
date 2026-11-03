@@ -37,7 +37,15 @@ export type PlatformSettingSetEvent = Stamp & { type: 'PlatformSettingSet'; name
 
 export type AccountPriceSetEvent = Stamp & { type: 'AccountPriceSet'; account: string; name: string };
 
-export type AdminFactEvent = JobQueuedEvent | JobPlacedEvent | JobProgressEvent | NodeRegisteredEvent | NodeStateChangedEvent | NodeStatusChangedEvent | PlatformSettingSetEvent | AccountPriceSetEvent;
+export const SUPPORT_TYPES = ['FeedbackSubmitted', 'SupportReplyPosted', 'SupportReplyEmailed', 'SupportReplyEmailRejected', 'SupportThreadClosed'] as const;
+
+export type SupportFactEvent = Stamp & { type: (typeof SUPPORT_TYPES)[number]; account: string };
+
+export function isSupportFact(fact: { type: string }): fact is SupportFactEvent {
+	return (SUPPORT_TYPES as readonly string[]).includes(fact.type);
+}
+
+export type AdminFactEvent = SupportFactEvent | JobQueuedEvent | JobPlacedEvent | JobProgressEvent | NodeRegisteredEvent | NodeStateChangedEvent | NodeStatusChangedEvent | PlatformSettingSetEvent | AccountPriceSetEvent;
 
 export type AdminEvent = AdminFactEvent;
 
@@ -97,6 +105,10 @@ export function parseAdminEvent(envelope: CloudEventEnvelope): AdminEvent | null
 		const account = text(d.account);
 		const name = text(d.name);
 		return account && name ? { ...stamp, type, account, name } : null;
+	}
+	if ((SUPPORT_TYPES as readonly string[]).includes(type)) {
+		const account = text(d.account);
+		return account ? { ...stamp, type: type as SupportFactEvent['type'], account } : null;
 	}
 	const order = text(d.order) ?? text(envelope.correlationid);
 	const account = text(d.account);
@@ -165,6 +177,7 @@ export function foldFleet(rows: FleetNode[], live: FleetLive, since: number): Fl
 	const nodes = new Map(rows.map((n) => [n.node_id, n]));
 	for (const fact of facts) {
 		if (fact.type === 'JobQueued' || fact.type === 'PlatformSettingSet' || fact.type === 'AccountPriceSet') continue;
+		if (isSupportFact(fact)) continue;
 		if (fact.type === 'NodeRegistered') {
 			if (!nodes.has(fact.node_id)) {
 				nodes.set(fact.node_id, { node_id: fact.node_id, name: fact.node, owner: fact.owner, status: null, on_market: true, holds_key: true, state: 'registered', driver: null, build: null, registered_at: fact.time, observed_at: null, devices: [], orders: [] });

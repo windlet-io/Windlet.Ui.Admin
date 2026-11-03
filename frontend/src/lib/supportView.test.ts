@@ -1,0 +1,53 @@
+import { describe, expect, it } from 'vitest';
+import type { SupportMessage } from './apiTypes';
+import { attached, authorWords, canSend, draftAfterRefusal, emailWords, idForWords, SUPPORT_MESSAGE_MAX, withPending } from './supportView';
+
+const message = (id: string): SupportMessage => ({ id, author: 'support', message: 'hello', page: null, context: {}, trail: [], at: '2026-11-03T10:00:00Z', answered_by: null, answered_by_self: true, email: null });
+
+describe('the thread on the screen', () => {
+	it('keeps an answer sent until the reading tells it, whatever case its id comes back in', () => {
+		const id = 'A1B2C3D4-0000-4000-8000-000000000001';
+		expect(withPending([message('one')], [message(id)]).map((m) => m.id)).toEqual(['one', id]);
+		expect(withPending([message(id.toLowerCase())], [message(id)]).map((m) => m.id)).toEqual([id.toLowerCase()]);
+	});
+
+	it('keeps the id of words the platform refused, so sending them again is one answer, and other words get their own', () => {
+		const mint = () => 'new';
+		expect(idForWords(null, 'hello', mint)).toBe('new');
+		expect(idForWords({ id: 'old', text: 'hello' }, 'hello', mint)).toBe('old');
+		expect(idForWords({ id: 'old', text: 'hello' }, 'hello again', mint)).toBe('new');
+	});
+
+	it('gives refused words back without losing what was typed since', () => {
+		expect(draftAfterRefusal('first', '')).toBe('first');
+		expect(draftAfterRefusal('first', 'second')).toBe('first\nsecond');
+	});
+
+	it('sends only words within the bound, and nothing while one is on its way', () => {
+		expect(canSend('hello', false)).toBe(true);
+		expect(canSend('hello', true)).toBe(false);
+		expect(canSend('   ', false)).toBe(false);
+		expect(canSend('x'.repeat(SUPPORT_MESSAGE_MAX), false)).toBe(true);
+		expect(canSend('x'.repeat(SUPPORT_MESSAGE_MAX + 1), false)).toBe(false);
+	});
+
+	it('says what came of each email in words, and that a closed account gets none', () => {
+		expect(emailWords('sent')).toBe('emailed');
+		expect(emailWords('refused')).toContain('could not be delivered');
+		expect(emailWords('closed')).toContain('account closed');
+		expect(emailWords(null)).toBe('no email yet');
+	});
+
+	it('names who spoke: the person, you, or another administrator by the start of their id', () => {
+		expect(authorWords({ author: 'user', answered_by: null, answered_by_self: false })).toBe('The person');
+		expect(authorWords({ author: 'support', answered_by: 'abcdef012345', answered_by_self: true })).toBe('You');
+		expect(authorWords({ author: 'support', answered_by: 'abcdef012345', answered_by_self: false })).toBe('Administrator abcdef01');
+		expect(authorWords({ author: 'support', answered_by: null, answered_by_self: false })).toBe('An administrator');
+	});
+
+	it('offers what the client attached only when there is some', () => {
+		expect(attached({ context: {}, trail: [] })).toBe(false);
+		expect(attached({ context: { route: '/a' }, trail: [] })).toBe(true);
+		expect(attached({ context: {}, trail: ['10:00:00 opened /a'] })).toBe(true);
+	});
+});
