@@ -16,7 +16,7 @@
 	import { breadcrumbOf, supportHref } from '#lib/navItems.js';
 	import { connectLive } from '#lib/state/live.svelte.js';
 	import { ensureUserLoaded, onSessionReturn, recheckSession, session } from '#lib/state/session.svelte.js';
-	import { attached, authorWords, canSend, DATA_NOTE, draftAfterRefusal, emailWords, idForWords, REPLY_WARNING, SUPPORT_MESSAGE_MAX, threadCut, withPending } from '#lib/supportView.js';
+	import { attached, authorWords, canSend, DATA_NOTE, draftAfterRefusal, emailWords, failureWords, idForWords, REPLY_WARNING, SUPPORT_MESSAGE_MAX, threadCut, withPending } from '#lib/supportView.js';
 
 	const account = $derived(page.params.account ?? '');
 	const href = $derived(supportHref(account));
@@ -34,6 +34,13 @@
 
 	const messages = $derived(withPending(res.data?.messages ?? [], pending));
 
+	function giveBack(id: string, text: string, why: string) {
+		pending = pending.filter((m) => m.id !== id);
+		draft = draftAfterRefusal(text, draft);
+		refused = { id, text };
+		failure = why;
+	}
+
 	async function send() {
 		asking = false;
 		if (!canSend(draft, sending !== null)) return;
@@ -50,17 +57,14 @@
 				headers: { Accept: 'application/json', 'Content-Type': 'application/json' },
 				body: JSON.stringify({ replyId: id, message: text })
 			});
-			if (!answer.ok) {
-				const body = (await answer.json().catch(() => null)) as { error?: string } | null;
-				if (answer.status === 401) void recheckSession();
-				throw new Error(body?.error || 'That did not send. Try again in a moment.');
+			if (answer.ok) {
+				refused = null;
+				return;
 			}
-			refused = null;
-		} catch (err) {
-			pending = pending.filter((m) => m.id !== id);
-			draft = draftAfterRefusal(text, draft);
-			refused = { id, text };
-			failure = err instanceof Error ? err.message : 'That did not send. Try again in a moment.';
+			if (answer.status === 401) void recheckSession();
+			giveBack(id, text, failureWords((await answer.json().catch(() => null)) as { error?: string } | null));
+		} catch {
+			giveBack(id, text, failureWords(null));
 		} finally {
 			sending = null;
 		}

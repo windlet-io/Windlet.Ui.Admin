@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { SupportMessage } from './apiTypes';
-import { attached, authorWords, canSend, draftAfterRefusal, emailWords, idForWords, LIST_LIMIT, messagesCut, rowKey, SUPPORT_MESSAGE_MAX, THREAD_LIMIT, threadCut, waitingCut, withPending } from './supportView';
+import { attached, authorWords, canSend, draftAfterRefusal, emailWords, failureWords, idForWords, LIST_LIMIT, messagesCut, NOT_CONFIRMED, rowKey, SUPPORT_MESSAGE_MAX, THREAD_LIMIT, threadCut, waitingCut, withPending } from './supportView';
 
 const message = (id: string): SupportMessage => ({ id, author: 'support', message: 'hello', page: null, context: {}, trail: [], at: '2026-11-03T10:00:00Z', answered_by: null, answered_by_self: true, email: null });
 
@@ -21,6 +21,12 @@ describe('the thread on the screen', () => {
 	it('gives refused words back without losing what was typed since', () => {
 		expect(draftAfterRefusal('first', '')).toBe('first');
 		expect(draftAfterRefusal('first', 'second')).toBe('first\nsecond');
+	});
+
+	it("shows the platform's own words on a refusal, and says sending again counts once when none came back", () => {
+		expect(failureWords({ error: 'That account is closed.' })).toBe('That account is closed.');
+		expect(failureWords({})).toBe(NOT_CONFIRMED);
+		expect(failureWords(null)).toBe(NOT_CONFIRMED);
 	});
 
 	it('sends only words within the bound, and nothing while one is on its way', () => {
