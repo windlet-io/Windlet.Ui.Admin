@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { onMount } from 'svelte';
+	import { onMount, untrack } from 'svelte';
 	import { afterNavigate, goto } from '$app/navigation';
 	import { page } from '$app/state';
 	import type { FleetNodes } from '#lib/apiTypes.js';
@@ -8,11 +8,13 @@
 	import FleetFilters from '#lib/components/FleetFilters.svelte';
 	import FleetTable from '#lib/components/FleetTable.svelte';
 	import LoadState from '#lib/components/LoadState.svelte';
+	import Pager from '#lib/components/Pager.svelte';
 	import StatTile from '#lib/components/StatTile.svelte';
 	import { filterNodes, fleetFilterSearch, fleetTotals, orderNodes, parseFleetFilter, parseFleetSort, touchesFleet, waitingNote, type FleetFilter, type FleetSort } from '#lib/fleetView.js';
 	import { OwnResource } from '#lib/loader.svelte.js';
 	import { live } from '#lib/state/live.svelte.js';
 	import { rememberNodeNames } from '#lib/state/names.svelte.js';
+	import { Paging } from '#lib/state/paging.svelte.js';
 
 	const res = new OwnResource<FleetNodes>();
 	res.rereadOnFacts(touchesFleet);
@@ -39,6 +41,13 @@
 	const all = $derived(withReadings(foldFleet(res.data?.nodes ?? [], live.fleet, res.readAt), live.readings));
 	const nodes = $derived(orderNodes(filterNodes(all, filter), sort));
 	const totals = $derived(fleetTotals(nodes));
+	const fleetPaging = new Paging('fleet');
+	const nodesShown = $derived(fleetPaging.of(nodes));
+
+	$effect(() => {
+		fleetFilterSearch(filter, sort);
+		untrack(() => (fleetPaging.page = 1));
+	});
 
 	$effect(() => rememberNodeNames(all));
 </script>
@@ -64,7 +73,8 @@
 			{#if nodes.length === 0}
 				<EmptyState title="No node matches these filters" description="Change a filter or clear them to see every node." />
 			{:else}
-				<FleetTable {nodes} bind:sort />
+				<FleetTable nodes={nodesShown.items} bind:sort />
+				<Pager shown={nodesShown} paging={fleetPaging} label="Pages of nodes" />
 			{/if}
 		</div>
 	{/if}

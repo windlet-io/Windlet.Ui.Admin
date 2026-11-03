@@ -14,6 +14,7 @@ import {
 	levelRows,
 	lineKey,
 	lineTime,
+	LOG_READ_SIZE,
 	logsPath,
 	NO_LOG_FILTER,
 	onlyService,
@@ -106,6 +107,15 @@ describe('the parameters a filter makes', () => {
 		expect(next.pathname).toBe('/logs');
 		expect(next.searchParams.get('after')).toBe('1793534340000_42');
 		expect(next.searchParams.get('from')).toBe('2026-11-01T11:45:00.000Z');
+	});
+});
+
+describe('how many lines a read asks for', () => {
+	it('asks for 50 lines unless the page shows more, and then for the page', () => {
+		expect(LOG_READ_SIZE).toBe(50);
+		expect(logsPath(NO_LOG_FILTER, NOW, null, 10)).toBe(logsPath(NO_LOG_FILTER, NOW));
+		expect(new URL(logsPath(NO_LOG_FILTER, NOW, null, 50), 'https://a.example').searchParams.get('limit')).toBeNull();
+		expect(new URL(logsPath(NO_LOG_FILTER, NOW, '1_2', 100), 'https://a.example').searchParams.get('limit')).toBe('100');
 	});
 });
 

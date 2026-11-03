@@ -9,6 +9,7 @@
 	import JobList from '#lib/components/JobList.svelte';
 	import LoadState from '#lib/components/LoadState.svelte';
 	import OwnerCell from '#lib/components/OwnerCell.svelte';
+	import Pager from '#lib/components/Pager.svelte';
 	import StatTile from '#lib/components/StatTile.svelte';
 	import { formatDate, formatTime, shortBuild } from '#lib/format.js';
 	import { BUILD_NOT_REPORTED, jobsNote, knownWhileUp, lastSeen, linkTile, marketLabel, marketNote, NODE_STATE_LABEL, NOT_KNOWN_WHILE_LOST, orderCounts, touchesNode, waitingNote } from '#lib/fleetView.js';
@@ -16,6 +17,7 @@
 	import { clock } from '#lib/state/clock.svelte.js';
 	import { live } from '#lib/state/live.svelte.js';
 	import { rememberNodeNames } from '#lib/state/names.svelte.js';
+	import { Paging } from '#lib/state/paging.svelte.js';
 
 	const res = new OwnResource<FleetNodeDetail>();
 	res.rereadOnFacts((fact) => touchesNode(fact, page.params.node ?? ''));
@@ -26,6 +28,8 @@
 	});
 
 	const detail = $derived(res.data ? withNodeReadings(foldFleetNode(res.data, live.fleet, res.readAt), live.readings) : null);
+	const jobPaging = new Paging('node-jobs');
+	const jobsShown = $derived(jobPaging.of(detail?.jobs ?? []));
 	const known = $derived(detail ? knownWhileUp(detail.node) : null);
 	const counts = $derived(orderCounts(known?.orders ?? []));
 	const link = $derived(detail ? linkTile(detail.node) : null);
@@ -62,7 +66,8 @@
 			{#if detail.jobs.length === 0}
 				<EmptyState title="Nothing has run here" description="An order placed on this node shows here, from queued to ended." />
 			{:else}
-				<JobList jobs={detail.jobs} devices={n.devices} />
+				<JobList jobs={jobsShown.items} devices={n.devices} />
+				<Pager shown={jobsShown} paging={jobPaging} label="Pages of jobs" />
 				{#if jobsNote(detail)}<p class="muted note">{jobsNote(detail)}</p>{/if}
 			{/if}
 		</ContentCard>

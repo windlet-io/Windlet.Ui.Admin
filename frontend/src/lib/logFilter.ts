@@ -80,9 +80,16 @@ export function toParams(filter: LogFilterState, now: number): URLSearchParams {
 	return params;
 }
 
-export function logsPath(filter: LogFilterState, now: number, after: string | null = null): string {
+export const LOG_READ_SIZE = 50;
+
+export function logReadSize(pageSize: number): number {
+	return Math.max(LOG_READ_SIZE, pageSize);
+}
+
+export function logsPath(filter: LogFilterState, now: number, after: string | null = null, pageSize: number = LOG_READ_SIZE): string {
 	const params = toParams(filter, now);
 	if (after) params.set('after', after);
+	if (logReadSize(pageSize) > LOG_READ_SIZE) params.set('limit', String(logReadSize(pageSize)));
 	const search = params.toString();
 	return search ? `${LOGS_HREF}?${search}` : LOGS_HREF;
 }

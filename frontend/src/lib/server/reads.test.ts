@@ -116,6 +116,16 @@ describe('readLogs', () => {
 		expect(await res.json()).toEqual({ summary: SUMMARY, lines: [{ message: 'one' }], after: '1_2' });
 	});
 
+	it('asks for 100 lines when the page shows 100, and 50 for any smaller page or a limit it does not offer', async () => {
+		env.WINDLET_API_URL = API;
+		const hundred = servingApi(API, { [`${QUERIES}/list-log-lines?limit=100&after=1_2`]: () => answer(200, { lines: [], after: null }) });
+		expect((await readLogs(logsEvent('?after=1_2&limit=100', asFetch(hundred)))).status).toBe(200);
+		const odd = servingApi(API, { [`${QUERIES}/list-log-lines?limit=50&after=1_2`]: () => answer(200, { lines: [], after: null }) });
+		expect((await readLogs(logsEvent('?after=1_2&limit=5000', asFetch(odd)))).status).toBe(200);
+		const ten = servingApi(API, { [`${QUERIES}/list-log-lines?limit=50&after=1_2`]: () => answer(200, { lines: [], after: null }) });
+		expect((await readLogs(logsEvent('?after=1_2&limit=10', asFetch(ten)))).status).toBe(200);
+	});
+
 	it('reads only the next page of lines when given after, passing it as the cursor', async () => {
 		env.WINDLET_API_URL = API;
 		const fetchFn = servingApi(API, { [`${QUERIES}/list-log-lines?limit=50&after=1_2`]: () => answer(200, { lines: [], after: null }) });

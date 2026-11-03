@@ -7,12 +7,14 @@
 	import Header from '#lib/components/Header.svelte';
 	import LoadState from '#lib/components/LoadState.svelte';
 	import MobileBottomNav from '#lib/components/MobileBottomNav.svelte';
+	import Pager from '#lib/components/Pager.svelte';
 	import Tabs from '#lib/components/Tabs.svelte';
 	import { BRAND } from '#lib/config.js';
 	import { formatTime } from '#lib/format.js';
 	import { OwnResource } from '#lib/loader.svelte.js';
 	import { SUPPORT_HREF, supportHref } from '#lib/navItems.js';
 	import { connectLive } from '#lib/state/live.svelte.js';
+	import { Paging } from '#lib/state/paging.svelte.js';
 	import { ensureUserLoaded, onSessionReturn, session } from '#lib/state/session.svelte.js';
 	import { DATA_NOTE, messagesCut, rowKey, waitingCut } from '#lib/supportView.js';
 
@@ -21,6 +23,10 @@
 	onSessionReturn(connectLive);
 
 	let tab = $state('waiting');
+	const waitingPaging = new Paging('support-waiting');
+	const messagesPaging = new Paging('support-messages');
+	const threadsShown = $derived(waitingPaging.of(res.data?.threads ?? []));
+	const feedbacksShown = $derived(messagesPaging.of(res.data?.feedbacks ?? []));
 
 	onMount(() => {
 		void ensureUserLoaded().then(() => {
@@ -59,10 +65,11 @@
 							<EmptyState title="Nobody is waiting" description="Someone who writes shows here, the longest wait first." />
 						{:else}
 							<ul class="rows">
-								{#each res.data.threads as thread (thread.account)}
+								{#each threadsShown.items as thread (thread.account)}
 									{@render row(thread.account, thread.waiting_since, thread.last_message, thread.page, thread.unanswered === 1 ? '1 waiting' : `${thread.unanswered} waiting`)}
 								{/each}
 							</ul>
+							<Pager shown={threadsShown} paging={waitingPaging} label="Pages of who is waiting" />
 							{#if waitingCut(res.data.threads.length, res.data.waiting)}<p class="cut">{waitingCut(res.data.threads.length, res.data.waiting)}</p>{/if}
 						{/if}
 					</div>
@@ -71,10 +78,11 @@
 							<EmptyState title="Nobody has written yet" description="Every message shows here, the newest first, answered or not." />
 						{:else}
 							<ul class="rows">
-								{#each res.data.feedbacks as feedback (rowKey(feedback))}
+								{#each feedbacksShown.items as feedback (rowKey(feedback))}
 									{@render row(feedback.account, feedback.at, feedback.message, feedback.page, '')}
 								{/each}
 							</ul>
+							<Pager shown={feedbacksShown} paging={messagesPaging} label="Pages of messages" />
 							{#if messagesCut(res.data.feedbacks.length)}<p class="cut">{messagesCut(res.data.feedbacks.length)}</p>{/if}
 						{/if}
 					</div>

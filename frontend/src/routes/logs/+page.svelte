@@ -10,9 +10,11 @@
 	import LogServices from '#lib/components/LogServices.svelte';
 	import LogTimeline from '#lib/components/LogTimeline.svelte';
 	import MobileBottomNav from '#lib/components/MobileBottomNav.svelte';
+	import Pager from '#lib/components/Pager.svelte';
 	import { BRAND } from '#lib/config.js';
 	import { fetchOwn, OwnFetchError } from '#lib/fetchOwn.js';
 	import { EMPTY_TABLE, logsPath, NO_LOG_FILTER, readingFurther, REFRESH_MS, orderBy, released, tableHeld, toggledLine, withFirstRead, withOlder, withRead, type LogFilterState, type LogTable } from '#lib/logFilter.js';
+	import { Paging } from '#lib/state/paging.svelte.js';
 	import { ensureUserLoaded, onSessionReturn, recheckSession, session, whenSessionResolved } from '#lib/state/session.svelte.js';
 
 	const READ_FAILED = 'The logs could not be read.';
@@ -26,6 +28,8 @@
 	let filter = $state.raw<LogFilterState>(NO_LOG_FILTER);
 	let summary = $state.raw<LogSummary | null>(null);
 	let table = $state.raw<LogTable>(EMPTY_TABLE);
+	const linePaging = new Paging('log-lines');
+	const linesShown = $derived(linePaging.of(table.lines));
 	let asked = 0;
 	let reading = 0;
 	let unread = false;
@@ -50,7 +54,7 @@
 	async function refresh(): Promise<void> {
 		const ask = ++asked;
 		try {
-			const answer = await fetchOwn<LogsAnswer>(logsPath(filter, Date.now()));
+			const answer = await fetchOwn<LogsAnswer>(logsPath(filter, Date.now(), null, linePaging.size));
 			if (ask !== asked) return;
 			const first = unread;
 			unread = false;
@@ -73,7 +77,7 @@
 		loadingMore = true;
 		table = readingFurther(table);
 		try {
-			const answer = await fetchOwn<LogsAnswer>(logsPath(filter, Date.now(), cursor));
+			const answer = await fetchOwn<LogsAnswer>(logsPath(filter, Date.now(), cursor, linePaging.size));
 			if (read !== reading) return;
 			error = '';
 			table = withOlder(table, answer);
@@ -87,9 +91,14 @@
 		}
 	}
 
+	function holdPast(page: number): void {
+		if (page > 1 && !table.readFurther) table = readingFurther(table);
+	}
+
 	function fromTheTop(): void {
 		reading += 1;
 		loadingMore = false;
+		linePaging.page = 1;
 		table = { ...released(table), after: null };
 		void refresh();
 	}
@@ -155,17 +164,18 @@
 						<LogTimeline points={summary.timeline} bucket={summary.bucket} />
 					</div>
 					<LogLines
-						lines={table.lines}
+						lines={linesShown.items}
 						sort={filter.sort}
 						order={filter.order}
 						onsort={(column) => applyFilter(orderBy(filter, column))}
-						hasMore={table.after !== null}
-						{loadingMore}
 						open={table.open}
 						ontoggle={(id) => (table = toggledLine(table, id))}
-						onmore={older}
 						onfollow={(correlationId) => applyFilter({ ...filter, correlationId })}
-					/>
+					>
+						{#snippet footer()}
+							<Pager shown={linesShown} paging={linePaging} label="Pages of lines" more={{ has: table.after !== null, reading: loadingMore, read: older }} onpage={holdPast} />
+						{/snippet}
+					</LogLines>
 				{/if}
 			</div>
 		{/if}

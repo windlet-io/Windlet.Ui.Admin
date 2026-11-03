@@ -1,4 +1,5 @@
 <script lang="ts">
+	import type { Snippet } from 'svelte';
 	import type { LogLine } from '#lib/apiTypes.js';
 	import { lineKey, lineTime, type LogColumn, type LogOrder } from '#lib/logFilter.js';
 
@@ -7,15 +8,13 @@
 		sort: LogColumn;
 		order: LogOrder;
 		onsort: (column: LogColumn) => void;
-		hasMore: boolean;
-		loadingMore: boolean;
 		open: string | null;
 		ontoggle: (id: string) => void;
-		onmore: () => void;
 		onfollow: (correlationId: string) => void;
+		footer?: Snippet;
 	}
 
-	let { lines, sort, order, onsort, hasMore, loadingMore, open, ontoggle, onmore, onfollow }: Props = $props();
+	let { lines, sort, order, onsort, open, ontoggle, onfollow, footer }: Props = $props();
 
 	const COLUMNS: { id: LogColumn | null; label: string; style: string; far?: boolean }[] = [
 		{ id: 'at', label: 'Time', style: 'time' },
@@ -106,10 +105,8 @@
 				</tbody>
 			</table>
 		</div>
-		{#if hasMore}
-			<button type="button" class="btn-secondary more" disabled={loadingMore} onclick={onmore}>{loadingMore ? 'Reading…' : sort === 'at' && order === 'desc' ? 'Older lines' : 'More lines'}</button>
-		{/if}
 	{/if}
+	{@render footer?.()}
 </section>
 
 <style>
@@ -231,10 +228,6 @@
 	.link:hover {
 		color: var(--color-accent-hover);
 		text-decoration: underline;
-	}
-
-	.more {
-		margin-top: 12px;
 	}
 
 	.none {
