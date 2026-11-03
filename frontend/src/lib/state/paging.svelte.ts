@@ -44,7 +44,9 @@ export class Paging {
 		}
 		if (!more?.has || more.reading) return null;
 		const from = shown.page;
+		const size = this.size;
 		if (!(await more.read())) return null;
+		if (this.page !== from || this.size !== size) return null;
 		this.page = from + 1;
 		return this.page;
 	}

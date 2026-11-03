@@ -134,6 +134,36 @@ describe('the next page', () => {
 		expect(paging.page).toBe(3);
 	});
 
+	it('stays where the reader went when they moved or chose a size while the read was out', async () => {
+		vi.stubGlobal('localStorage', storage());
+		const paging = new Paging('log-lines');
+		paging.page = 3;
+		expect(
+			await paging.next(shownOf(paging, 30), {
+				has: true,
+				reading: false,
+				read: async () => {
+					paging.page = 1;
+					return true;
+				}
+			})
+		).toBeNull();
+		expect(paging.page).toBe(1);
+
+		paging.page = 3;
+		expect(
+			await paging.next(shownOf(paging, 30), {
+				has: true,
+				reading: false,
+				read: async () => {
+					paging.choose(25);
+					return true;
+				}
+			})
+		).toBeNull();
+		expect(paging.page).toBe(1);
+	});
+
 	it('neither reads nor moves on the last page when there is nothing more, or a read is under way', async () => {
 		vi.stubGlobal('localStorage', storage());
 		const paging = new Paging('log-lines');
