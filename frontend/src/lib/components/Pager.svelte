@@ -46,7 +46,7 @@
 		<span class="muted num">{shown.first}–{shown.last} of {shown.total}{more?.has ? '+' : ''}</span>
 		<label class="size">
 			<span class="muted">Rows</span>
-			<select value={String(paging.size)} onchange={(e) => paging.choose(Number(e.currentTarget.value))}>
+			<select aria-label="Rows a page" value={String(paging.size)} onchange={(e) => paging.choose(Number(e.currentTarget.value))}>
 				{#each PAGE_SIZES as size (size)}<option value={String(size)}>{size}</option>{/each}
 			</select>
 		</label>

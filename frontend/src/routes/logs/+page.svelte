@@ -131,6 +131,7 @@
 
 	onMount(() => {
 		void ensureUserLoaded();
+		linePaging.restore();
 		void start();
 		const timer = setInterval(tick, REFRESH_MS);
 		return () => {
