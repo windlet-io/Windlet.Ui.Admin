@@ -14,6 +14,7 @@ import {
 	levelRows,
 	lineKey,
 	lineTime,
+	heldPast,
 	LOG_READ_SIZE,
 	logsPath,
 	NO_LOG_FILTER,
@@ -116,6 +117,16 @@ describe('how many lines a read asks for', () => {
 		expect(logsPath(NO_LOG_FILTER, NOW, null, 10)).toBe(logsPath(NO_LOG_FILTER, NOW));
 		expect(new URL(logsPath(NO_LOG_FILTER, NOW, null, 50), 'https://a.example').searchParams.get('limit')).toBeNull();
 		expect(new URL(logsPath(NO_LOG_FILTER, NOW, '1_2', 100), 'https://a.example').searchParams.get('limit')).toBe('100');
+	});
+});
+
+describe('the table past its first page', () => {
+	it('holds the table once the reader leaves the first page, and changes nothing on it', () => {
+		const table = { ...EMPTY_TABLE, lines: [] };
+		expect(heldPast(table, 2).readFurther).toBe(true);
+		expect(heldPast(table, 1)).toBe(table);
+		const held = { ...table, readFurther: true };
+		expect(heldPast(held, 3)).toBe(held);
 	});
 });
 

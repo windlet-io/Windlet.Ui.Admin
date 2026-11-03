@@ -64,10 +64,98 @@ describe('a paged list', () => {
 		expect(blocked.size).toBe(50);
 	});
 
+	it('reads the browser once, so a size chosen while the browser keeps nothing survives the list showing again', () => {
+		vi.stubGlobal('localStorage', {
+			getItem: () => {
+				throw new Error('blocked');
+			},
+			setItem: () => {
+				throw new Error('blocked');
+			}
+		});
+		const paging = new Paging('orders-live');
+		paging.restore();
+		paging.choose(50);
+		paging.restore();
+		expect(paging.size).toBe(50);
+	});
+
+	it('takes what the browser kept only on the first restore', () => {
+		const items: Record<string, string> = { [CHOICE_PREFIX + 'page-size:usage']: '25' };
+		vi.stubGlobal('localStorage', storage(items));
+		const paging = new Paging('usage');
+		paging.restore();
+		expect(paging.size).toBe(25);
+		items[CHOICE_PREFIX + 'page-size:usage'] = '100';
+		paging.restore();
+		expect(paging.size).toBe(25);
+	});
+
 	it('refuses a size it does not offer', () => {
 		vi.stubGlobal('localStorage', storage());
 		const paging = new Paging('usage');
 		paging.choose(7);
 		expect(paging.size).toBe(10);
+	});
+
+	it('starts from what the browser kept, the moment it is made, so a list never shows 10 first', () => {
+		vi.stubGlobal('localStorage', storage({ [CHOICE_PREFIX + 'page-size:fleet']: '50' }));
+		expect(new Paging('fleet').size).toBe(50);
+	});
+});
+
+describe('the next page', () => {
+	const shownOf = (paging: Paging, n: number) => paging.of(numbers(n));
+
+	it('moves to the next page it holds without reading', async () => {
+		vi.stubGlobal('localStorage', storage());
+		const paging = new Paging('log-lines');
+		const read = vi.fn(async () => true);
+		expect(await paging.next(shownOf(paging, 30), { has: true, reading: false, read })).toBe(2);
+		expect(paging.page).toBe(2);
+		expect(read).not.toHaveBeenCalled();
+	});
+
+	it('reads on past the last page it holds, and moves once the read added lines', async () => {
+		vi.stubGlobal('localStorage', storage());
+		const paging = new Paging('log-lines');
+		paging.page = 3;
+		const read = vi.fn(async () => true);
+		expect(await paging.next(shownOf(paging, 30), { has: true, reading: false, read })).toBe(4);
+		expect(read).toHaveBeenCalledOnce();
+		expect(paging.page).toBe(4);
+	});
+
+	it('stays where it is when the read added nothing, failed or was overtaken', async () => {
+		vi.stubGlobal('localStorage', storage());
+		const paging = new Paging('log-lines');
+		paging.page = 3;
+		expect(await paging.next(shownOf(paging, 30), { has: true, reading: false, read: async () => false })).toBeNull();
+		expect(paging.page).toBe(3);
+	});
+
+	it('neither reads nor moves on the last page when there is nothing more, or a read is under way', async () => {
+		vi.stubGlobal('localStorage', storage());
+		const paging = new Paging('log-lines');
+		paging.page = 3;
+		const read = vi.fn(async () => true);
+		expect(await paging.next(shownOf(paging, 30), { has: false, reading: false, read })).toBeNull();
+		expect(await paging.next(shownOf(paging, 30), { has: true, reading: true, read })).toBeNull();
+		expect(await paging.next(shownOf(paging, 30))).toBeNull();
+		expect(read).not.toHaveBeenCalled();
+		expect(paging.page).toBe(3);
+	});
+});
+
+describe('a list whose filter changes', () => {
+	it('goes back to the first page when its filter or order changes, and stays put otherwise', () => {
+		vi.stubGlobal('localStorage', storage());
+		const paging = new Paging('fleet');
+		paging.resetOn('?q=a');
+		paging.page = 4;
+		paging.resetOn('?q=a');
+		expect(paging.page).toBe(4);
+		paging.resetOn('?q=ab');
+		expect(paging.page).toBe(1);
 	});
 });

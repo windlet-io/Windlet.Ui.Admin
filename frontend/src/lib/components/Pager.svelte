@@ -1,57 +1,47 @@
 <script lang="ts">
-	import { onMount } from 'svelte';
-	import { PAGE_SIZES, pagerShown, type Paged } from '#lib/paging.js';
-	import type { Paging } from '#lib/state/paging.svelte.js';
-
-	interface More {
-		has: boolean;
-		reading: boolean;
-		read: () => Promise<void>;
-	}
+	import { PAGE_SIZES, pagerShown, pageWords, rangeWords, type Paged } from '#lib/paging.js';
+	import type { Paging, ReadOn } from '#lib/state/paging.svelte.js';
 
 	interface Props {
 		shown: Paged<unknown>;
 		paging: Paging;
 		label: string;
-		more?: More;
+		more?: ReadOn;
 		onpage?: (page: number) => void;
 	}
 
 	let { shown, paging, label, more, onpage }: Props = $props();
 
-	const canReadOn = $derived(shown.next === null && (more?.has ?? false));
-
-	onMount(() => paging.restore());
+	const hasMore = $derived(more?.has ?? false);
+	const canReadOn = $derived(shown.next === null && hasMore);
 
 	$effect(() => {
 		if (paging.page !== shown.page) paging.page = shown.page;
 	});
 
-	function go(page: number): void {
-		paging.page = page;
-		onpage?.(page);
+	function back(): void {
+		if (shown.previous === null) return;
+		paging.page = shown.previous;
+		onpage?.(paging.page);
 	}
 
 	async function next(): Promise<void> {
-		if (shown.next !== null) return go(shown.next);
-		if (!more?.has || more.reading) return;
-		const page = shown.page;
-		await more.read();
-		go(page + 1);
+		const page = await paging.next(shown, more);
+		if (page !== null) onpage?.(page);
 	}
 </script>
 
 {#if pagerShown(shown.total) || canReadOn}
 	<nav class="pager" aria-label={label}>
-		<span class="muted num">{shown.first}–{shown.last} of {shown.total}{more?.has ? '+' : ''}</span>
+		<span class="muted num">{rangeWords(shown, hasMore)}</span>
 		<label class="size">
 			<span class="muted">Rows</span>
 			<select aria-label="Rows a page" value={String(paging.size)} onchange={(e) => paging.choose(Number(e.currentTarget.value))}>
 				{#each PAGE_SIZES as size (size)}<option value={String(size)}>{size}</option>{/each}
 			</select>
 		</label>
-		<button type="button" class="btn-secondary" disabled={shown.previous === null} onclick={() => shown.previous && go(shown.previous)}>Previous</button>
-		<span class="num" aria-current="page">Page {shown.page} of {shown.pages}{more?.has ? '+' : ''}</span>
+		<button type="button" class="btn-secondary" disabled={shown.previous === null} onclick={back}>Previous</button>
+		<span class="num" aria-current="page">{pageWords(shown, hasMore)}</span>
 		<button type="button" class="btn-secondary" disabled={(shown.next === null && !canReadOn) || (canReadOn && more?.reading)} onclick={next}>{canReadOn && more?.reading ? 'Reading…' : 'Next'}</button>
 	</nav>
 {/if}

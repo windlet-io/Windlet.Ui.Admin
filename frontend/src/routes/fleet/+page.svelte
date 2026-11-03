@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { onMount, untrack } from 'svelte';
+	import { onMount } from 'svelte';
 	import { afterNavigate, goto } from '$app/navigation';
 	import { page } from '$app/state';
 	import type { FleetNodes } from '#lib/apiTypes.js';
@@ -44,10 +44,7 @@
 	const fleetPaging = new Paging('fleet');
 	const nodesShown = $derived(fleetPaging.of(nodes));
 
-	$effect(() => {
-		fleetFilterSearch(filter, sort);
-		untrack(() => (fleetPaging.page = 1));
-	});
+	$effect(() => fleetPaging.resetOn(fleetFilterSearch(filter, sort)));
 
 	$effect(() => rememberNodeNames(all));
 </script>

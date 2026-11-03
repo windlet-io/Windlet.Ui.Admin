@@ -36,3 +36,11 @@ export function paged<T>(all: T[], page: number, size: number): Paged<T> {
 		total: all.length
 	};
 }
+
+export function rangeWords(shown: Paged<unknown>, more: boolean): string {
+	return `${shown.first}–${shown.last} of ${shown.total}${more ? '+' : ''}`;
+}
+
+export function pageWords(shown: Paged<unknown>, more: boolean): string {
+	return `Page ${shown.page} of ${shown.pages}${more ? '+' : ''}`;
+}

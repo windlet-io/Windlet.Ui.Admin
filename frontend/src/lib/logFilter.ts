@@ -197,6 +197,10 @@ export function readingFurther(table: LogTable): LogTable {
 	return { ...table, readFurther: true };
 }
 
+export function heldPast(table: LogTable, page: number): LogTable {
+	return page > 1 && !table.readFurther ? readingFurther(table) : table;
+}
+
 export function withOlder(table: LogTable, answer: Pick<LogsAnswer, 'lines' | 'after'>): LogTable {
 	return { ...table, lines: [...table.lines, ...answer.lines], after: answer.after, readFurther: true };
 }

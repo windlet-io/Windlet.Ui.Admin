@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { DEFAULT_PAGE_SIZE, PAGE_SIZES, paged, pagerShown, pageSizeOf } from './paging.js';
+import { DEFAULT_PAGE_SIZE, PAGE_SIZES, paged, pagerShown, pageSizeOf, pageWords, rangeWords } from './paging.js';
 
 const numbers = (n: number) => Array.from({ length: n }, (_, i) => i + 1);
 
@@ -55,5 +55,15 @@ describe('the page size', () => {
 		expect(pagerShown(10)).toBe(false);
 		expect(pagerShown(11)).toBe(true);
 		expect(pagerShown(0)).toBe(false);
+	});
+});
+
+describe('the words under a list', () => {
+	it('says the range and the page, with a plus when more can be read than is held', () => {
+		const shown = paged(numbers(50), 5, 10);
+		expect(rangeWords(shown, false)).toBe('41–50 of 50');
+		expect(pageWords(shown, false)).toBe('Page 5 of 5');
+		expect(rangeWords(shown, true)).toBe('41–50 of 50+');
+		expect(pageWords(shown, true)).toBe('Page 5 of 5+');
 	});
 });

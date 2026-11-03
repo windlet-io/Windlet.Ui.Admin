@@ -13,7 +13,7 @@
 	import Pager from '#lib/components/Pager.svelte';
 	import { BRAND } from '#lib/config.js';
 	import { fetchOwn, OwnFetchError } from '#lib/fetchOwn.js';
-	import { EMPTY_TABLE, logsPath, NO_LOG_FILTER, readingFurther, REFRESH_MS, orderBy, released, tableHeld, toggledLine, withFirstRead, withOlder, withRead, type LogFilterState, type LogTable } from '#lib/logFilter.js';
+	import { EMPTY_TABLE, heldPast, logsPath, NO_LOG_FILTER, readingFurther, REFRESH_MS, orderBy, released, tableHeld, toggledLine, withFirstRead, withOlder, withRead, type LogFilterState, type LogTable } from '#lib/logFilter.js';
 	import { Paging } from '#lib/state/paging.svelte.js';
 	import { ensureUserLoaded, onSessionReturn, recheckSession, session, whenSessionResolved } from '#lib/state/session.svelte.js';
 
@@ -69,30 +69,28 @@
 		}
 	}
 
-	async function older(): Promise<void> {
+	async function older(): Promise<boolean> {
 		const cursor = table.after;
-		if (!cursor || loadingMore) return;
+		if (!cursor || loadingMore) return false;
 		const read = reading;
 		const hadReadFurther = table.readFurther;
 		loadingMore = true;
 		table = readingFurther(table);
 		try {
 			const answer = await fetchOwn<LogsAnswer>(logsPath(filter, Date.now(), cursor, linePaging.size));
-			if (read !== reading) return;
+			if (read !== reading) return false;
 			error = '';
 			table = withOlder(table, answer);
+			return answer.lines.length > 0;
 		} catch (err) {
 			if (read === reading) {
 				table = { ...table, readFurther: hadReadFurther };
 				failed(err);
 			}
+			return false;
 		} finally {
 			if (read === reading) loadingMore = false;
 		}
-	}
-
-	function holdPast(page: number): void {
-		if (page > 1 && !table.readFurther) table = readingFurther(table);
 	}
 
 	function fromTheTop(): void {
@@ -131,7 +129,6 @@
 
 	onMount(() => {
 		void ensureUserLoaded();
-		linePaging.restore();
 		void start();
 		const timer = setInterval(tick, REFRESH_MS);
 		return () => {
@@ -174,7 +171,7 @@
 						onfollow={(correlationId) => applyFilter({ ...filter, correlationId })}
 					>
 						{#snippet footer()}
-							<Pager shown={linesShown} paging={linePaging} label="Pages of lines" more={{ has: table.after !== null, reading: loadingMore, read: older }} onpage={holdPast} />
+							<Pager shown={linesShown} paging={linePaging} label="Pages of lines" more={{ has: table.after !== null, reading: loadingMore, read: older }} onpage={(page) => (table = heldPast(table, page))} />
 						{/snippet}
 					</LogLines>
 				{/if}
