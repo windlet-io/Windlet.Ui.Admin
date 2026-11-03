@@ -51,11 +51,11 @@ export function waitingCut(shown: number, waiting: number): string | null {
 }
 
 export function messagesCut(shown: number): string | null {
-	return shown >= LIST_LIMIT ? `The newest ${shown} messages; older ones are not listed here.` : null;
+	return shown >= LIST_LIMIT ? `The newest ${shown} messages; any older ones are not listed here.` : null;
 }
 
 export function threadCut(shown: number): string | null {
-	return shown >= THREAD_LIMIT ? `The newest ${shown} messages of this conversation; older ones are not shown.` : null;
+	return shown >= THREAD_LIMIT ? `The newest ${shown} messages of this conversation; any older ones are not shown.` : null;
 }
 
 export function attached(message: Pick<SupportMessage, 'context' | 'trail'>): boolean {

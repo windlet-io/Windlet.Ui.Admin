@@ -64,6 +64,11 @@ describe('the thread on the screen', () => {
 		expect(threadCut(THREAD_LIMIT - 1)).toBeNull();
 	});
 
+	it('says older messages may be left out when a list with no total fills its limit, never that some are', () => {
+		expect(messagesCut(LIST_LIMIT)).toBe(`The newest ${LIST_LIMIT} messages; any older ones are not listed here.`);
+		expect(threadCut(THREAD_LIMIT)).toBe(`The newest ${THREAD_LIMIT} messages of this conversation; any older ones are not shown.`);
+	});
+
 	it('offers what the client attached only when there is some', () => {
 		expect(attached({ context: {}, trail: [] })).toBe(false);
 		expect(attached({ context: { route: '/a' }, trail: [] })).toBe(true);
