@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { onMount } from 'svelte';
+	import { onMount, untrack } from 'svelte';
 	import { toast } from 'svelte-5-french-toast';
 	import type { Profile } from '#lib/apiTypes.js';
 	import { ACTIVATE_HREF, agentName } from '#lib/activation.js';
@@ -14,84 +14,78 @@
 	import { formatTime } from '#lib/format.js';
 	import { OwnResource } from '#lib/loader.svelte.js';
 	import { PROFILE_HREF } from '#lib/navItems.js';
-	import { NOT_SHOWING_AFTER_MS, outcomeOfFailure, outcomeOfRevoke } from '#lib/revokeOutcome.js';
-	import { ensureUserLoaded, recheckSession, session } from '#lib/state/session.svelte.js';
+	import { answered, checked, checkFailed, checking, isBusy, keyGone, NO_REVOKE, NOT_SHOWING_AFTER_MS, notShowingYet, offersCheck, outcomeOfRevoke, sendFailed, sending } from '#lib/revokeOutcome.js';
+	import { connectLive } from '#lib/state/live.svelte.js';
+	import { ensureUserLoaded, onSessionReturn, recheckSession, session } from '#lib/state/session.svelte.js';
 
 	const res = new OwnResource<Profile>();
 
-	let confirming = $state(false);
-	let revoking = $state(false);
-	let notShowing = $state(false);
-	let error = $state('');
-	let waiting = $state(false);
-	let notShowingYet: ReturnType<typeof setTimeout> | null = null;
-
 	res.rereadOnFacts((fact) => fact.type === 'AdminKeyRevoked');
+	onSessionReturn(connectLive);
+
+	let confirming = $state(false);
+	let revoke = $state(NO_REVOKE);
+	let left = false;
+	let notShowingTimer: ReturnType<typeof setTimeout> | null = null;
+
+	const revoking = $derived(isBusy(revoke));
+	const notShowing = $derived(offersCheck(revoke));
 
 	$effect(() => {
-		if (waiting && res.data?.key === null) {
-			stopWaiting();
-			revoking = false;
-			notShowing = false;
-			error = '';
-			toast.success('Key revoked');
-		}
+		if (res.data?.key !== null) return;
+		const gone = keyGone(untrack(() => revoke));
+		if (!gone.say) return;
+		stopTimer();
+		revoke = gone.state;
+		toast.success('Key revoked');
 	});
 
-	function stopWaiting() {
-		if (notShowingYet) clearTimeout(notShowingYet);
-		notShowingYet = null;
-		waiting = false;
+	function stopTimer() {
+		if (notShowingTimer) clearTimeout(notShowingTimer);
+		notShowingTimer = null;
 	}
 
-	function waitForFact() {
-		stopWaiting();
-		notShowing = false;
-		waiting = true;
-		notShowingYet = setTimeout(() => {
-			stopWaiting();
-			revoking = false;
-			error = '';
-			notShowing = true;
-		}, NOT_SHOWING_AFTER_MS);
-	}
-
-	async function settle(send: boolean) {
+	async function send() {
 		if (revoking) return;
 		confirming = false;
-		revoking = true;
-		error = '';
-		let sent = !send;
+		stopTimer();
+		revoke = sending();
 		try {
-			if (send) {
-				const answer = await fetch(PROFILE_HREF, { method: 'POST', credentials: 'include', headers: { Accept: 'application/json' } });
-				const body = answer.ok ? null : ((await answer.json().catch(() => null)) as { error?: string; unconfirmed?: boolean } | null);
-				const outcome = outcomeOfRevoke(answer.status, body);
-				if (outcome.recheckSession) void recheckSession();
-				error = outcome.error;
-				if (!outcome.waitForFact) return;
-				waitForFact();
-				return;
-			}
-			notShowing = false;
-			res.data = await fetchOwn<Profile>(PROFILE_HREF);
-			if (res.data.key === null) toast.success('Key revoked');
-			else notShowing = true;
+			const answer = await fetch(PROFILE_HREF, { method: 'POST', credentials: 'include', headers: { Accept: 'application/json' } });
+			const body = answer.ok ? null : ((await answer.json().catch(() => null)) as { error?: string; unconfirmed?: boolean } | null);
+			const outcome = outcomeOfRevoke(answer.status, body);
+			if (outcome.recheckSession) void recheckSession();
+			if (left || !revoke.attempted) return;
+			revoke = answered(revoke, outcome);
+			if (outcome.waitForFact) notShowingTimer = setTimeout(() => (revoke = notShowingYet(revoke)), NOT_SHOWING_AFTER_MS);
 		} catch (err) {
 			if (err instanceof OwnFetchError && err.status === 401) void recheckSession();
-			const failure = outcomeOfFailure(sent, err instanceof OwnFetchError ? err.message : null);
-			notShowing = failure.notShowing;
-			error = failure.error;
-		} finally {
-			if (!waiting) revoking = false;
+			if (!left && revoke.attempted) revoke = sendFailed(revoke, err instanceof OwnFetchError ? err.message : null);
+		}
+	}
+
+	async function check() {
+		if (revoking) return;
+		revoke = checking(revoke);
+		try {
+			const profile = await fetchOwn<Profile>(PROFILE_HREF);
+			if (left) return;
+			res.data = profile;
+			if (profile.key !== null) revoke = checked(revoke);
+		} catch (err) {
+			if (err instanceof OwnFetchError && err.status === 401) void recheckSession();
+			if (!left) revoke = checkFailed(revoke, err instanceof OwnFetchError ? err.message : null);
 		}
 	}
 
 	onMount(() => {
-		void ensureUserLoaded();
+		void ensureUserLoaded().then(() => {
+			if (session.user?.authenticated) connectLive();
+		});
 		void res.load(PROFILE_HREF);
 		return () => {
-			stopWaiting();
+			left = true;
+			stopTimer();
 			res.dispose();
 		};
 	});
@@ -130,7 +124,7 @@
 								</div>
 								<div class="actions">
 									{#if notShowing}
-										<button class="btn-secondary" type="button" disabled={revoking} onclick={() => settle(false)}>{revoking ? 'Checking…' : 'Check again'}</button>
+										<button class="btn-secondary" type="button" disabled={revoking} onclick={check}>{revoking ? 'Checking…' : 'Check again'}</button>
 										<button class="btn-secondary revoke" type="button" disabled={revoking} onclick={() => (confirming = true)}>Revoke again</button>
 									{:else}
 										<button class="btn-secondary revoke" type="button" disabled={revoking} onclick={() => (confirming = true)}>{revoking ? 'Revoking…' : 'Revoke'}</button>
@@ -138,9 +132,9 @@
 								</div>
 							</div>
 							{#if notShowing}<p class="pending" role="status">The revoke is not showing yet. Check again, or revoke again if it was not taken.</p>{/if}
-							{#if error}<p class="error" role="alert">{error}</p>{/if}
+							{#if revoke.error}<p class="error" role="alert">{revoke.error}</p>{/if}
 						{:else}
-							{#if error}<p class="error" role="alert">{error}</p>{/if}
+							{#if revoke.error}<p class="error" role="alert">{revoke.error}</p>{/if}
 							<EmptyState title="No agent holds your key" description="An agent is signed in by approving the code it shows on /activate.">
 								<a class="btn-secondary" href={ACTIVATE_HREF}>Open /activate</a>
 							</EmptyState>
@@ -155,7 +149,7 @@
 	{/if}
 </div>
 
-<ConfirmModal show={confirming} title="Revoke your admin key?" variant="danger" confirmLabel="Revoke key" cancelLabel="Cancel" onconfirm={() => settle(true)} oncancel={() => (confirming = false)}>
+<ConfirmModal show={confirming} title="Revoke your admin key?" variant="danger" confirmLabel="Revoke key" cancelLabel="Cancel" onconfirm={send} oncancel={() => (confirming = false)}>
 	The agent holding your admin key stops working at once and cannot be recovered; only you, in person, can approve a new one.
 </ConfirmModal>
 
