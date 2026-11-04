@@ -69,12 +69,12 @@
 		revoke = checking(revoke);
 		try {
 			const profile = await fetchOwn<Profile>(PROFILE_HREF);
-			if (left) return;
+			if (left || revoke.phase !== 'checking') return;
 			res.data = profile;
 			if (profile.key !== null) revoke = checked(revoke);
 		} catch (err) {
 			if (err instanceof OwnFetchError && err.status === 401) void recheckSession();
-			if (!left) revoke = checkFailed(revoke, err instanceof OwnFetchError ? err.message : null);
+			if (!left && revoke.phase === 'checking') revoke = checkFailed(revoke, err instanceof OwnFetchError ? err.message : null);
 		}
 	}
 
