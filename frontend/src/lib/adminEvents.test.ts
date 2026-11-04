@@ -29,6 +29,8 @@ describe('parseAdminEvent', () => {
 	it("reads a platform setting's change by its name, and lays nothing of it over the fleet", () => {
 		expect(parseAdminEvent(event('PlatformSettingSet', { name: 'registry.quota_bytes', value: '107374182400', set_by: 'a' }))).toMatchObject({ type: 'PlatformSettingSet', name: 'registry.quota_bytes' });
 		expect(parseAdminEvent(event('PlatformSettingSet', { value: '1' }))).toBeNull();
+		expect(parseAdminEvent(event('AdminKeyRevoked', { admin: 'subject-1' }))).toMatchObject({ type: 'AdminKeyRevoked', admin: 'subject-1' });
+		expect(parseAdminEvent(event('AdminKeyRevoked', {}))).toBeNull();
 		const rows = [mockNode('mig', NOW)];
 		expect(foldFleet(rows, feed(event('PlatformSettingSet', { name: 'registry.quota_bytes' })), 0)).toEqual(rows);
 	});

@@ -14,7 +14,7 @@
 	import { formatTime } from '#lib/format.js';
 	import { OwnResource } from '#lib/loader.svelte.js';
 	import { PROFILE_HREF } from '#lib/navItems.js';
-	import { followUntilGone, outcomeOfFailure, outcomeOfRevoke, pause } from '#lib/revokeFollow.js';
+	import { NOT_SHOWING_AFTER_MS, outcomeOfFailure, outcomeOfRevoke } from '#lib/revokeOutcome.js';
 	import { ensureUserLoaded, recheckSession, session } from '#lib/state/session.svelte.js';
 
 	const res = new OwnResource<Profile>();
@@ -23,22 +23,37 @@
 	let revoking = $state(false);
 	let notShowing = $state(false);
 	let error = $state('');
-	let following: AbortController | null = null;
+	let waiting = $state(false);
+	let notShowingYet: ReturnType<typeof setTimeout> | null = null;
 
-	async function follow(quietly = false) {
-		following?.abort();
-		const controller = new AbortController();
-		following = controller;
-		notShowing = false;
-		const end = await followUntilGone({ read: () => fetchOwn<Profile>(PROFILE_HREF), sleep: pause, now: Date.now, signal: controller.signal });
-		if (end === 'gone') {
+	res.rereadOnFacts((fact) => fact.type === 'AdminKeyRevoked');
+
+	$effect(() => {
+		if (waiting && res.data?.key === null) {
+			stopWaiting();
+			revoking = false;
+			notShowing = false;
 			error = '';
-			res.data = { key: null };
 			toast.success('Key revoked');
-		} else if (end === 'not-showing' && !quietly) {
+		}
+	});
+
+	function stopWaiting() {
+		if (notShowingYet) clearTimeout(notShowingYet);
+		notShowingYet = null;
+		waiting = false;
+	}
+
+	function waitForFact() {
+		stopWaiting();
+		notShowing = false;
+		waiting = true;
+		notShowingYet = setTimeout(() => {
+			stopWaiting();
+			revoking = false;
 			error = '';
 			notShowing = true;
-		}
+		}, NOT_SHOWING_AFTER_MS);
 	}
 
 	async function settle(send: boolean) {
@@ -54,18 +69,21 @@
 				const outcome = outcomeOfRevoke(answer.status, body);
 				if (outcome.recheckSession) void recheckSession();
 				error = outcome.error;
-				if (outcome.follow === 'quietly') void follow(true).catch(() => undefined);
-				if (outcome.follow !== 'until-gone') return;
-				sent = true;
+				if (!outcome.waitForFact) return;
+				waitForFact();
+				return;
 			}
-			await follow();
+			notShowing = false;
+			res.data = await fetchOwn<Profile>(PROFILE_HREF);
+			if (res.data.key === null) toast.success('Key revoked');
+			else notShowing = true;
 		} catch (err) {
 			if (err instanceof OwnFetchError && err.status === 401) void recheckSession();
 			const failure = outcomeOfFailure(sent, err instanceof OwnFetchError ? err.message : null);
 			notShowing = failure.notShowing;
 			error = failure.error;
 		} finally {
-			revoking = false;
+			if (!waiting) revoking = false;
 		}
 	}
 
@@ -73,7 +91,7 @@
 		void ensureUserLoaded();
 		void res.load(PROFILE_HREF);
 		return () => {
-			following?.abort();
+			stopWaiting();
 			res.dispose();
 		};
 	});

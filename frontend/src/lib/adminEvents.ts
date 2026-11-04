@@ -37,6 +37,8 @@ export type PlatformSettingSetEvent = Stamp & { type: 'PlatformSettingSet'; name
 
 export type AccountPriceSetEvent = Stamp & { type: 'AccountPriceSet'; account: string; name: string };
 
+export type AdminKeyRevokedEvent = Stamp & { type: 'AdminKeyRevoked'; admin: string };
+
 export const SUPPORT_TYPES = ['FeedbackSubmitted', 'SupportReplyPosted', 'SupportReplyEmailed', 'SupportReplyEmailRejected', 'SupportThreadClosed'] as const;
 
 export type SupportFactEvent = Stamp & { type: (typeof SUPPORT_TYPES)[number]; account: string };
@@ -49,7 +51,7 @@ export function touchesThread(fact: { type: string; account?: string }, account:
 	return isSupportFact(fact) && fact.account === account;
 }
 
-export type AdminFactEvent = SupportFactEvent | JobQueuedEvent | JobPlacedEvent | JobProgressEvent | NodeRegisteredEvent | NodeStateChangedEvent | NodeStatusChangedEvent | PlatformSettingSetEvent | AccountPriceSetEvent;
+export type AdminFactEvent = AdminKeyRevokedEvent | SupportFactEvent | JobQueuedEvent | JobPlacedEvent | JobProgressEvent | NodeRegisteredEvent | NodeStateChangedEvent | NodeStatusChangedEvent | PlatformSettingSetEvent | AccountPriceSetEvent;
 
 export type AdminEvent = AdminFactEvent;
 
@@ -100,6 +102,10 @@ export function parseAdminEvent(envelope: CloudEventEnvelope): AdminEvent | null
 		const node = text(d.node);
 		const status = d.status;
 		return node_id && node && NODE_STATUSES.includes(status as NodeStatus) ? { ...stamp, type, node_id, node, status: status as NodeStatus } : null;
+	}
+	if (type === 'AdminKeyRevoked') {
+		const admin = text(d.admin);
+		return admin ? { ...stamp, type, admin } : null;
 	}
 	if (type === 'PlatformSettingSet') {
 		const name = text(d.name);
@@ -180,7 +186,7 @@ export function foldFleet(rows: FleetNode[], live: FleetLive, since: number): Fl
 	if (facts.length === 0) return rows;
 	const nodes = new Map(rows.map((n) => [n.node_id, n]));
 	for (const fact of facts) {
-		if (fact.type === 'JobQueued' || fact.type === 'PlatformSettingSet' || fact.type === 'AccountPriceSet') continue;
+		if (fact.type === 'JobQueued' || fact.type === 'PlatformSettingSet' || fact.type === 'AccountPriceSet' || fact.type === 'AdminKeyRevoked') continue;
 		if (isSupportFact(fact)) continue;
 		if (fact.type === 'NodeRegistered') {
 			if (!nodes.has(fact.node_id)) {
