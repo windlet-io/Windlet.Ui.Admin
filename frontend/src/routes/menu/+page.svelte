@@ -29,6 +29,8 @@
 		offersChanged,
 		OFFERS_WARNING,
 		outcomeOfSave,
+		reconcile,
+		scrollFor,
 		setAtText,
 		showRange,
 		unsoldRows,
@@ -55,6 +57,7 @@
 	let asking = $state(false);
 	let error = $state('');
 	let made = 0;
+	let scrolledFor = '';
 	let nameInputs = $state<Record<string, string>>({});
 	let addTo = $state<Record<string, string>>({});
 
@@ -68,18 +71,19 @@
 		const read = base;
 		if (!read) return;
 		untrack(() => {
-			if (!edited || (!offersChanged(drafts, read) && !filtersChanged(drafts, read))) {
-				drafts = read;
-				begun = read;
-				edited = false;
-				stale = false;
-			} else stale = offersChanged(read, begun) || filtersChanged(read, begun);
+			const next = reconcile({ drafts, begun, edited, stale, error }, read);
+			drafts = next.drafts;
+			begun = next.begun;
+			edited = next.edited;
+			stale = next.stale;
+			error = next.error;
 		});
 	});
 
 	$effect(() => {
-		const name = asked;
-		if (!name || !res.data) return;
+		const name = scrollFor(asked, !!res.data, scrolledFor);
+		if (!name) return;
+		scrolledFor = name;
 		void tick().then(() => document.getElementById('unsold')?.scrollIntoView({ block: 'start' }));
 	});
 

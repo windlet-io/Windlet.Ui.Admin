@@ -358,6 +358,24 @@ export function setAtText(at: string | null, formatAt: (iso: string) => string):
 	return at ? `Set by an administrator, ${formatAt(at)}.` : "As the platform's menu file holds them: no administrator has set them.";
 }
 
+export interface MenuEdit {
+	drafts: MenuDrafts;
+	begun: MenuDrafts;
+	edited: boolean;
+	stale: boolean;
+	error: string;
+}
+
+export function reconcile(state: MenuEdit, read: MenuDrafts): MenuEdit {
+	if (!state.edited || (!offersChanged(state.drafts, read) && !filtersChanged(state.drafts, read)))
+		return { drafts: read, begun: read, edited: false, stale: false, error: '' };
+	return { ...state, stale: offersChanged(read, state.begun) || filtersChanged(read, state.begun) };
+}
+
+export function scrollFor(asked: string, loaded: boolean, scrolled: string): string {
+	return asked && loaded && asked !== scrolled ? asked : '';
+}
+
 export interface SaveOutcome {
 	error: string;
 	reread: boolean;

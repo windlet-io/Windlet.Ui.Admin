@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { MenuOffers, SetFilter, SetOffer } from './apiTypes';
-import { accepts, checkMenu, draftsOf, GIB, hourRange, isMenuFact, isOffersFact, newFilter, newOffer, outcomeOfSave, parseFilter, parseOffer, perSecondOf, problems, setAtText, showRange, unsoldRows, versionAtLeast, withDeviceName, withoutDeviceName } from './menuView';
+import { accepts, checkMenu, draftsOf, GIB, hourRange, isMenuFact, isOffersFact, type MenuEdit, newFilter, newOffer, outcomeOfSave, parseFilter, parseOffer, perSecondOf, problems, reconcile, scrollFor, setAtText, showRange, unsoldRows, versionAtLeast, withDeviceName, withoutDeviceName } from './menuView';
 
 const offer = (id: string, perSecond: number, over: Partial<SetOffer> = {}): SetOffer => ({
 	Id: id,
@@ -186,5 +186,41 @@ describe('the menu as edited', () => {
 		expect(isMenuFact(fact('registry.quota_bytes') as never)).toBe(false);
 		expect(isOffersFact(fact('menu.offers') as never)).toBe(true);
 		expect(isOffersFact(fact('menu.filters') as never)).toBe(false);
+	});
+});
+
+describe('a read of the menu against the edits on the page', () => {
+	const read = draftsOf(READ);
+	const named = (d = read, name = 'NVIDIA A100-SXM4-80GB') => withDeviceName(d, d.offers[0]!.key, name);
+	const editing = (drafts = named(), error = ''): MenuEdit => ({ drafts, begun: read, edited: true, stale: false, error });
+
+	it('replaces the drafts when nothing is edited', () => {
+		const next = reconcile({ drafts: read, begun: read, edited: false, stale: false, error: '' }, named());
+		expect(next).toEqual({ drafts: named(), begun: named(), edited: false, stale: false, error: '' });
+	});
+
+	it('keeps the edits over a read that differs and says the menu changed under them only when it did', () => {
+		expect(reconcile(editing(), read)).toEqual(editing());
+		const elsewhere = withDeviceName(read, read.offers[0]!.key, 'NVIDIA A100 80GB SXM');
+		expect(reconcile(editing(), elsewhere)).toEqual({ ...editing(), stale: true });
+	});
+
+	it('takes a read equal to the edits as the save landed and clears the words of a save it could not confirm', () => {
+		const next = reconcile(editing(named(), 'The new menu is not confirmed yet.'), named());
+		expect(next).toEqual({ drafts: named(), begun: named(), edited: false, stale: false, error: '' });
+	});
+
+	it('keeps the words of a refused save while the edits still differ from the read', () => {
+		expect(reconcile(editing(named(), 'Offers: the menu would not hold.'), read).error).toBe('Offers: the menu would not hold.');
+	});
+});
+
+describe('the scroll to a name asked for', () => {
+	it('scrolls once per name, once the menu is read, never again on a re-read', () => {
+		expect(scrollFor('NVIDIA RTX PRO 6000', false, '')).toBe('');
+		expect(scrollFor('NVIDIA RTX PRO 6000', true, '')).toBe('NVIDIA RTX PRO 6000');
+		expect(scrollFor('NVIDIA RTX PRO 6000', true, 'NVIDIA RTX PRO 6000')).toBe('');
+		expect(scrollFor('NVIDIA H100', true, 'NVIDIA RTX PRO 6000')).toBe('NVIDIA H100');
+		expect(scrollFor('', true, '')).toBe('');
 	});
 });

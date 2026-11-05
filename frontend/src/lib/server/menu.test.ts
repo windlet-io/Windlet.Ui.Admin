@@ -144,6 +144,15 @@ describe('saving the menu', () => {
 		expect(await (await setMenu(post(asFetch(timedOut), { Offers: [SENT] }))).json()).toEqual({ error: MENU_UNCONFIRMED, unconfirmed: true });
 	});
 
+	it("says a save the API answered 503 with its words is to be read again, in those words", async () => {
+		env.WINDLET_API_URL = API;
+		const words = 'The new menu is not confirmed yet; read get-offers, and send it again if it does not show.';
+		const busy = servingApi(API, { [COMMANDS]: () => answer(503, { error: { code: 'UNAVAILABLE', message: words } }) });
+		const res = await setMenu(post(asFetch(busy), { Offers: [SENT] }));
+		expect(res.status).toBe(503);
+		expect(await res.json()).toEqual({ error: words, unconfirmed: true });
+	});
+
 	it('in MOCK_MODE sets the lists, refuses what the API would, and sells a card under the offer that now names it', async () => {
 		env.MOCK_MODE = 'true';
 		const fetchFn = vi.fn() as unknown as typeof fetch;
