@@ -27,4 +27,10 @@ stopped first: its `npm ci` fails with EPERM while a server holds `node_modules`
 query Vite puts on a package that file imports into `%3Fv=`, and the worker fails to start with `Cannot find module
 vitest/dist/runtime.js?v=…`.
 
+`/menu` edits the menu's offers and filters with `set-offers` (spec#257), each list sent whole: an offer's memory, host
+memory and disk in GiB and its price per hour, a filter's floors with the offers it accepts and their price range
+worked out on the page by the API's rule, and the device names no offer names, each added to an offer from there. A
+node's page says what each card sells as, or "sells as nothing" with a link to `/menu?add=<device name>`. In mock mode
+set-offers sets the fixtures for the server's life.
+
 The repo's contract is [`../.github/instructions/general.instructions.md`](../.github/instructions/general.instructions.md).

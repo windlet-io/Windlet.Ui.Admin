@@ -14,13 +14,14 @@
 	import { formatDate, formatTime, shortBuild } from '#lib/format.js';
 	import { BUILD_NOT_REPORTED, jobsNote, knownWhileUp, lastSeen, linkTile, marketLabel, marketNote, NODE_STATE_LABEL, NOT_KNOWN_WHILE_LOST, orderCounts, touchesNode, waitingNote } from '#lib/fleetView.js';
 	import { OwnResource } from '#lib/loader.svelte.js';
+	import { isOffersFact } from '#lib/menuView.js';
 	import { clock } from '#lib/state/clock.svelte.js';
 	import { live } from '#lib/state/live.svelte.js';
 	import { rememberNodeNames } from '#lib/state/names.svelte.js';
 	import { Paging } from '#lib/state/paging.svelte.js';
 
 	const res = new OwnResource<FleetNodeDetail>();
-	res.rereadOnFacts((fact) => touchesNode(fact, page.params.node ?? ''));
+	res.rereadOnFacts((fact) => touchesNode(fact, page.params.node ?? '') || isOffersFact(fact));
 
 	onMount(() => {
 		void res.load(undefined, (data) => rememberNodeNames([data.node]));

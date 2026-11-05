@@ -1,11 +1,14 @@
 import { describe, expect, it } from 'vitest';
-import { backLinkOf, breadcrumbOf, isHomePage, nodeHref, NAV_ITEMS, supportHref, userMenuLinks } from './navItems';
+import { backLinkOf, breadcrumbOf, isHomePage, menuAddHref, nodeHref, NAV_ITEMS, supportHref, userMenuLinks } from './navItems';
 
 describe('navigation', () => {
-	it('lists the fleet, lit on the fleet and on every node under it, support, the logs, the prices and the settings', () => {
-		expect(NAV_ITEMS.map((i) => i.id)).toEqual(['fleet', 'support', 'logs', 'prices', 'settings']);
-		expect(NAV_ITEMS.map((i) => i.label)).toEqual(['Fleet', 'Support', 'Logs', 'Prices', 'Settings']);
-		const [fleet, support, logs, prices, settings] = NAV_ITEMS;
+	it('lists the fleet, lit on the fleet and on every node under it, support, the logs, the menu, the prices and the settings', () => {
+		expect(NAV_ITEMS.map((i) => i.id)).toEqual(['fleet', 'support', 'logs', 'menu', 'prices', 'settings']);
+		expect(NAV_ITEMS.map((i) => i.label)).toEqual(['Fleet', 'Support', 'Logs', 'Menu', 'Prices', 'Settings']);
+		const [fleet, support, logs, menu, prices, settings] = NAV_ITEMS;
+		expect(menu?.href).toBe('/menu');
+		expect(menu?.isActive('/menu')).toBe(true);
+		expect(menu?.isActive('/menus')).toBe(false);
 		expect(support?.isActive('/support')).toBe(true);
 		expect(support?.isActive('/support/acct-1')).toBe(true);
 		expect(support?.isActive('/supported')).toBe(false);
@@ -58,6 +61,11 @@ describe('navigation', () => {
 		const id = '00000000-0000-4000-8000-0000000001a1';
 		expect(breadcrumbOf(`/fleet/${id}`, (x) => (x === id ? 'fleet-a100-1' : x))[1]).toEqual({ label: 'fleet-a100-1', href: `/fleet/${id}` });
 		expect(breadcrumbOf(`/fleet/${id}`)[1]?.label).toBe(id);
+	});
+
+	it('links the menu ready to add a device name, encoded', () => {
+		expect(menuAddHref('NVIDIA RTX PRO 6000 Blackwell Workstation Edition')).toBe('/menu?add=NVIDIA%20RTX%20PRO%206000%20Blackwell%20Workstation%20Edition');
+		expect(menuAddHref('a&b')).toBe('/menu?add=a%26b');
 	});
 
 	it('links a node by its encoded name', () => {

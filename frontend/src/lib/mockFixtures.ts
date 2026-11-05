@@ -1,5 +1,5 @@
 import { orderJobs } from './adminEvents';
-import type { Device, FleetJob, FleetNode, FleetNodeDetail, FleetOrder, NodeKey } from './apiTypes';
+import type { Device, FleetJob, FleetNode, FleetNodeDetail, FleetOrder, NodeKey, SetFilter, SetOffer } from './apiTypes';
 
 export const GIB = 1024 ** 3;
 
@@ -290,4 +290,18 @@ export const MOCK_PLATFORM_SETTINGS = [
 		minimum: 1,
 		maximum: 100000
 	}
+];
+
+export const MOCK_CURRENCY = 'EUR';
+
+export const MOCK_OFFERS: SetOffer[] = [
+	{ Id: 'rtx-3090', Model: 'RTX 3090', Description: 'Inference of most open models at 4-bit, at the lowest price.', DeviceNames: ['NVIDIA GeForce RTX 3090'], MemoryBytes: 24 * GIB, ComputeApi: 'cuda', ComputeVersion: '12', HostMemoryBytes: 24 * GIB, DiskBytes: 50 * GIB, PricePerSecond: 0.00008 },
+	{ Id: 'rtx-4090', Model: 'RTX 4090', Description: 'The same 24 GB as a 3090, on the generation after it.', DeviceNames: ['NVIDIA GeForce RTX 4090'], MemoryBytes: 24 * GIB, ComputeApi: 'cuda', ComputeVersion: '12', HostMemoryBytes: 24 * GIB, DiskBytes: 50 * GIB, PricePerSecond: 0.00022 },
+	{ Id: 'rtx-5090', Model: 'RTX 5090', Description: 'Larger models and longer renders, with 32 GB of device memory.', DeviceNames: ['NVIDIA GeForce RTX 5090'], MemoryBytes: 32 * GIB, ComputeApi: 'cuda', ComputeVersion: '12.8', HostMemoryBytes: 28 * GIB, DiskBytes: 80 * GIB, PricePerSecond: 0.00019 },
+	{ Id: 'a100-80gb', Model: 'A100', Description: 'A data-centre card with 80 GB.', DeviceNames: ['NVIDIA A100 80GB PCIe', 'NVIDIA A100-SXM4-80GB'], MemoryBytes: 80 * GIB, ComputeApi: 'cuda', ComputeVersion: '12', HostMemoryBytes: 48 * GIB, DiskBytes: 150 * GIB, PricePerSecond: 0.0006 }
+];
+
+export const MOCK_FILTERS: SetFilter[] = [
+	{ Id: 'cuda-24gb', Description: 'Any CUDA card with 24 GB or more: whichever is free first, at its own price.', MemoryBytes: 24 * GIB, ComputeApi: 'cuda', ComputeVersion: '12', HostMemoryBytes: 24 * GIB, DiskBytes: 50 * GIB },
+	{ Id: 'cuda-32gb', Description: 'Any CUDA card with 32 GB or more: whichever is free first, at its own price.', MemoryBytes: 32 * GIB, ComputeApi: 'cuda', ComputeVersion: '12', HostMemoryBytes: 28 * GIB, DiskBytes: 80 * GIB }
 ];
