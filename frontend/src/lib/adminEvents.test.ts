@@ -219,6 +219,13 @@ describe('foldJobs and foldFleetNode', () => {
 		expect(job).toMatchObject({ order: 'o-new', size: 'small', image: 'img', phase: 'queued', queued_at: at(-4), placed_at: at(1), started_at: null, ended_at: null, outcome: null });
 	});
 
+	it('takes what an order by an offer asked for from its placement, with no size, and keeps it as it runs', () => {
+		const placed = event('JobPlaced', told('o-offer', MIG, { device: MIG_INSTANCES.smallTwo, asked: 'rtx-5090', image: 'img' }), 1);
+		const started = event('JobStarted', told('o-offer', MIG, { device: MIG_INSTANCES.smallTwo }), 3);
+		const [job] = foldJobs(detail().jobs, feed(placed, started), MIG, 0);
+		expect(job).toMatchObject({ order: 'o-offer', size: null, asked: 'rtx-5090', phase: 'running' });
+	});
+
 	it('runs a job from started to its end, naming a lost node as lost and any other failure as failed', () => {
 		const live = feed(event('JobStarted', told('o-9002', MIG), 5), event('JobFailed', told('o-9002', MIG, { reason: 'the job exited with code 1' }), 9), event('JobFailed', told('o-9001', MIG, { reason: NODE_LOST_REASON }), 10));
 		const jobs = foldJobs(detail().jobs, live, MIG, 0);
