@@ -81,9 +81,9 @@
 	});
 
 	$effect(() => {
-		const name = scrollFor(asked, !!res.data, scrolledFor);
-		if (!name) return;
-		scrolledFor = name;
+		const { to, scrolled } = scrollFor(asked, !!res.data, scrolledFor);
+		scrolledFor = scrolled;
+		if (!to) return;
 		void tick().then(() => document.getElementById('unsold')?.scrollIntoView({ block: 'start' }));
 	});
 

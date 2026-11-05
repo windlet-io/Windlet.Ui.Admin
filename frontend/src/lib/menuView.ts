@@ -372,8 +372,10 @@ export function reconcile(state: MenuEdit, read: MenuDrafts): MenuEdit {
 	return { ...state, stale: offersChanged(read, state.begun) || filtersChanged(read, state.begun) };
 }
 
-export function scrollFor(asked: string, loaded: boolean, scrolled: string): string {
-	return asked && loaded && asked !== scrolled ? asked : '';
+export function scrollFor(asked: string, loaded: boolean, scrolled: string): { to: string; scrolled: string } {
+	if (!asked) return { to: '', scrolled: '' };
+	if (!loaded || asked === scrolled) return { to: '', scrolled };
+	return { to: asked, scrolled: asked };
 }
 
 export interface SaveOutcome {

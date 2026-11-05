@@ -216,11 +216,18 @@ describe('a read of the menu against the edits on the page', () => {
 });
 
 describe('the scroll to a name asked for', () => {
+	const PRO = 'NVIDIA RTX PRO 6000';
+
 	it('scrolls once per name, once the menu is read, never again on a re-read', () => {
-		expect(scrollFor('NVIDIA RTX PRO 6000', false, '')).toBe('');
-		expect(scrollFor('NVIDIA RTX PRO 6000', true, '')).toBe('NVIDIA RTX PRO 6000');
-		expect(scrollFor('NVIDIA RTX PRO 6000', true, 'NVIDIA RTX PRO 6000')).toBe('');
-		expect(scrollFor('NVIDIA H100', true, 'NVIDIA RTX PRO 6000')).toBe('NVIDIA H100');
-		expect(scrollFor('', true, '')).toBe('');
+		expect(scrollFor(PRO, false, '')).toEqual({ to: '', scrolled: '' });
+		expect(scrollFor(PRO, true, '')).toEqual({ to: PRO, scrolled: PRO });
+		expect(scrollFor(PRO, true, PRO)).toEqual({ to: '', scrolled: PRO });
+		expect(scrollFor('NVIDIA H100', true, PRO)).toEqual({ to: 'NVIDIA H100', scrolled: 'NVIDIA H100' });
+	});
+
+	it('scrolls again to a name asked for again after the address dropped it', () => {
+		const cleared = scrollFor('', true, PRO);
+		expect(cleared).toEqual({ to: '', scrolled: '' });
+		expect(scrollFor(PRO, true, cleared.scrolled)).toEqual({ to: PRO, scrolled: PRO });
 	});
 });
