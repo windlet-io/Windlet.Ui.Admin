@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { applyAdminEvent, freshFleetLive, NODE_PROGRESS_TYPES } from './adminEvents';
 import type { FleetNode } from './apiTypes';
-import { cardMemoryBytes, deviceLabel, linkTile, SPEED_NOT_REPORTED, elapsedSeconds, fleetTotals, groupDevices, holdOf, readingText, knownWhileUp, lastSeen, nameOf, jobsNote, orderCounts, phaseLabel, waitingNote, readingsCaption, reportedAt, touchesFleet, touchesNode, NOT_KNOWN_WHILE_LOST, occupancy, marketLabel, marketNote, ownerAccount, ownerLabel, profileOf, seenAgo, sortNodes, filterNodes, fleetFilterSearch, isFiltered, NO_FILTER, parseFleetFilter, FILTER_TEXT_MAX, DEFAULT_SORT, nextSort, orderNodes, parseFleetSort } from './fleetView';
+import { cardMemoryBytes, deviceLabel, linkTile, SPEED_NOT_REPORTED, elapsedSeconds, fleetTotals, groupDevices, holdOf, readingText, knownWhileUp, lastSeen, nameOf, jobsNote, orderCounts, phaseLabel, waitingNote, readingsCaption, reportedAt, touchesFleet, touchesNode, NOT_KNOWN_WHILE_LOST, occupancy, marketLabel, marketNote, ownerAccount, ownerLabel, profileOf, seenAgo, sortNodes, filterNodes, fleetFilterSearch, isFiltered, NO_FILTER, parseFleetFilter, FILTER_TEXT_MAX, DEFAULT_SORT, nextSort, orderedAs, orderNodes, parseFleetSort } from './fleetView';
 import { formatTime } from './format';
 import { MIG_INSTANCES, MOCK_ACCOUNTS, MOCK_NODE_IDS, mockDevices, mockFleet, mockNode } from './mockFixtures';
 
@@ -400,5 +400,14 @@ describe('deviceLabel', () => {
 		const whole = mockDevices('rtx5090')[0]!;
 		expect(deviceLabel(whole.id, [whole])).toBe(whole.name);
 		expect(deviceLabel('GPU-461205f8-3c5c-6e9d-93c9-06512b890b38', [])).toBe('GPU-461205f8…');
+	});
+});
+
+describe('what an order was ordered as', () => {
+	it('is its size, or the offer or filter an order by one asked for, or nothing', () => {
+		expect(orderedAs({ size: 'small' })).toBe('small');
+		expect(orderedAs({ size: null, asked: 'cuda-24gb' })).toBe('cuda-24gb');
+		expect(orderedAs({ size: '', asked: 'rtx-3090' })).toBe('rtx-3090');
+		expect(orderedAs({ size: null })).toBe('');
 	});
 });

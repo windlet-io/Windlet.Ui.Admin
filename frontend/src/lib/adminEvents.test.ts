@@ -170,6 +170,15 @@ describe('foldFleet', () => {
 		expect(folded.some((x) => x.node_id === 'ghost')).toBe(false);
 	});
 
+	it('keeps what an order by an offer asked for on its node from its placing to its start, with no size', () => {
+		const placed = event('JobPlaced', told('o-offer', MOCK_NODE_IDS.rtx5090, { device: 'gpu-0', asked: 'rtx-5090' }));
+		const started = event('JobStarted', told('o-offer', MOCK_NODE_IDS.rtx5090, { device: 'gpu-0' }), 5);
+		expect(parseAdminEvent(placed)).toMatchObject({ type: 'JobPlaced', size: null, asked: 'rtx-5090' });
+		const ordersOn = (live: FleetLive) => find(foldFleet(rows(), live, 0), MOCK_NODE_IDS.rtx5090).orders;
+		expect(ordersOn(feed(placed))[0]).toMatchObject({ order: 'o-offer', size: null, asked: 'rtx-5090', phase: 'queued' });
+		expect(ordersOn(feed(placed, started))[0]).toMatchObject({ size: null, asked: 'rtx-5090', phase: 'running' });
+	});
+
 	it('puts an order on its node when it is placed, running when it starts, and takes it off when it ends', () => {
 		const placed = event('JobPlaced', told('o-new', MOCK_NODE_IDS.rtx5090, { device: 'gpu-0', size: 'small' }));
 		const started = event('JobStarted', told('o-new', MOCK_NODE_IDS.rtx5090, { device: 'gpu-0' }), 5);

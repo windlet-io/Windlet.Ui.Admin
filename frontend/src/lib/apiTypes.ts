@@ -39,6 +39,7 @@ export interface FleetOrder {
 	order: string;
 	account: string;
 	size: string | null;
+	asked?: string | null;
 	phase: LiveOrderPhase;
 	device: string | null;
 	started_at: string | null;
@@ -82,6 +83,7 @@ export interface FleetJob {
 	order: string;
 	account: string;
 	size: string | null;
+	asked?: string | null;
 	phase: JobPhase;
 	device: string | null;
 	image: string | null;

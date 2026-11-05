@@ -24,6 +24,10 @@ export const NODE_STATUS_LABEL: Record<NodeStatus, string> = {
 	retired: 'Retired'
 };
 
+export function orderedAs(order: Pick<FleetOrder, 'size' | 'asked'>): string {
+	return order.size || order.asked || '';
+}
+
 export function marketLabel(node: Pick<FleetNode, 'status'>): string {
 	return node.status === null ? 'On the market' : NODE_STATUS_LABEL[node.status];
 }

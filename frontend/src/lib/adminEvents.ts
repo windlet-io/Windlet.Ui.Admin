@@ -21,9 +21,9 @@ export const NODE_PROGRESS_TYPES = ['ImagePulling', 'ImagePulled', 'JobStarted',
 
 export type NodeProgressType = (typeof NODE_PROGRESS_TYPES)[number];
 
-export type JobQueuedEvent = Stamp & { type: 'JobQueued'; order: string; account: string; size: string | null; image: string | null };
+export type JobQueuedEvent = Stamp & { type: 'JobQueued'; order: string; account: string; size: string | null; asked?: string; image: string | null };
 
-export type JobPlacedEvent = Stamp & { type: 'JobPlaced'; order: string; account: string; node_id: string; device: string | null; size: string | null; image: string | null };
+export type JobPlacedEvent = Stamp & { type: 'JobPlaced'; order: string; account: string; node_id: string; device: string | null; size: string | null; asked?: string; image: string | null };
 
 export type JobProgressEvent = Stamp & { type: NodeProgressType; order: string; account: string; node_id: string; device: string | null; reason: string | null };
 
@@ -123,10 +123,11 @@ export function parseAdminEvent(envelope: CloudEventEnvelope): AdminEvent | null
 	const order = text(d.order) ?? text(envelope.correlationid);
 	const account = text(d.account);
 	if (!order || !account) return null;
-	if (type === 'JobQueued') return { ...stamp, type, order, account, size: text(d.size), image: text(d.image) };
+	const asked = text(d.asked);
+	if (type === 'JobQueued') return { ...stamp, type, order, account, size: text(d.size), ...(asked ? { asked } : {}), image: text(d.image) };
 	const node_id = text(d.node_id);
 	if (!node_id) return null;
-	if (type === 'JobPlaced') return { ...stamp, type, order, account, node_id, device: text(d.device), size: text(d.size), image: text(d.image) };
+	if (type === 'JobPlaced') return { ...stamp, type, order, account, node_id, device: text(d.device), size: text(d.size), ...(asked ? { asked } : {}), image: text(d.image) };
 	if ((NODE_PROGRESS_TYPES as readonly string[]).includes(type)) {
 		return { ...stamp, type: type as NodeProgressType, order, account, node_id, device: text(d.device), reason: text(d.reason) };
 	}
@@ -165,7 +166,7 @@ function foldOrders(node: FleetNode, fact: JobPlacedEvent | JobProgressEvent, ti
 	const held = node.orders.find((o) => o.order === fact.order);
 	if (fact.type === 'JobStopping') return node;
 	if (fact.type === 'JobPlaced') {
-		return { ...node, orders: withOrder(node.orders, { order: fact.order, account: fact.account, size: fact.size, phase: held?.phase ?? 'queued', device: fact.device, started_at: held?.started_at ?? null }) };
+		return { ...node, orders: withOrder(node.orders, { order: fact.order, account: fact.account, size: fact.size, ...(fact.asked ? { asked: fact.asked } : {}), phase: held?.phase ?? 'queued', device: fact.device, started_at: held?.started_at ?? null }) };
 	}
 	const running = fact.type === 'JobStarted' || held?.phase === 'running';
 	return {
@@ -174,6 +175,7 @@ function foldOrders(node: FleetNode, fact: JobPlacedEvent | JobProgressEvent, ti
 			order: fact.order,
 			account: fact.account,
 			size: held?.size ?? null,
+			...(held?.asked ? { asked: held.asked } : {}),
 			phase: running ? 'running' : 'pulling',
 			device: fact.device ?? held?.device ?? null,
 			started_at: fact.type === 'JobStarted' ? (held?.started_at ?? time) : (held?.started_at ?? null)
@@ -242,7 +244,7 @@ export function foldJobs(rows: FleetJob[], live: FleetLive, nodeId: string, sinc
 			reason: null
 		};
 		let job: FleetJob = { ...base, device: fact.device ?? base.device };
-		if (fact.type === 'JobPlaced') job = { ...job, size: fact.size ?? job.size, image: fact.image ?? job.image, placed_at: job.placed_at ?? fact.time };
+		if (fact.type === 'JobPlaced') job = { ...job, size: fact.size ?? job.size, ...(fact.asked ? { asked: fact.asked } : {}), image: fact.image ?? job.image, placed_at: job.placed_at ?? fact.time };
 		else if (fact.type === 'ImagePulling' || fact.type === 'ImagePulled') job = advance(job, 'pulling');
 		else if (fact.type === 'JobStarted') job = { ...advance(job, 'running'), started_at: job.started_at ?? fact.time };
 		else if (isEnd(fact.type)) {

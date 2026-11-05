@@ -1,7 +1,7 @@
 <script lang="ts">
 	import type { FleetNode } from '#lib/apiTypes.js';
 	import { shortBuild, shortId } from '#lib/format.js';
-	import { BUILD_NOT_REPORTED, DEFAULT_SORT, knownWhileUp, lastSeen, marketLabel, marketNote, nextSort, NOT_KNOWN_WHILE_LOST, phaseLabel, SORT_KEYS, SORT_LABEL, type FleetSort, type SortKey } from '#lib/fleetView.js';
+	import { BUILD_NOT_REPORTED, DEFAULT_SORT, knownWhileUp, lastSeen, marketLabel, marketNote, nextSort, NOT_KNOWN_WHILE_LOST, orderedAs, phaseLabel, SORT_KEYS, SORT_LABEL, type FleetSort, type SortKey } from '#lib/fleetView.js';
 	import { nodeHref } from '#lib/navItems.js';
 	import { clock } from '#lib/state/clock.svelte.js';
 	import DeviceSummary from './DeviceSummary.svelte';
@@ -49,7 +49,7 @@
 						{:else}
 							<ul class="orders">
 								{#each known.orders as order (order.order)}
-									<li><span class="mono" title={order.order}>{shortId(order.order)}</span> <span class="muted">{order.size ?? ''} · {phaseLabel(order.phase)}</span></li>
+									<li><span class="mono" title={order.order}>{shortId(order.order)}</span> <span class="muted">{orderedAs(order)} · {phaseLabel(order.phase)}</span></li>
 								{/each}
 							</ul>
 						{/if}

@@ -1,7 +1,7 @@
 <script lang="ts">
 	import type { Device, FleetJob } from '#lib/apiTypes.js';
 	import { formatDuration, formatTime, imageParts, shortId } from '#lib/format.js';
-	import { deviceLabel, elapsedSeconds } from '#lib/fleetView.js';
+	import { deviceLabel, elapsedSeconds, orderedAs } from '#lib/fleetView.js';
 	import { clock } from '#lib/state/clock.svelte.js';
 	import PhaseChip from './PhaseChip.svelte';
 
@@ -14,7 +14,7 @@
 		<li class="job">
 			<div class="top">
 				<PhaseChip phase={j.phase} outcome={j.outcome} />
-				{#if j.size}<span class="chip neutral">{j.size}</span>{/if}
+				{#if orderedAs(j)}<span class="chip neutral">{orderedAs(j)}</span>{/if}
 				<span class="run num" title="Run time">{run === null ? '—' : formatDuration(run)}</span>
 			</div>
 			<p class="image mono" title={j.image ?? undefined}>
