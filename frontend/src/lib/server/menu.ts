@@ -1,7 +1,7 @@
 import type { RequestEvent } from '@sveltejs/kit';
 import type { CommandAccepted, MenuCompute, MenuFilter, MenuOffer, MenuOffers, OffersAnswer, SetFilter, SetOffer, SetOffersData } from '#lib/apiTypes.js';
 import { createCloudEvent } from '#lib/cloudEvent.js';
-import { COMPUTE_APIS, DESCRIPTION_MOST, DEVICE_NAME_MOST, DEVICE_NAMES_MOST, LIST_MOST, MODEL_MOST } from '#lib/menuView.js';
+import { COMPUTE_APIS, DESCRIPTION_MOST, DEVICE_NAME_MOST, DEVICE_NAMES_MOST, droppedOf, LIST_MOST, MODEL_MOST } from '#lib/menuView.js';
 import { FetchError } from './fetchTyped';
 import { mockOffers, mockSetOffers } from './mockWorld';
 import { apiErrorText, proxyQueries, refusalOf } from './proxy';
@@ -147,8 +147,8 @@ export async function setMenu(event: RequestEvent): Promise<Response> {
 	}
 	if (!getApiOrigin()) return json({ error: 'The Windlet API is not configured.' }, 503);
 	try {
-		const accepted = (await sendCloudEventCommand(event, createCloudEvent({ source: 'windlet-ui-admin', ...SET, payload: { ...wanted } }), SET_TIMEOUT_MS)) as Partial<CommandAccepted> | null;
-		return json({ id: accepted?.id ?? null, correlationId: accepted?.correlationId ?? null }, 201);
+		const accepted = (await sendCloudEventCommand(event, createCloudEvent({ source: 'windlet-ui-admin', ...SET, payload: { ...wanted } }), SET_TIMEOUT_MS)) as (Partial<CommandAccepted> & { answer?: { dropped?: unknown } }) | null;
+		return json({ id: accepted?.id ?? null, correlationId: accepted?.correlationId ?? null, dropped: droppedOf(accepted?.answer?.dropped) }, 201);
 	} catch (err) {
 		console.error(`[menu] ${event.url.pathname}: ${err instanceof Error ? err.message : String(err)}`);
 		if (err instanceof FetchError && err.status === 504) return json({ error: MENU_UNCONFIRMED, unconfirmed: true }, 503);

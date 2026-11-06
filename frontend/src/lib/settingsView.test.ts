@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { PlatformSetting } from './apiTypes';
-import { accountIdOf, accountProvenance, ACCOUNT_END_WARNING, ACCOUNT_SET_WARNING, askedTitle, askedWarning, answered, freeTabId, awaitedFrom, boundsOf, categoriesOf, edited, GIB, inputOf, NO_EDITS, outcomeOfSet, parseInput, pendingValue, PLATFORMS, provenance, SET_WARNING, settle, showValue, unitOf } from './settingsView';
+import { accountIdOf, accountProvenance, ACCOUNT_END_WARNING, ACCOUNT_SET_WARNING, askedTitle, askedWarning, answered, freeTabId, awaitedFrom, boundsOf, categoriesOf, edited, GIB, inputOf, NO_EDITS, outcomeOfSet, parseInput, pendingValue, PLATFORMS, provenance, reachesOnlySizes, SET_WARNING, settle, showValue, unitOf } from './settingsView';
 
 const quota: PlatformSetting & { kind: 'number' } = {
 	kind: 'number',
@@ -37,6 +37,12 @@ const topUp: PlatformSetting & { kind: 'number' } = { ...quota, category: 'Fundi
 const lifetime: PlatformSetting & { kind: 'number' } = { ...quota, name: 'storage.url_seconds', unit: 'seconds', value: 900, default: 900, minimum: 60, maximum: 86400 };
 
 describe('the categories of the settings', () => {
+	it('says the sizes and their prices reach only an order by size, and no other category', () => {
+		expect(reachesOnlySizes('Sizes')).toBe(true);
+		expect(reachesOnlySizes('Prices')).toBe(true);
+		expect(reachesOnlySizes('Storage')).toBe(false);
+	});
+
 	it('are the ones the API serves, in its order, each with its settings', () => {
 		expect(categoriesOf([quota, topUp, lifetime, model]).map((c) => [c.id, c.label, c.settings.map((s) => s.name)])).toEqual([
 			['storage', 'Storage', ['registry.quota_bytes', 'storage.url_seconds']],

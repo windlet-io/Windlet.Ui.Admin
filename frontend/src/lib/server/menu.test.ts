@@ -106,6 +106,14 @@ describe('saving the menu', () => {
 		expect(sent.data).toEqual({ Offers: [SENT], Filters: [] });
 	});
 
+	it("passes on the offers set-offers' answer names as no longer in a filter they were in", async () => {
+		env.WINDLET_API_URL = API;
+		const fetchFn = servingApi(API, { [COMMANDS]: () => answer(201, { id: 'e-1', correlationId: 'platform-001', answer: { dropped: [{ offer: 'rtx-5090', filter: 'cuda-32gb' }], note: 'x' } }) });
+		const res = await setMenu(post(asFetch(fetchFn), { Offers: [SENT] }));
+		expect(res.status).toBe(201);
+		expect((await res.json()).dropped).toEqual([{ offer: 'rtx-5090', filter: 'cuda-32gb' }]);
+	});
+
 	it('refuses a body set-offers cannot take before reaching the API', async () => {
 		env.WINDLET_API_URL = API;
 		const fetchFn = servingApi(API);

@@ -17,6 +17,8 @@
 		cleanDeviceName,
 		COMPUTE_APIS,
 		draftsOf,
+		type DroppedOffer,
+		droppedText,
 		type Errors,
 		type FilterDraft,
 		filtersChanged,
@@ -56,6 +58,7 @@
 	let saving = $state(false);
 	let asking = $state(false);
 	let error = $state('');
+	let dropped = $state<DroppedOffer[]>([]);
 	let made = 0;
 	let scrolledFor = '';
 	let nameInputs = $state<Record<string, string>>({});
@@ -91,6 +94,7 @@
 		drafts = next;
 		edited = true;
 		error = '';
+		dropped = [];
 	}
 
 	function editOffer(key: string, patch: Partial<OfferDraft>) {
@@ -139,6 +143,7 @@
 		const data = check?.data;
 		if (!data || saving) return;
 		saving = true;
+		dropped = [];
 		try {
 			const answer = await fetch(MENU_HREF, {
 				method: 'POST',
@@ -146,10 +151,11 @@
 				headers: { Accept: 'application/json', 'Content-Type': 'application/json' },
 				body: JSON.stringify(data)
 			});
-			const body = answer.ok ? null : ((await answer.json().catch(() => null)) as { error?: string; unconfirmed?: boolean } | null);
+			const body = (await answer.json().catch(() => null)) as { error?: string; unconfirmed?: boolean; dropped?: unknown } | null;
 			const outcome = outcomeOfSave(answer.status, body);
 			if (outcome.recheckSession) void recheckSession();
 			error = outcome.error;
+			dropped = outcome.dropped;
 			if (!outcome.error) edited = false;
 			if (outcome.reread) await res.refresh();
 			if (!outcome.error) toast.success('Menu saved');
@@ -336,6 +342,7 @@
 						{#each check.problems as problem (problem)}<span class="error">The API would refuse it: {problem}.</span>{/each}
 						{#if changes.length > 0 && !check.complete}<span class="error">Complete the fields marked above.</span>{/if}
 						{#if error}<span class="error" role="alert">{error}</span>{/if}
+						{#if dropped.length > 0}<span class="warning-text" role="status">{droppedText(dropped)}</span>{/if}
 					</div>
 					<div class="save-actions">
 						<button class="btn-secondary" type="button" disabled={saving || !edited} onclick={discard}>Discard</button>

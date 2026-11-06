@@ -87,6 +87,10 @@ export interface SettingCategory {
 	settings: PlatformSetting[];
 }
 
+export function reachesOnlySizes(label: string): boolean {
+	return label === 'Sizes' || label === 'Prices';
+}
+
 export function categoriesOf(settings: PlatformSetting[]): SettingCategory[] {
 	const categories = new Map<string, PlatformSetting[]>();
 	for (const setting of settings) categories.set(setting.category, [...(categories.get(setting.category) ?? []), setting]);

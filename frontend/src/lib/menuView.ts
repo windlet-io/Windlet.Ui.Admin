@@ -378,15 +378,37 @@ export function scrollFor(asked: string, loaded: boolean, scrolled: string): { t
 	return { to: asked, scrolled: asked };
 }
 
+export interface DroppedOffer {
+	offer: string;
+	filter: string;
+}
+
 export interface SaveOutcome {
 	error: string;
 	reread: boolean;
 	recheckSession: boolean;
+	dropped: DroppedOffer[];
 }
 
-export function outcomeOfSave(status: number, body: { error?: string; unconfirmed?: boolean } | null): SaveOutcome {
-	if (status >= 200 && status < 300) return { error: '', reread: true, recheckSession: false };
-	if (status === 401) return { error: 'Sign in again to change the menu.', reread: false, recheckSession: true };
-	if (body?.unconfirmed) return { error: body.error ?? 'The menu was sent and is not showing yet.', reread: true, recheckSession: false };
-	return { error: body?.error || 'The menu could not be changed. Try again in a moment.', reread: false, recheckSession: false };
+const DROPPED_MOST = 64 * 64;
+
+export function droppedOf(value: unknown): DroppedOffer[] {
+	if (!Array.isArray(value)) return [];
+	return value
+		.slice(0, DROPPED_MOST)
+		.filter((d): d is DroppedOffer => !!d && typeof d === 'object' && typeof (d as DroppedOffer).offer === 'string' && typeof (d as DroppedOffer).filter === 'string')
+		.map((d) => ({ offer: d.offer, filter: d.filter }));
+}
+
+export function droppedText(dropped: DroppedOffer[]): string {
+	if (dropped.length === 0) return '';
+	const pairs = dropped.map((d) => `${d.offer} from ${d.filter}`).join('; ');
+	return `Saved, and no longer in a filter it was in: ${pairs}. An order of that filter no longer takes those cards: lower the filter's floors or raise the offer's if that was not meant.`;
+}
+
+export function outcomeOfSave(status: number, body: { error?: string; unconfirmed?: boolean; dropped?: unknown } | null): SaveOutcome {
+	if (status >= 200 && status < 300) return { error: '', reread: true, recheckSession: false, dropped: droppedOf(body?.dropped) };
+	if (status === 401) return { error: 'Sign in again to change the menu.', reread: false, recheckSession: true, dropped: [] };
+	if (body?.unconfirmed) return { error: body.error ?? 'The menu was sent and is not showing yet.', reread: true, recheckSession: false, dropped: [] };
+	return { error: body?.error || 'The menu could not be changed. Try again in a moment.', reread: false, recheckSession: false, dropped: [] };
 }

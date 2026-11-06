@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { MenuOffers, SetFilter, SetOffer } from './apiTypes';
-import { accepts, checkMenu, draftsOf, GIB, hourRange, isMenuFact, isOffersFact, type MenuEdit, newFilter, newOffer, outcomeOfSave, parseFilter, parseOffer, perSecondOf, problems, reconcile, scrollFor, setAtText, showRange, unsoldRows, versionAtLeast, withDeviceName, withoutDeviceName } from './menuView';
+import { accepts, checkMenu, draftsOf, droppedOf, droppedText, GIB, hourRange, isMenuFact, isOffersFact, type MenuEdit, newFilter, newOffer, outcomeOfSave, parseFilter, parseOffer, perSecondOf, problems, reconcile, scrollFor, setAtText, showRange, unsoldRows, versionAtLeast, withDeviceName, withoutDeviceName } from './menuView';
 
 const offer = (id: string, perSecond: number, over: Partial<SetOffer> = {}): SetOffer => ({
 	Id: id,
@@ -173,10 +173,18 @@ describe('the menu as edited', () => {
 	it('says who set the lists without naming them, and what a save came to', () => {
 		expect(setAtText(null, (s) => s)).toBe("As the platform's menu file holds them: no administrator has set them.");
 		expect(setAtText('2026-11-05T10:00:00Z', () => '05 Nov, 10:00')).toBe('Set by an administrator, 05 Nov, 10:00.');
-		expect(outcomeOfSave(201, null)).toEqual({ error: '', reread: true, recheckSession: false });
-		expect(outcomeOfSave(400, { error: "Offers: the menu would not hold: filter 'x' accepts no offer." })).toEqual({ error: "Offers: the menu would not hold: filter 'x' accepts no offer.", reread: false, recheckSession: false });
+		expect(outcomeOfSave(201, null)).toEqual({ error: '', reread: true, recheckSession: false, dropped: [] });
+		expect(outcomeOfSave(201, { dropped: [{ offer: 'rtx-5090', filter: 'cuda-32gb' }] }).dropped).toEqual([{ offer: 'rtx-5090', filter: 'cuda-32gb' }]);
+		expect(outcomeOfSave(400, { error: "Offers: the menu would not hold: filter 'x' accepts no offer." })).toEqual({ error: "Offers: the menu would not hold: filter 'x' accepts no offer.", reread: false, recheckSession: false, dropped: [] });
 		expect(outcomeOfSave(503, { error: 'Not showing yet.', unconfirmed: true })).toMatchObject({ reread: true });
 		expect(outcomeOfSave(401, null)).toMatchObject({ recheckSession: true });
+	});
+
+	it('names each offer a save took out of a filter, and nothing when none left one', () => {
+		expect(droppedOf([{ offer: 'rtx-5090', filter: 'cuda-32gb' }, { offer: 1, filter: 'x' }, null, 'x'])).toEqual([{ offer: 'rtx-5090', filter: 'cuda-32gb' }]);
+		expect(droppedOf(undefined)).toEqual([]);
+		expect(droppedText([])).toBe('');
+		expect(droppedText([{ offer: 'rtx-5090', filter: 'cuda-32gb' }])).toContain('rtx-5090 from cuda-32gb');
 	});
 
 	it('re-reads on the setting of the offers or the filters, and a node on the offers alone', () => {
