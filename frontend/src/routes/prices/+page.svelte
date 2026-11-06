@@ -11,7 +11,7 @@
 	import Tabs from '#lib/components/Tabs.svelte';
 	import { BRAND } from '#lib/config.js';
 	import { OwnResource } from '#lib/loader.svelte.js';
-	import { PRICES_HREF } from '#lib/navItems.js';
+	import { MENU_HREF, PRICES_HREF } from '#lib/navItems.js';
 	import { type AwaitedAmount, consequence, multiplierFor, multiplierOf, NO_OVERRIDE, ofTier, pricePerHour, settleAmounts, showAmount, showPrice, type Tier } from '#lib/pricesView.js';
 	import { outcomeOfSet } from '#lib/settingsView.js';
 	import { connectLive } from '#lib/state/live.svelte.js';
@@ -148,6 +148,7 @@
 					subtitle="A price is its base plus its return times the multiplier. The base is the rent, or the platform's fee on a consumer machine, and is paid at every multiplier: 0 charges nothing on top and is never a free job. A change holds for orders placed from then on; an order placed already keeps its receipt."
 				>
 					{#if res.data.refused && (tab === 'account' || res.data.amounts.length === 0)}<p class="refused" role="alert">{res.data.refused}</p>{/if}
+					<p class="scope">These price an order by size. An order of a GPU model or a filter pays its offer's price, which the <a href={MENU_HREF}>Menu</a> page changes.</p>
 					<Tabs tabs={TABS} bind:active={tab} label="Prices" />
 
 					<div id="panel-datacenter" class="tab-pane" role="tabpanel" aria-labelledby="tab-datacenter" hidden={tab !== 'datacenter'}>
@@ -273,6 +274,12 @@
 	.meta {
 		margin: 0;
 		font-size: 0.8rem;
+		color: var(--color-text-med);
+	}
+
+	.scope {
+		margin: 0 0 8px;
+		font-size: 0.875rem;
 		color: var(--color-text-med);
 	}
 

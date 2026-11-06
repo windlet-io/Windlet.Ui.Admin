@@ -88,7 +88,7 @@ export interface SettingCategory {
 }
 
 export function reachesOnlySizes(label: string): boolean {
-	return label === 'Sizes' || label === 'Prices';
+	return label === 'Sizes';
 }
 
 export function categoriesOf(settings: PlatformSetting[]): SettingCategory[] {

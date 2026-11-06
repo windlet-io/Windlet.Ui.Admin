@@ -37,9 +37,9 @@ const topUp: PlatformSetting & { kind: 'number' } = { ...quota, category: 'Fundi
 const lifetime: PlatformSetting & { kind: 'number' } = { ...quota, name: 'storage.url_seconds', unit: 'seconds', value: 900, default: 900, minimum: 60, maximum: 86400 };
 
 describe('the categories of the settings', () => {
-	it('says the sizes and their prices reach only an order by size, and no other category', () => {
+	it('says the sizes reach only an order by size, and no other category', () => {
 		expect(reachesOnlySizes('Sizes')).toBe(true);
-		expect(reachesOnlySizes('Prices')).toBe(true);
+		expect(reachesOnlySizes('Prices')).toBe(false);
 		expect(reachesOnlySizes('Storage')).toBe(false);
 	});
 

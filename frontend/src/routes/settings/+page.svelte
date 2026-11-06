@@ -226,7 +226,7 @@
 					{#each categories as category (category.id)}
 						<div id={`panel-${category.id}`} class="tab-pane" class:one={category.settings.length === 1} role="tabpanel" aria-labelledby={`tab-${category.id}`} hidden={tab !== category.id}>
 							{#if reachesOnlySizes(category.label)}
-								<p class="scope">These reach only an order by size. An order of a GPU model or a filter gets the disk and pays the price of its offer, which the <a href={MENU_HREF}>Menu</a> page changes.</p>
+								<p class="scope">These reach only an order by size. An order of a GPU model or a filter gets the disk of its offer or filter, which the <a href={MENU_HREF}>Menu</a> page changes.</p>
 							{/if}
 							{#each category.settings as setting (setting.name)}
 								{@render settingCard(setting, null)}
