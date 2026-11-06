@@ -5,7 +5,7 @@ export const GIB = 1024 ** 3;
 const PER_MILLION = 1_000_000;
 export const SETTING_TEXT_MAX = 4096;
 
-export const SET_WARNING = 'The value holds for every account from the moment it is set.';
+export const SET_WARNING = 'The value holds from the moment it is set for every account but one that holds its own.';
 
 export type SettingValue = number | string;
 
