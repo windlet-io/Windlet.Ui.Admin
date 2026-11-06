@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { PlatformSetting } from './apiTypes';
-import { answered, awaitedFrom, boundsOf, categoriesOf, edited, GIB, inputOf, NO_EDITS, outcomeOfSet, parseInput, pendingValue, provenance, settle, showValue, unitOf } from './settingsView';
+import { accountProvenance, answered, awaitedFrom, boundsOf, categoriesOf, edited, GIB, inputOf, NO_EDITS, outcomeOfSet, parseInput, pendingValue, provenance, settle, showValue, unitOf } from './settingsView';
 
 const quota: PlatformSetting & { kind: 'number' } = {
 	kind: 'number',
@@ -182,6 +182,13 @@ describe('a platform setting on the page', () => {
 		expect(provenance(quota, at)).toBe('The default: no administrator has set it.');
 		expect(provenance({ ...quota, is_default: false, set_at: '2026-10-28T10:00:00Z', set_by_you: true }, at)).toBe('Set by you, 28 Oct, 10:00.');
 		expect(provenance({ ...quota, is_default: false, set_at: '2026-10-28T10:00:00Z' }, at)).toBe('Set by another administrator, 28 Oct, 10:00.');
+	});
+
+	it("says whether an account holds the platform's value or its own, and who gave it (spec#148)", () => {
+		const at = () => '28 Oct, 10:00';
+		expect(accountProvenance({ ...quota, is_default: true, set_at: null }, at)).toBe("The platform's value: no administrator gave this account its own.");
+		expect(accountProvenance({ ...quota, is_default: false, set_at: '2026-10-28T10:00:00Z', set_by_you: true }, at)).toBe('Its own, given by you, 28 Oct, 10:00.');
+		expect(accountProvenance({ ...quota, is_default: false, set_at: '2026-10-28T10:00:00Z' }, at)).toBe('Its own, given by another administrator, 28 Oct, 10:00.');
 	});
 
 	it("rereads after a set the API took, or one it sent and could not confirm, and shows a refusal's words", () => {

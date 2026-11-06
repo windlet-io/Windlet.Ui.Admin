@@ -6,6 +6,10 @@ const PER_MILLION = 1_000_000;
 export const SETTING_TEXT_MAX = 4096;
 
 export const SET_WARNING = 'The value holds from the moment it is set for every account but one that holds its own.';
+/** What set-account-setting takes to give an account the platform's value again (spec#148). */
+export const PLATFORMS = 'default';
+export const ACCOUNT_SET_WARNING = "This account keeps its own value whatever the platform's becomes, until it is given the platform's again.";
+export const ACCOUNT_END_WARNING = "From now this account holds the platform's value, and moves with it.";
 
 export type SettingValue = number | string;
 
@@ -122,6 +126,12 @@ export function settle(edits: Edits, settings: PlatformSetting[]): Edits {
 		.map((s) => s.name);
 	if (done.length === 0) return edits;
 	return { drafts: without(edits.drafts, done), errors: without(edits.errors, done), awaited: without(edits.awaited, done) };
+}
+
+/** An account's own value, whose default is the platform's: who gave it, or that it holds the platform's. */
+export function accountProvenance(setting: PlatformSetting, formatAt: (iso: string | null) => string): string {
+	if (setting.is_default || !setting.set_at) return "The platform's value: no administrator gave this account its own.";
+	return `Its own, given by ${setting.set_by_you ? 'you' : 'another administrator'}, ${formatAt(setting.set_at)}.`;
 }
 
 export function provenance(setting: PlatformSetting, formatAt: (iso: string | null) => string): string {

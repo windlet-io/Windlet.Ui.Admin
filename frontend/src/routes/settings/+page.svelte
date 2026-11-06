@@ -12,68 +12,129 @@
 	import { formatTime } from '#lib/format.js';
 	import { OwnResource } from '#lib/loader.svelte.js';
 	import { SETTINGS_HREF } from '#lib/navItems.js';
-	import { answered, awaitedFrom, boundsOf, categoriesOf, edited, type Edits, inputOf, NO_EDITS, outcomeOfSet, parseInput, pendingValue, provenance, SET_WARNING, type SettingValue, settle, showValue, unitOf } from '#lib/settingsView.js';
+	import {
+		ACCOUNT_END_WARNING,
+		ACCOUNT_SET_WARNING,
+		accountProvenance,
+		answered,
+		awaitedFrom,
+		boundsOf,
+		categoriesOf,
+		edited,
+		type Edits,
+		inputOf,
+		NO_EDITS,
+		outcomeOfSet,
+		parseInput,
+		pendingValue,
+		PLATFORMS,
+		provenance,
+		SET_WARNING,
+		type SettingValue,
+		settle,
+		showValue,
+		unitOf
+	} from '#lib/settingsView.js';
 	import { connectLive } from '#lib/state/live.svelte.js';
 	import { ensureUserLoaded, onSessionReturn, recheckSession, session } from '#lib/state/session.svelte.js';
 
 	const res = new OwnResource<PlatformSettings>();
-	res.rereadOnFacts((fact) => fact.type === 'PlatformSettingSet');
+	res.rereadOnFacts((fact) => fact.type === 'PlatformSettingSet' || fact.type === 'AccountSettingSet');
 	onSessionReturn(connectLive);
 
+	const ACCOUNT_TAB = 'account';
 	const categories = $derived(categoriesOf(res.data?.settings ?? []));
+	const tabs = $derived([...categories.map(({ id, label }) => ({ id, label })), { id: ACCOUNT_TAB, label: 'One account' }]);
 	let chosen = $state('');
 	const tab = $derived(chosen || categories[0]?.id || '');
+	// The platform's settings and the one account's own values are edited apart: each keyed by the setting's name.
 	let edits = $state<Edits>(NO_EDITS);
+	let accountEdits = $state<Edits>(NO_EDITS);
+	let accountInput = $state('');
 	let saving = $state('');
-	let asking = $state<{ setting: PlatformSetting; value: SettingValue } | null>(null);
+	let asking = $state<{ setting: PlatformSetting; value: SettingValue; account: string | null } | null>(null);
+	const shownAccount = $derived(res.data?.account ?? null);
 
 	$effect(() => {
 		const next = settle(edits, res.data?.settings ?? []);
 		if (next !== edits) edits = next;
 	});
 
-	function draftOf(setting: PlatformSetting): string {
-		return edits.drafts[setting.name] ?? inputOf(setting);
+	$effect(() => {
+		const next = settle(accountEdits, shownAccount?.settings ?? []);
+		if (next !== accountEdits) accountEdits = next;
+	});
+
+	function editsOf(account: string | null): Edits {
+		return account ? accountEdits : edits;
 	}
 
-	function parsedOf(setting: PlatformSetting) {
-		return parseInput(setting, draftOf(setting));
+	function setEdits(account: string | null, next: Edits) {
+		if (account) accountEdits = next;
+		else edits = next;
 	}
 
-	function ask(setting: PlatformSetting, value: SettingValue | null) {
+	function draftOf(setting: PlatformSetting, account: string | null): string {
+		return editsOf(account).drafts[setting.name] ?? inputOf(setting);
+	}
+
+	function parsedOf(setting: PlatformSetting, account: string | null) {
+		return parseInput(setting, draftOf(setting, account));
+	}
+
+	function ask(setting: PlatformSetting, value: SettingValue | null, account: string | null) {
 		if (value === null || value === setting.value) return;
-		asking = { setting, value };
+		asking = { setting, value, account };
 	}
 
-	function edit(setting: PlatformSetting, text: string) {
-		edits = edited(edits, setting.name, text);
+	function edit(setting: PlatformSetting, text: string, account: string | null) {
+		setEdits(account, edited(editsOf(account), setting.name, text));
+	}
+
+	function showAccount() {
+		const id = accountInput.trim();
+		accountEdits = NO_EDITS;
+		void res.load(id ? `${SETTINGS_HREF}?account=${encodeURIComponent(id)}` : SETTINGS_HREF);
+	}
+
+	function titleOf(wanted: { setting: PlatformSetting; value: SettingValue; account: string | null }): string {
+		const label = wanted.setting.label.toLowerCase();
+		if (!wanted.account) return `Set ${label} to ${showValue(wanted.setting, wanted.value)}?`;
+		return wanted.value === PLATFORMS ? `Give ${wanted.account} the platform's ${label} again?` : `Set ${label} to ${showValue(wanted.setting, wanted.value)} for ${wanted.account}?`;
+	}
+
+	function warningOf(wanted: { value: SettingValue; account: string | null }): string {
+		if (!wanted.account) return SET_WARNING;
+		return wanted.value === PLATFORMS ? ACCOUNT_END_WARNING : ACCOUNT_SET_WARNING;
 	}
 
 	async function send() {
 		const wanted = asking;
 		asking = null;
 		if (!wanted || saving) return;
-		const { setting, value } = wanted;
-		saving = setting.name;
-		const sentFrom = awaitedFrom(res.data?.settings.find((s) => s.name === setting.name) ?? setting);
+		const { setting, value, account } = wanted;
+		saving = account ? `${account}/${setting.name}` : setting.name;
+		const held = account ? shownAccount?.settings : res.data?.settings;
+		const sentFrom = awaitedFrom(held?.find((s) => s.name === setting.name) ?? setting);
 		try {
 			const answer = await fetch(SETTINGS_HREF, {
 				method: 'POST',
 				credentials: 'include',
 				headers: { Accept: 'application/json', 'Content-Type': 'application/json' },
-				body: JSON.stringify({ name: setting.name, value: String(value) })
+				body: JSON.stringify({ name: setting.name, value: String(value), account: account ?? undefined })
 			});
 			const body = answer.ok ? null : ((await answer.json().catch(() => null)) as { error?: string; unconfirmed?: boolean } | null);
 			const outcome = outcomeOfSet(answer.status, body);
 			if (outcome.recheckSession) void recheckSession();
-			if (outcome.error) edits = answered(edits, setting.name, outcome, sentFrom);
+			if (outcome.error) setEdits(account, answered(editsOf(account), setting.name, outcome, sentFrom));
 			if (outcome.reread) await res.refresh();
 			if (!outcome.error) {
-				edits = answered(edits, setting.name, outcome, sentFrom);
-				toast.success(`${setting.label}: ${showValue(setting, value)}`);
+				setEdits(account, answered(editsOf(account), setting.name, outcome, sentFrom));
+				const shown = value === PLATFORMS ? "the platform's" : showValue(setting, value);
+				toast.success(account ? `${account}: ${setting.label}, ${shown}` : `${setting.label}: ${shown}`);
 			}
 		} catch {
-			edits = answered(edits, setting.name, { error: 'The setting could not be changed. Try again in a moment.', reread: false }, sentFrom);
+			setEdits(account, answered(editsOf(account), setting.name, { error: 'The setting could not be changed. Try again in a moment.', reread: false }, sentFrom));
 		} finally {
 			saving = '';
 		}
@@ -92,33 +153,35 @@
 	<title>Settings · {BRAND}</title>
 </svelte:head>
 
-{#snippet settingCard(setting: PlatformSetting)}
-	{@const parsed = parsedOf(setting)}
-	{@const pending = pendingValue(setting, edits.drafts[setting.name])}
-	{@const busy = saving === setting.name}
+{#snippet settingCard(setting: PlatformSetting, account: string | null)}
+	{@const held = editsOf(account)}
+	{@const parsed = parsedOf(setting, account)}
+	{@const pending = pendingValue(setting, held.drafts[setting.name])}
+	{@const busy = saving === (account ? `${account}/${setting.name}` : setting.name)}
+	{@const about = `${account ? 'own-' : ''}${setting.name}-about`}
 	<ContentCard title={setting.label} subtitle={setting.description}>
 		<form
 			class="row"
 			onsubmit={(e) => {
 				e.preventDefault();
-				ask(setting, pending);
+				ask(setting, pending, account);
 			}}
 		>
 			<label class="field" class:wide={setting.kind === 'text' && setting.list}>
 				<span class="field-label">Value</span>
 				<span class="input-wrap">
 					{#if setting.kind === 'text' && setting.list}
-						<textarea rows="5" autocomplete="off" spellcheck="false" value={draftOf(setting)} aria-invalid={parsed.error ? 'true' : undefined} aria-describedby={`${setting.name}-about`} disabled={busy} oninput={(e) => edit(setting, e.currentTarget.value)}></textarea>
+						<textarea rows="5" autocomplete="off" spellcheck="false" value={draftOf(setting, account)} aria-invalid={parsed.error ? 'true' : undefined} aria-describedby={about} disabled={busy} oninput={(e) => edit(setting, e.currentTarget.value, account)}></textarea>
 					{:else}
 						<input
 							type="text"
 							inputmode={setting.kind === 'text' ? 'text' : 'decimal'}
 							autocomplete="off"
-							value={draftOf(setting)}
+							value={draftOf(setting, account)}
 							aria-invalid={parsed.error ? 'true' : undefined}
-							aria-describedby={`${setting.name}-about`}
+							aria-describedby={about}
 							disabled={busy}
-							oninput={(e) => edit(setting, e.currentTarget.value)}
+							oninput={(e) => edit(setting, e.currentTarget.value, account)}
 						/>
 					{/if}
 					{#if unitOf(setting)}<span class="unit">{unitOf(setting)}</span>{/if}
@@ -126,16 +189,18 @@
 			</label>
 			<div class="actions">
 				<button class="btn-primary" type="submit" disabled={pending === null || busy}>{busy ? 'Saving…' : 'Set'}</button>
-				{#if !setting.is_default && setting.value !== setting.default}
-					<button class="btn-secondary" type="button" disabled={busy} onclick={() => ask(setting, setting.default)}>Use default</button>
+				{#if account && !setting.is_default}
+					<button class="btn-secondary" type="button" disabled={busy} onclick={() => ask(setting, PLATFORMS, account)}>Use the platform's</button>
+				{:else if !account && !setting.is_default && setting.value !== setting.default}
+					<button class="btn-secondary" type="button" disabled={busy} onclick={() => ask(setting, setting.default, null)}>Use default</button>
 				{/if}
 			</div>
-			<p class="meta" id={`${setting.name}-about`}>
-				{#if setting.kind === 'number'}Default {showValue(setting, setting.default)}, {boundsOf(setting)}.{:else if !setting.list}Default {setting.default}.{/if}
-				{provenance(setting, formatTime)}
+			<p class="meta" id={about}>
+				{#if account && setting.kind === 'number'}The platform's {showValue(setting, setting.default)}, {boundsOf(setting)}.{:else if setting.kind === 'number'}Default {showValue(setting, setting.default)}, {boundsOf(setting)}.{:else if !setting.list}Default {setting.default}.{/if}
+				{account ? accountProvenance(setting, formatTime) : provenance(setting, formatTime)}
 			</p>
-			{#if parsed.error && draftOf(setting) !== inputOf(setting)}<p class="error" role="alert">{parsed.error}</p>{/if}
-			{#if edits.errors[setting.name]}<p class="error" role="alert">{edits.errors[setting.name]}</p>{/if}
+			{#if parsed.error && draftOf(setting, account) !== inputOf(setting)}<p class="error" role="alert">{parsed.error}</p>{/if}
+			{#if held.errors[setting.name]}<p class="error" role="alert">{held.errors[setting.name]}</p>{/if}
 		</form>
 	</ContentCard>
 {/snippet}
@@ -148,14 +213,40 @@
 		{#if res.data}
 			<div class="page">
 				<ContentCard title="Platform settings" subtitle="What the platform allows every account. A change holds from the moment it is set, with no deploy.">
-					<Tabs tabs={categories.map(({ id, label }) => ({ id, label }))} bind:active={() => tab, (id) => (chosen = id)} label="Settings" />
+					<Tabs {tabs} bind:active={() => tab, (id) => (chosen = id)} label="Settings" />
 					{#each categories as category (category.id)}
 						<div id={`panel-${category.id}`} class="tab-pane" class:one={category.settings.length === 1} role="tabpanel" aria-labelledby={`tab-${category.id}`} hidden={tab !== category.id}>
 							{#each category.settings as setting (setting.name)}
-								{@render settingCard(setting)}
+								{@render settingCard(setting, null)}
 							{/each}
 						</div>
 					{/each}
+					<div id={`panel-${ACCOUNT_TAB}`} class="tab-pane one" role="tabpanel" aria-labelledby={`tab-${ACCOUNT_TAB}`} hidden={tab !== ACCOUNT_TAB}>
+						<ContentCard title="A value of its own for one account" subtitle="Give one account its own value of a setting, such as a larger registry quota for a client whose images need more. Every other account keeps the platform's.">
+							<form
+								class="row"
+								onsubmit={(e) => {
+									e.preventDefault();
+									showAccount();
+								}}
+							>
+								<label class="field">
+									<span class="field-label">Account</span>
+									<span class="input-wrap"><input type="text" autocomplete="off" spellcheck="false" bind:value={accountInput} /></span>
+								</label>
+								<div class="actions"><button class="btn-secondary" type="submit">Show</button></div>
+							</form>
+							{#if res.data.refused}<p class="error refused" role="alert">{res.data.refused}</p>{/if}
+						</ContentCard>
+						{#if shownAccount}
+							{#key shownAccount.id}
+								<h3 class="account mono">{shownAccount.id}</h3>
+								{#each shownAccount.settings as setting (setting.name)}
+									{@render settingCard(setting, shownAccount.id)}
+								{/each}
+							{/key}
+						{/if}
+					</div>
 				</ContentCard>
 			</div>
 		{/if}
@@ -167,13 +258,13 @@
 
 <ConfirmModal
 	show={asking !== null}
-	title={asking ? `Set ${asking.setting.label.toLowerCase()} to ${showValue(asking.setting, asking.value)}?` : ''}
+	title={asking ? titleOf(asking) : ''}
 	confirmLabel="Set it"
 	cancelLabel="Cancel"
 	onconfirm={send}
 	oncancel={() => (asking = null)}
 >
-	{SET_WARNING}
+	{asking ? warningOf(asking) : SET_WARNING}
 </ConfirmModal>
 
 <style>
@@ -306,6 +397,21 @@
 		margin: 0;
 		font-size: 0.85rem;
 		color: var(--color-danger);
+	}
+
+	.refused {
+		margin-top: 8px;
+	}
+
+	.account {
+		margin: 4px 0 0;
+		font-size: 0.95rem;
+		color: var(--color-text-hi);
+		overflow-wrap: anywhere;
+	}
+
+	.mono {
+		font-family: var(--font-mono);
 	}
 
 	@media (min-width: 641px) {

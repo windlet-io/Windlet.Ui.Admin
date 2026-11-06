@@ -70,8 +70,8 @@ describe('the settings page', () => {
 	});
 });
 
-function eventFor(fetchFn: typeof fetch, init?: { method: string; body?: unknown }, isAuthenticated = true): RequestEvent {
-	const url = new URL('https://admin.windlet.example/settings');
+function eventFor(fetchFn: typeof fetch, init?: { method: string; body?: unknown }, isAuthenticated = true, path = '/settings'): RequestEvent {
+	const url = new URL(`https://admin.windlet.example${path}`);
 	const request = init ? new Request(url, { method: init.method, body: init.body === undefined ? undefined : JSON.stringify(init.body) }) : new Request(url);
 	return {
 		locals: { isAuthenticated, subject: 'mock-admin', userEmail: '' },
@@ -132,6 +132,67 @@ describe('reading the settings', () => {
 		expect(new Headers(init.headers).get('Authorization')).toBe('Bearer jwt-1');
 	});
 
+	const OWN = {
+		name: 'registry.quota_bytes',
+		label: 'Registry quota per account',
+		description: 'What each account may keep in the registry.',
+		unit: 'bytes',
+		global: 50 * GIB,
+		override: 200 * GIB,
+		value: 200 * GIB,
+		minimum: GIB,
+		maximum: 10240 * GIB,
+		set_by: '00000000-0000-4000-8000-000000000002',
+		set_by_self: true,
+		set_at: '2026-11-06T01:00:00Z'
+	};
+
+	it("reads one account's own values with get-account-settings, the platform's as their default, never who set them (spec#148)", async () => {
+		env.WINDLET_API_URL = API;
+		const fetchFn = servingApi(API, {
+			[SETTINGS]: () => answer(200, { settings: [QUOTA] }),
+			[`${DOOR}/queries/get-menu`]: () => answer(200, { currency: 'EUR' }),
+			[`${DOOR}/queries/get-account-settings?account=acct-1`]: () => answer(200, { account: 'acct-1', settings: [OWN, { ...OWN, name: 'storage.quota_bytes', override: null, value: 50 * GIB, set_by: null, set_by_self: false, set_at: null }] })
+		});
+		const res = await readSettings(eventFor(asFetch(fetchFn), undefined, true, '/settings?account=acct-1'));
+		expect(res.status).toBe(200);
+		const text = await res.text();
+		const body = JSON.parse(text) as { account: { id: string; settings: Record<string, unknown>[] }; refused: string | null };
+		expect(body.refused).toBeNull();
+		expect(body.account.id).toBe('acct-1');
+		expect(body.account.settings[0]).toEqual({
+			kind: 'number',
+			name: 'registry.quota_bytes',
+			category: 'Storage',
+			label: 'Registry quota per account',
+			description: 'What each account may keep in the registry.',
+			unit: 'bytes',
+			currency: 'EUR',
+			value: 200 * GIB,
+			default: 50 * GIB,
+			minimum: GIB,
+			maximum: 10240 * GIB,
+			is_default: false,
+			set_by_you: true,
+			set_at: '2026-11-06T01:00:00Z'
+		});
+		expect(body.account.settings[1]).toMatchObject({ is_default: true, set_by_you: false, set_at: null, value: 50 * GIB, category: 'General' });
+		expect(text).not.toContain(OWN.set_by);
+	});
+
+	it("passes on the API's refusal of an account in its own words, and refuses one that is no id before reaching it", async () => {
+		env.WINDLET_API_URL = API;
+		const fetchFn = servingApi(API, {
+			[SETTINGS]: () => answer(200, { settings: [QUOTA] }),
+			[`${DOOR}/queries/get-menu`]: () => answer(200, { currency: 'EUR' }),
+			[`${DOOR}/queries/get-account-settings?account=fleet-001`]: () => answer(400, { error: { code: 'INVALID_PARAMETER', message: "account: the fleet's account rents nothing." } })
+		});
+		const body = (await (await readSettings(eventFor(asFetch(fetchFn), undefined, true, '/settings?account=fleet-001'))).json()) as { settings: unknown[]; account: unknown; refused: string };
+		expect(body).toMatchObject({ account: null, refused: "account: the fleet's account rents nothing." });
+		expect(body.settings).toHaveLength(1);
+		expect((await readSettings(eventFor(asFetch(servingApi(API)), undefined, true, '/settings?account=two%20words'))).status).toBe(400);
+	});
+
 	it('refuses an anonymous visitor before reaching the API', async () => {
 		env.WINDLET_API_URL = API;
 		const fetchFn = servingApi(API);
@@ -162,6 +223,37 @@ describe('setting a value', () => {
 		}
 		expect((await setSetting(post(asFetch(fetchFn), { name: 'registry.quota_bytes', value: '1' }, false))).status).toBe(401);
 		expect(fetchFn).not.toHaveBeenCalled();
+	});
+
+	it("sends set-account-setting for one account, its own whole number or the platform's again (spec#148)", async () => {
+		env.WINDLET_API_URL = API;
+		const fetchFn = servingApi(API, { [COMMANDS]: () => answer(201, { id: 'e-1', correlationId: 'acct-1' }) });
+		expect((await setSetting(post(asFetch(fetchFn), { name: 'registry.quota_bytes', value: String(200 * GIB), account: 'acct-1' }))).status).toBe(201);
+		expect((await setSetting(post(asFetch(fetchFn), { name: 'registry.quota_bytes', value: 'default', account: 'acct-1' }))).status).toBe(201);
+		const sent = fetchFn.mock.calls.filter(([url]) => url === COMMANDS).map(([, init]) => JSON.parse((init as RequestInit).body as string) as { type: string; dataschema: string; data: unknown });
+		expect(sent.map((s) => [s.type, s.dataschema])).toEqual([
+			['SetAccountSetting', 'set-account-setting/1.0'],
+			['SetAccountSetting', 'set-account-setting/1.0']
+		]);
+		expect(sent.map((s) => s.data)).toEqual([
+			{ TenantId: 'acct-1', Name: 'registry.quota_bytes', Value: String(200 * GIB) },
+			{ TenantId: 'acct-1', Name: 'registry.quota_bytes', Value: 'default' }
+		]);
+	});
+
+	it("refuses an account's value that is no whole number, or an account that is no id, before reaching the API", async () => {
+		env.WINDLET_API_URL = API;
+		const fetchFn = servingApi(API);
+		for (const body of [
+			{ name: 'registry.quota_bytes', value: '1.5', account: 'acct-1' },
+			{ name: 'registry.quota_bytes', value: 'gpt-next', account: 'acct-1' },
+			{ name: 'registry.quota_bytes', value: '5', account: 'two words' },
+			{ name: 'registry.quota_bytes', value: '5', account: 7 }
+		])
+			expect((await setSetting(post(asFetch(fetchFn), body))).status).toBe(400);
+		expect(fetchFn).not.toHaveBeenCalled();
+		env.MOCK_MODE = 'true';
+		expect((await setSetting(post(asFetch(fetchFn), { name: 'registry.quota_bytes', value: '5', account: 'acct-1' }))).status).toBe(400);
 	});
 
 	it('sends a text value as it is, for the API to judge', async () => {
