@@ -137,7 +137,7 @@
 			if (outcome.reread) await res.refresh();
 			if (!outcome.error) {
 				setEdits(account, answered(editsOf(account), setting.name, outcome, sentFrom));
-				const shown = value === PLATFORMS ? "the platform's" : showValue(setting, value);
+				const shown = account && value === PLATFORMS ? "the platform's" : showValue(setting, value);
 				toast.success(account ? `${account}: ${setting.label}, ${shown}` : `${setting.label}: ${shown}`);
 			}
 		} catch {
@@ -165,7 +165,7 @@
 	{@const parsed = parsedOf(setting, account)}
 	{@const pending = pendingValue(setting, held.drafts[setting.name], account !== null)}
 	{@const sending = saving === (account ? `${account}/${setting.name}` : setting.name)}
-	{@const busy = sending || (account !== null && res.loading)}
+	{@const busy = saving !== '' || (account !== null && res.loading)}
 	{@const about = `${account ? 'own-' : ''}${setting.name}-about`}
 	<ContentCard title={setting.label} subtitle={setting.description}>
 		<form
