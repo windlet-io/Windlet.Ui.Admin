@@ -18,6 +18,7 @@
 		askedTitle,
 		askedWarning,
 		answered,
+		freeTabId,
 		awaitedFrom,
 		boundsOf,
 		categoriesOf,
@@ -43,8 +44,8 @@
 	res.rereadOnFacts((fact) => fact.type === 'PlatformSettingSet' || fact.type === 'AccountSettingSet');
 	onSessionReturn(connectLive);
 
-	const ACCOUNT_TAB = 'account';
 	const categories = $derived(categoriesOf(res.data?.settings ?? []));
+	const ACCOUNT_TAB = $derived(freeTabId('one-account', categories.map((c) => c.id)));
 	const tabs = $derived([...categories.map(({ id, label }) => ({ id, label })), { id: ACCOUNT_TAB, label: 'One account' }]);
 	let chosen = $state('');
 	const tab = $derived(chosen || categories[0]?.id || '');
@@ -54,6 +55,16 @@
 	let saving = $state('');
 	let asking = $state<Asked | null>(null);
 	const shownAccount = $derived(res.data?.account ?? null);
+	let readPath = $state(SETTINGS_HREF);
+	let editsFor = $state<string | null>(null);
+
+	$effect(() => {
+		const id = shownAccount?.id ?? null;
+		if (id !== editsFor) {
+			editsFor = id;
+			accountEdits = NO_EDITS;
+		}
+	});
 
 	$effect(() => {
 		const next = settle(edits, res.data?.settings ?? []);
@@ -92,10 +103,10 @@
 	}
 
 	function showAccount() {
-		if (saving) return;
+		if (saving || res.loading) return;
 		const id = accountInput.trim();
-		accountEdits = NO_EDITS;
-		void res.load(id ? `${SETTINGS_HREF}?account=${encodeURIComponent(id)}` : SETTINGS_HREF);
+		readPath = id ? `${SETTINGS_HREF}?account=${encodeURIComponent(id)}` : SETTINGS_HREF;
+		void res.load(readPath);
 	}
 
 	async function send() {
@@ -198,7 +209,7 @@
 <div class="app">
 	<Header title="Settings" subtitle={BRAND} titleAs="h1" />
 	<main class="content">
-		<LoadState loading={res.loading} anonymous={res.anonymous} error={res.error} onretry={() => res.load(SETTINGS_HREF)} signInBody="The platform's settings are for its admins." />
+		<LoadState loading={res.loading} anonymous={res.anonymous} error={res.error} onretry={() => res.load(readPath)} signInBody="The platform's settings are for its admins." />
 
 		{#if res.data}
 			<div class="page">
@@ -222,9 +233,9 @@
 							>
 								<label class="field">
 									<span class="field-label">Account</span>
-									<span class="input-wrap"><input type="text" autocomplete="off" spellcheck="false" disabled={saving !== ''} bind:value={accountInput} /></span>
+									<span class="input-wrap"><input type="text" autocomplete="off" spellcheck="false" disabled={saving !== '' || res.loading} bind:value={accountInput} /></span>
 								</label>
-								<div class="actions"><button class="btn-secondary" type="submit" disabled={saving !== ''}>Show</button></div>
+								<div class="actions"><button class="btn-secondary" type="submit" disabled={saving !== '' || res.loading}>Show</button></div>
 							</form>
 							{#if res.data.refused}<p class="error refused" role="alert">{res.data.refused}</p>{/if}
 						</ContentCard>

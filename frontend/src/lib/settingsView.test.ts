@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { PlatformSetting } from './apiTypes';
-import { accountProvenance, ACCOUNT_END_WARNING, ACCOUNT_SET_WARNING, askedTitle, askedWarning, answered, awaitedFrom, boundsOf, categoriesOf, edited, GIB, inputOf, NO_EDITS, outcomeOfSet, parseInput, pendingValue, PLATFORMS, provenance, SET_WARNING, settle, showValue, unitOf } from './settingsView';
+import { accountProvenance, ACCOUNT_END_WARNING, ACCOUNT_SET_WARNING, askedTitle, askedWarning, answered, freeTabId, awaitedFrom, boundsOf, categoriesOf, edited, GIB, inputOf, NO_EDITS, outcomeOfSet, parseInput, pendingValue, PLATFORMS, provenance, SET_WARNING, settle, showValue, unitOf } from './settingsView';
 
 const quota: PlatformSetting & { kind: 'number' } = {
 	kind: 'number',
@@ -182,6 +182,11 @@ describe('a platform setting on the page', () => {
 		expect(provenance(quota, at)).toBe('The default: no administrator has set it.');
 		expect(provenance({ ...quota, is_default: false, set_at: '2026-10-28T10:00:00Z', set_by_you: true }, at)).toBe('Set by you, 28 Oct, 10:00.');
 		expect(provenance({ ...quota, is_default: false, set_at: '2026-10-28T10:00:00Z' }, at)).toBe('Set by another administrator, 28 Oct, 10:00.');
+	});
+
+	it("gives the One account tab an id no category's tab holds", () => {
+		expect(freeTabId('one-account', ['storage', 'jobs'])).toBe('one-account');
+		expect(freeTabId('one-account', ['one-account', 'one-account-2'])).toBe('one-account-3');
 	});
 
 	it("lets an account holding the platform's value be given that same value as its own, and nothing else unchanged", () => {

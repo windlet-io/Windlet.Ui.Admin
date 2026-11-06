@@ -100,6 +100,12 @@ export function categoriesOf(settings: PlatformSetting[]): SettingCategory[] {
 	});
 }
 
+export function freeTabId(wanted: string, taken: string[]): string {
+	let id = wanted;
+	for (let next = 2; taken.includes(id); next++) id = `${wanted}-${next}`;
+	return id;
+}
+
 export interface Awaited {
 	value: SettingValue;
 	setAt: string | null;
