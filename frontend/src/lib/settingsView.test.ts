@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { PlatformSetting } from './apiTypes';
-import { accountProvenance, answered, awaitedFrom, boundsOf, categoriesOf, edited, GIB, inputOf, NO_EDITS, outcomeOfSet, parseInput, pendingValue, provenance, settle, showValue, unitOf } from './settingsView';
+import { accountProvenance, ACCOUNT_END_WARNING, ACCOUNT_SET_WARNING, askedTitle, askedWarning, answered, awaitedFrom, boundsOf, categoriesOf, edited, GIB, inputOf, NO_EDITS, outcomeOfSet, parseInput, pendingValue, PLATFORMS, provenance, SET_WARNING, settle, showValue, unitOf } from './settingsView';
 
 const quota: PlatformSetting & { kind: 'number' } = {
 	kind: 'number',
@@ -182,6 +182,25 @@ describe('a platform setting on the page', () => {
 		expect(provenance(quota, at)).toBe('The default: no administrator has set it.');
 		expect(provenance({ ...quota, is_default: false, set_at: '2026-10-28T10:00:00Z', set_by_you: true }, at)).toBe('Set by you, 28 Oct, 10:00.');
 		expect(provenance({ ...quota, is_default: false, set_at: '2026-10-28T10:00:00Z' }, at)).toBe('Set by another administrator, 28 Oct, 10:00.');
+	});
+
+	it("lets an account holding the platform's value be given that same value as its own, and nothing else unchanged", () => {
+		const platforms = { ...quota, value: 50 * GIB, is_default: true };
+		expect(pendingValue(platforms, '50')).toBeNull();
+		expect(pendingValue(platforms, '50', true)).toBe(50 * GIB);
+		expect(pendingValue(platforms, undefined, true)).toBeNull();
+		expect(pendingValue({ ...platforms, is_default: false }, '50', true)).toBeNull();
+	});
+
+	it("asks for a platform value, an account its own and the platform's again in words of its own, each with its warning", () => {
+		expect(askedTitle({ setting: quota, value: 100 * GIB, account: null })).toBe('Set registry quota per account to 100 GiB?');
+		expect(askedTitle({ setting: quota, value: 120 * GIB, account: 'acct-1' })).toBe('Set registry quota per account to 120 GiB for acct-1?');
+		expect(askedTitle({ setting: quota, value: PLATFORMS, account: 'acct-1' })).toBe("Give acct-1 the platform's registry quota per account again?");
+		expect([askedWarning({ value: 1, account: null }), askedWarning({ value: 1, account: 'acct-1' }), askedWarning({ value: PLATFORMS, account: 'acct-1' })]).toEqual([
+			SET_WARNING,
+			ACCOUNT_SET_WARNING,
+			ACCOUNT_END_WARNING
+		]);
 	});
 
 	it("says whether an account holds the platform's value or its own, and who gave it (spec#148)", () => {

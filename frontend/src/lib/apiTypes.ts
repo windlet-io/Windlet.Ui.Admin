@@ -211,7 +211,6 @@ export interface TextSetting extends SettingFacts {
 
 export type PlatformSetting = NumberSetting | TextSetting;
 
-/** One account's own value of a platform setting (spec#148), as get-account-settings answers it. */
 export interface AccountSettingEntry {
 	name: string;
 	label: string;
@@ -234,9 +233,7 @@ export interface AccountSettingsAnswer {
 
 export interface PlatformSettings {
 	settings: PlatformSetting[];
-	/** One account's own values, when the page asked for one: each a number setting whose default is the platform's value and whose is_default says it holds none of its own. */
 	account?: { id: string; settings: NumberSetting[] } | null;
-	/** Why the API refused the account asked for, in its own words. */
 	refused?: string | null;
 }
 

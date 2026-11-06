@@ -36,7 +36,6 @@ export type NodeStatusChangedEvent = Stamp & { type: 'NodeStatusChanged'; node_i
 export type PlatformSettingSetEvent = Stamp & { type: 'PlatformSettingSet'; name: string };
 
 export type AccountPriceSetEvent = Stamp & { type: 'AccountPriceSet'; account: string; name: string };
-/** An administrator gave one account its own value of a platform setting, or the platform's again (spec#148). */
 export type AccountSettingSetEvent = Stamp & { type: 'AccountSettingSet'; account: string; name: string };
 
 export type AdminKeyRevokedEvent = Stamp & { type: 'AdminKeyRevoked'; admin: string };

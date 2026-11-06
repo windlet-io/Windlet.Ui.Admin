@@ -13,9 +13,10 @@
 	import { OwnResource } from '#lib/loader.svelte.js';
 	import { SETTINGS_HREF } from '#lib/navItems.js';
 	import {
-		ACCOUNT_END_WARNING,
-		ACCOUNT_SET_WARNING,
 		accountProvenance,
+		type Asked,
+		askedTitle,
+		askedWarning,
 		answered,
 		awaitedFrom,
 		boundsOf,
@@ -47,12 +48,11 @@
 	const tabs = $derived([...categories.map(({ id, label }) => ({ id, label })), { id: ACCOUNT_TAB, label: 'One account' }]);
 	let chosen = $state('');
 	const tab = $derived(chosen || categories[0]?.id || '');
-	// The platform's settings and the one account's own values are edited apart: each keyed by the setting's name.
 	let edits = $state<Edits>(NO_EDITS);
 	let accountEdits = $state<Edits>(NO_EDITS);
 	let accountInput = $state('');
 	let saving = $state('');
-	let asking = $state<{ setting: PlatformSetting; value: SettingValue; account: string | null } | null>(null);
+	let asking = $state<Asked | null>(null);
 	const shownAccount = $derived(res.data?.account ?? null);
 
 	$effect(() => {
@@ -83,7 +83,7 @@
 	}
 
 	function ask(setting: PlatformSetting, value: SettingValue | null, account: string | null) {
-		if (value === null || value === setting.value) return;
+		if (value === null || (value === setting.value && !(account && setting.is_default))) return;
 		asking = { setting, value, account };
 	}
 
@@ -92,20 +92,10 @@
 	}
 
 	function showAccount() {
+		if (saving) return;
 		const id = accountInput.trim();
 		accountEdits = NO_EDITS;
 		void res.load(id ? `${SETTINGS_HREF}?account=${encodeURIComponent(id)}` : SETTINGS_HREF);
-	}
-
-	function titleOf(wanted: { setting: PlatformSetting; value: SettingValue; account: string | null }): string {
-		const label = wanted.setting.label.toLowerCase();
-		if (!wanted.account) return `Set ${label} to ${showValue(wanted.setting, wanted.value)}?`;
-		return wanted.value === PLATFORMS ? `Give ${wanted.account} the platform's ${label} again?` : `Set ${label} to ${showValue(wanted.setting, wanted.value)} for ${wanted.account}?`;
-	}
-
-	function warningOf(wanted: { value: SettingValue; account: string | null }): string {
-		if (!wanted.account) return SET_WARNING;
-		return wanted.value === PLATFORMS ? ACCOUNT_END_WARNING : ACCOUNT_SET_WARNING;
 	}
 
 	async function send() {
@@ -156,7 +146,7 @@
 {#snippet settingCard(setting: PlatformSetting, account: string | null)}
 	{@const held = editsOf(account)}
 	{@const parsed = parsedOf(setting, account)}
-	{@const pending = pendingValue(setting, held.drafts[setting.name])}
+	{@const pending = pendingValue(setting, held.drafts[setting.name], account !== null)}
 	{@const busy = saving === (account ? `${account}/${setting.name}` : setting.name)}
 	{@const about = `${account ? 'own-' : ''}${setting.name}-about`}
 	<ContentCard title={setting.label} subtitle={setting.description}>
@@ -232,9 +222,9 @@
 							>
 								<label class="field">
 									<span class="field-label">Account</span>
-									<span class="input-wrap"><input type="text" autocomplete="off" spellcheck="false" bind:value={accountInput} /></span>
+									<span class="input-wrap"><input type="text" autocomplete="off" spellcheck="false" disabled={saving !== ''} bind:value={accountInput} /></span>
 								</label>
-								<div class="actions"><button class="btn-secondary" type="submit">Show</button></div>
+								<div class="actions"><button class="btn-secondary" type="submit" disabled={saving !== ''}>Show</button></div>
 							</form>
 							{#if res.data.refused}<p class="error refused" role="alert">{res.data.refused}</p>{/if}
 						</ContentCard>
@@ -258,13 +248,13 @@
 
 <ConfirmModal
 	show={asking !== null}
-	title={asking ? titleOf(asking) : ''}
+	title={asking ? askedTitle(asking) : ''}
 	confirmLabel="Set it"
 	cancelLabel="Cancel"
 	onconfirm={send}
 	oncancel={() => (asking = null)}
 >
-	{asking ? warningOf(asking) : SET_WARNING}
+	{asking ? askedWarning(asking) : SET_WARNING}
 </ConfirmModal>
 
 <style>

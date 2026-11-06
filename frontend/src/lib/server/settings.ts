@@ -38,7 +38,6 @@ export function settingsOf(answer: PlatformSettingsAnswer, currency = NO_CURRENC
 	};
 }
 
-/** One account's own values as number settings: the platform's value is the default, and is_default says the account holds none of its own. */
 export function accountSettingsOf(answer: AccountSettingsAnswer, categoryOf: (name: string) => string, currency = NO_CURRENCY): NumberSetting[] {
 	return answer.settings.map((s) => ({
 		kind: 'number',
@@ -89,7 +88,6 @@ export function requestedSetting(body: unknown): { name: string; value: string; 
 	const { name, value, account } = body as { name?: unknown; value?: unknown; account?: unknown };
 	if (typeof name !== 'string' || name.length > 64 || !NAME.test(name)) return null;
 	if (account !== undefined && account !== null) {
-		// An account's own value is a whole number, or the platform's again.
 		if (typeof account !== 'string' || !ACCOUNT.test(account)) return null;
 		return typeof value === 'string' && (/^\d{1,16}$/.test(value) || value === PLATFORMS) ? { name, value, account } : null;
 	}
