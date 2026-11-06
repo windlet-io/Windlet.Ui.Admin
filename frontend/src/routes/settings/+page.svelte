@@ -84,8 +84,8 @@
 	}
 
 	function setEdits(account: string | null, next: Edits) {
-		if (account) accountEdits = next;
-		else edits = next;
+		if (!account) edits = next;
+		else if (account === shownAccount?.id) accountEdits = next;
 	}
 
 	function draftOf(setting: PlatformSetting, account: string | null): string {
@@ -164,7 +164,8 @@
 	{@const held = editsOf(account)}
 	{@const parsed = parsedOf(setting, account)}
 	{@const pending = pendingValue(setting, held.drafts[setting.name], account !== null)}
-	{@const busy = saving === (account ? `${account}/${setting.name}` : setting.name)}
+	{@const sending = saving === (account ? `${account}/${setting.name}` : setting.name)}
+	{@const busy = sending || (account !== null && res.loading)}
 	{@const about = `${account ? 'own-' : ''}${setting.name}-about`}
 	<ContentCard title={setting.label} subtitle={setting.description}>
 		<form
@@ -195,7 +196,7 @@
 				</span>
 			</label>
 			<div class="actions">
-				<button class="btn-primary" type="submit" disabled={pending === null || busy}>{busy ? 'Saving…' : 'Set'}</button>
+				<button class="btn-primary" type="submit" disabled={pending === null || busy}>{sending ? 'Saving…' : 'Set'}</button>
 				{#if account && !setting.is_default}
 					<button class="btn-secondary" type="button" disabled={busy} onclick={() => ask(setting, PLATFORMS, account)}>Use the platform's</button>
 				{:else if !account && !setting.is_default && setting.value !== setting.default}
