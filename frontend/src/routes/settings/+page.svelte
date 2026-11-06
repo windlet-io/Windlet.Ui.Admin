@@ -165,7 +165,7 @@
 	{@const parsed = parsedOf(setting, account)}
 	{@const pending = pendingValue(setting, held.drafts[setting.name], account !== null)}
 	{@const sending = saving === (account ? `${account}/${setting.name}` : setting.name)}
-	{@const busy = saving !== '' || (account !== null && res.loading)}
+	{@const busy = saving !== '' || (account !== null && (res.loading || res.error !== ''))}
 	{@const about = `${account ? 'own-' : ''}${setting.name}-about`}
 	<ContentCard title={setting.label} subtitle={setting.description}>
 		<form

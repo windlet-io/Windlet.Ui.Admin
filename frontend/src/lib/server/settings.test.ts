@@ -283,6 +283,17 @@ describe('setting a value', () => {
 		expect(await res.json()).toEqual({ error: 'Not showing yet.', unconfirmed: true });
 	});
 
+	it("says in MOCK_MODE that an account's own values are the API's alone, and reads the platform's for a blank account", async () => {
+		env.MOCK_MODE = 'true';
+		const fetchFn = vi.fn() as unknown as typeof fetch;
+		const asked = (await (await readSettings(eventFor(fetchFn, undefined, true, '/settings?account=acct-1'))).json()) as { settings: unknown[]; account: unknown; refused: string };
+		expect(asked).toMatchObject({ account: null, refused: "An account's own values are read and set against the Windlet API, not in mock mode." });
+		expect(asked.settings.length).toBeGreaterThan(0);
+		const blank = (await (await readSettings(eventFor(fetchFn, undefined, true, '/settings?account=%20%20'))).json()) as Record<string, unknown>;
+		expect(blank).not.toHaveProperty('account');
+		expect(blank).not.toHaveProperty('refused');
+	});
+
 	it('sets the fixture in MOCK_MODE without the API, within its bounds, as the caller', async () => {
 		env.MOCK_MODE = 'true';
 		const fetchFn = vi.fn();
