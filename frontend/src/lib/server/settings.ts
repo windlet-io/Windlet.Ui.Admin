@@ -1,7 +1,7 @@
 import type { RequestEvent } from '@sveltejs/kit';
 import type { AccountSettingsAnswer, CommandAccepted, NumberSetting, PlatformSetting, PlatformSettings, PlatformSettingsAnswer } from '#lib/apiTypes.js';
 import { createCloudEvent } from '#lib/cloudEvent.js';
-import { PLATFORMS, SETTING_TEXT_MAX } from '#lib/settingsView.js';
+import { ACCOUNT_ID_ERROR, PLATFORMS, SETTING_TEXT_MAX } from '#lib/settingsView.js';
 import { FetchError } from './fetchTyped';
 import { mockPlatformSettings, mockSetPlatformSetting } from './mockData';
 import { apiErrorText, proxyQueries, refusalOf } from './proxy';
@@ -59,7 +59,7 @@ export function accountSettingsOf(answer: AccountSettingsAnswer, categoryOf: (na
 
 export function readSettings(event: RequestEvent): Promise<Response> {
 	const wanted = event.url.searchParams.get('account')?.trim() || null;
-	if (wanted !== null && !ACCOUNT.test(wanted)) return Promise.resolve(json({ error: 'Name an account by its id, as the admin feed and the fleet show it.' }, 400));
+	if (wanted !== null && !ACCOUNT.test(wanted)) return Promise.resolve(json({ error: ACCOUNT_ID_ERROR }, 400));
 	return proxyQueries<PlatformSettings>(event, {
 		read: async (run) => {
 			const [settings, menu, account] = await Promise.all([

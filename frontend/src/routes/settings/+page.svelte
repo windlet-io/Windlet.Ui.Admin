@@ -13,6 +13,8 @@
 	import { OwnResource } from '#lib/loader.svelte.js';
 	import { SETTINGS_HREF } from '#lib/navItems.js';
 	import {
+		ACCOUNT_ID_ERROR,
+		accountIdOf,
 		accountProvenance,
 		type Asked,
 		askedTitle,
@@ -56,6 +58,7 @@
 	let asking = $state<Asked | null>(null);
 	const shownAccount = $derived(res.data?.account ?? null);
 	let readPath = $state(SETTINGS_HREF);
+	let accountError = $state('');
 	let editsFor = $state<string | null>(null);
 
 	$effect(() => {
@@ -104,7 +107,10 @@
 
 	function showAccount() {
 		if (saving || res.loading) return;
-		const id = accountInput.trim();
+		const typed = accountInput.trim();
+		const id = typed ? accountIdOf(typed) : null;
+		accountError = typed && !id ? ACCOUNT_ID_ERROR : '';
+		if (accountError) return;
 		readPath = id ? `${SETTINGS_HREF}?account=${encodeURIComponent(id)}` : SETTINGS_HREF;
 		void res.load(readPath);
 	}
@@ -237,7 +243,7 @@
 								</label>
 								<div class="actions"><button class="btn-secondary" type="submit" disabled={saving !== '' || res.loading}>Show</button></div>
 							</form>
-							{#if res.data.refused}<p class="error refused" role="alert">{res.data.refused}</p>{/if}
+							{#if accountError}<p class="error refused" role="alert">{accountError}</p>{:else if res.data.refused}<p class="error refused" role="alert">{res.data.refused}</p>{/if}
 						</ContentCard>
 						{#if shownAccount}
 							{#key shownAccount.id}

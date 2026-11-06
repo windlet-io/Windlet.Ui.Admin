@@ -100,6 +100,13 @@ export function categoriesOf(settings: PlatformSetting[]): SettingCategory[] {
 	});
 }
 
+export const ACCOUNT_ID_ERROR = 'Name an account by its id, as the admin feed and the fleet show it: no spaces, at most 64 characters.';
+
+export function accountIdOf(text: string): string | null {
+	const id = text.trim();
+	return /^\S{1,64}$/.test(id) ? id : null;
+}
+
 export function freeTabId(wanted: string, taken: string[]): string {
 	let id = wanted;
 	for (let next = 2; taken.includes(id); next++) id = `${wanted}-${next}`;
