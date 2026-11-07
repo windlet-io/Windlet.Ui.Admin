@@ -3,6 +3,8 @@ import { formatBytes, formatNumber } from './format';
 
 export const GIB = 1024 ** 3;
 const PER_MILLION = 1_000_000;
+export const BYTES_PER_SECOND = 'bytes per second';
+const MB = 1_000_000;
 export const SETTING_TEXT_MAX = 4096;
 
 export const SET_WARNING = 'The value holds from the moment it is set for every account but one that holds its own.';
@@ -15,10 +17,12 @@ export type SettingValue = number | string;
 export function unitOf(setting: PlatformSetting): string {
 	if (setting.kind === 'text') return '';
 	if (setting.unit === 'bytes') return 'GiB';
+	if (setting.unit === BYTES_PER_SECOND) return 'MB/s';
 	return setting.unit === 'millionths' ? setting.currency : setting.unit;
 }
 
 function figureOf(setting: NumberSetting, value: number): string {
+	if (setting.unit === BYTES_PER_SECOND) return formatNumber(value / MB, 2);
 	return setting.unit === 'millionths' ? (value / PER_MILLION).toFixed(6).replace(/0{1,4}$/, '') : formatNumber(value, 0);
 }
 
@@ -37,6 +41,7 @@ export function boundsOf(setting: NumberSetting): string {
 export function inputOf(setting: PlatformSetting): string {
 	if (setting.kind === 'text') return setting.value;
 	if (setting.unit === 'millionths') return figureOf(setting, setting.value);
+	if (setting.unit === BYTES_PER_SECOND) return String(setting.value / MB);
 	return setting.unit === 'bytes' ? String(Math.round((setting.value / GIB) * 100) / 100) : String(setting.value);
 }
 
@@ -49,7 +54,7 @@ export function parseInput(setting: PlatformSetting, text: string): Parsed {
 		return trimmed.length <= SETTING_TEXT_MAX ? { value: trimmed, error: null } : { value: null, error: `Enter at most ${SETTING_TEXT_MAX} characters.` };
 	}
 	if (!/^\d+(\.\d+)?$/.test(trimmed)) return { value: null, error: `Enter a number of ${unitOf(setting)}.` };
-	const scale = setting.unit === 'bytes' ? GIB : setting.unit === 'millionths' ? PER_MILLION : 1;
+	const scale = setting.unit === 'bytes' ? GIB : setting.unit === 'millionths' || setting.unit === BYTES_PER_SECOND ? PER_MILLION : 1;
 	const value = scale === 1 ? Number(trimmed) : Math.round(Number(trimmed) * scale);
 	if (!Number.isSafeInteger(value)) return { value: null, error: 'Enter a whole number.' };
 	if (value < setting.minimum || value > setting.maximum)

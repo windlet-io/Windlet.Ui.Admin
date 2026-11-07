@@ -35,6 +35,7 @@ const model: PlatformSetting = {
 
 const topUp: PlatformSetting & { kind: 'number' } = { ...quota, category: 'Funding', name: 'funding.min_top_up', unit: 'millionths', value: 5_000_000, default: 5_000_000, minimum: 500_000, maximum: 999_999_990_000 };
 const lifetime: PlatformSetting & { kind: 'number' } = { ...quota, name: 'storage.url_seconds', unit: 'seconds', value: 900, default: 900, minimum: 60, maximum: 86400 };
+const link: PlatformSetting & { kind: 'number' } = { ...quota, name: 'size.large.download_bytes_per_second', unit: 'bytes per second', value: 15_000_000, default: 0, minimum: 0, maximum: 10_000_000_000 };
 
 describe('the categories of the settings', () => {
 	it('says the sizes reach only an order by size, and no other category', () => {
@@ -71,6 +72,14 @@ describe('a setting in another unit', () => {
 		expect(boundsOf(lifetime)).toBe('between 60 and 86,400 seconds');
 		expect(parseInput(lifetime, '1.5').error).toBe('Enter a whole number.');
 		expect(parseInput(lifetime, '120')).toEqual({ value: 120, error: null });
+	});
+
+	it('shows and edits a link speed in MB a second, sending bytes a second', () => {
+		expect(showValue(link, link.value)).toBe('15 MB/s');
+		expect(inputOf(link)).toBe('15');
+		expect(boundsOf(link)).toBe('between 0 and 10,000 MB/s');
+		expect(parseInput(link, '2.4')).toEqual({ value: 2_400_000, error: null });
+		expect(parseInput(link, 'fast').error).toBe('Enter a number of MB/s.');
 	});
 });
 

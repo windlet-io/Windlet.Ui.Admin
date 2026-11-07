@@ -226,7 +226,7 @@
 					{#each categories as category (category.id)}
 						<div id={`panel-${category.id}`} class="tab-pane" class:one={category.settings.length === 1} role="tabpanel" aria-labelledby={`tab-${category.id}`} hidden={tab !== category.id}>
 							{#if reachesOnlySizes(category.label)}
-								<p class="scope">These reach only an order by size. An order of a GPU model or a filter gets the disk of its offer or filter, which the <a href={MENU_HREF}>Menu</a> page changes.</p>
+								<p class="scope">A size's disk reaches only an order by size: an order of a GPU model or a filter gets the disk of its offer or filter, which the <a href={MENU_HREF}>Menu</a> page changes. A size's node floors, the image room and link a node needs, reach every order: one of a GPU model or a filter is held to those of the size its device memory makes it. A node under a floor is not offered at that size, and its host sees why on its node page.</p>
 							{/if}
 							{#each category.settings as setting (setting.name)}
 								{@render settingCard(setting, null)}
