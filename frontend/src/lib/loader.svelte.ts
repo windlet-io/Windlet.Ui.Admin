@@ -22,6 +22,7 @@ export class OwnResource<T> {
 	private generation = 0;
 	private failing = false;
 	private settling: ReturnType<typeof setTimeout>[] = [];
+	private disposed = false;
 	private readonly reread = new Reread<{ of: number; at: number; data: T }>(
 		async () => {
 			const at = live.fleet.seq;
@@ -82,6 +83,7 @@ export class OwnResource<T> {
 	}
 
 	private reread_(settle: boolean): void {
+		if (this.disposed) return;
 		void this.refresh();
 		if (!settle) return;
 		for (const timer of this.settling) clearTimeout(timer);
@@ -146,6 +148,7 @@ export class OwnResource<T> {
 	}
 
 	dispose(): void {
+		this.disposed = true;
 		this.pending = false;
 		this.openedDuringLoad = false;
 		for (const timer of this.settling) clearTimeout(timer);

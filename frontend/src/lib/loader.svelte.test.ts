@@ -214,11 +214,27 @@ describe('OwnResource', () => {
 		expect(calls.fetchOwn).toHaveLength(3);
 		await vi.advanceTimersByTimeAsync(2000);
 		expect(calls.fetchOwn).toHaveLength(4);
-		res.dispose();
-		watched.key = 'd';
+	});
+
+	it('disposed, drops the later reads still to come and arms none on a later change', async () => {
+		vi.useFakeTimers();
+		watched.key = 'a';
+		const res = ownFollowingTheKey(true);
+		answers.next = () => Promise.resolve({ n: 1 });
+		await res.load();
+		calls.fetchOwn.length = 0;
+		watched.key = 'b';
 		flushSync();
+		await vi.advanceTimersByTimeAsync(0);
+		expect(calls.fetchOwn).toHaveLength(1);
+		expect(vi.getTimerCount()).toBeGreaterThan(0);
+		res.dispose();
+		expect(vi.getTimerCount()).toBe(0);
+		watched.key = 'c';
+		flushSync();
+		expect(vi.getTimerCount()).toBe(0);
 		await vi.advanceTimersByTimeAsync(5000);
-		expect(calls.fetchOwn).toHaveLength(4);
+		expect(calls.fetchOwn).toHaveLength(1);
 	});
 
 	it('settling on facts, reads again at once and at 1 s and 3 s after the fact, a later fact moving the later reads on', async () => {
