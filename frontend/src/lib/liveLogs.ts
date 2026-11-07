@@ -99,7 +99,8 @@ function onTimeline(timeline: LogBucket[], bucket: string, at: number, error: bo
 	const start = Math.floor(at / step) * step;
 	const index = timeline.findIndex((p) => Date.parse(p.at) === start);
 	if (index >= 0) return timeline.map((p, i) => (i === index ? { ...p, lines: p.lines + 1, errors: p.errors + (error ? 1 : 0) } : p));
-	const last = timeline.length > 0 ? Date.parse(timeline[timeline.length - 1].at) : null;
+	const tail = timeline.at(-1);
+	const last = tail ? Date.parse(tail.at) : null;
 	if (last !== null && start < last) return timeline;
 	const next = [...timeline];
 	if (last !== null) for (let gap = last + step; gap < start; gap += step) next.push({ at: new Date(gap).toISOString(), lines: 0, errors: 0 });
@@ -135,7 +136,8 @@ export function tableWith(table: LogTable, filter: LogFilterState, lines: LogLin
 
 export function notYetStored(told: LogLine[], answered: LogLine[], after: string | null, filter: LogFilterState): LogLine[] {
 	if (!folds(filter)) return [];
-	const oldest = answered.length > 0 ? Date.parse(answered[answered.length - 1].at) : null;
+	const end = answered.at(-1);
+	const oldest = end ? Date.parse(end.at) : null;
 	return unseen(told, answered).filter((l) => narrowedMatch(filter, l) && (after === null || oldest === null || Date.parse(l.at) >= oldest));
 }
 
@@ -154,7 +156,7 @@ export function keptRecent(recent: Told[], heard: Told): Told[] {
 	const kept = [...recent.filter((t) => heard.at - t.at <= RECENT_MS), heard];
 	let lines = 0;
 	for (let i = kept.length - 1; i >= 0; i--) {
-		lines += kept[i].lines.length;
+		lines += kept[i]?.lines.length ?? 0;
 		if (lines > RECENT_MAX) return kept.slice(Math.min(i + 1, kept.length - 1));
 	}
 	return kept;

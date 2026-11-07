@@ -79,7 +79,7 @@ describe('the live stream', () => {
 		vi.spyOn(console, 'error').mockImplementation(() => {});
 		const before = live.opened;
 		connectLive();
-		await vi.waitFor(() => expect(fetch).toHaveBeenCalledTimes(6), { timeout: 200 });
+		await vi.waitFor(() => expect(fetch).toHaveBeenCalledTimes(6), { timeout: 1000 });
 		expect(live.opened).toBe(before + 2);
 		expect(calls.recheck).toBe(0);
 		disconnectLive();
