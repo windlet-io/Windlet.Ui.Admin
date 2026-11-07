@@ -80,7 +80,7 @@
 		if (slid(filter, summary, Date.now())) return streamRead();
 		const fresh = unseen(told.lines, table.lines);
 		summary = summaryWith(summary, filter, fresh);
-		if (tableHeld(table)) {
+		if (tableHeld(table) || document.visibilityState !== 'visible') {
 			behind = true;
 			return;
 		}
