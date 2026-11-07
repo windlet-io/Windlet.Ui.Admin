@@ -59,12 +59,12 @@ function ownFollowingTheKey(settle = false): InstanceType<typeof OwnResource<Pag
 	return res;
 }
 
-function ownFollowingFacts(touches: Parameters<InstanceType<typeof OwnResource<Page>>['rereadOnFacts']>[0]): InstanceType<typeof OwnResource<Page>> {
+function ownFollowingFacts(touches: Parameters<InstanceType<typeof OwnResource<Page>>['rereadOnFacts']>[0], settle = false): InstanceType<typeof OwnResource<Page>> {
 	let res!: InstanceType<typeof OwnResource<Page>>;
 	roots.push(
 		$effect.root(() => {
 			res = new OwnResource<Page>();
-			res.rereadOnFacts(touches);
+			res.rereadOnFacts(touches, settle);
 		})
 	);
 	flushSync();
@@ -217,6 +217,32 @@ describe('OwnResource', () => {
 		res.dispose();
 		watched.key = 'd';
 		flushSync();
+		await vi.advanceTimersByTimeAsync(5000);
+		expect(calls.fetchOwn).toHaveLength(4);
+	});
+
+	it('settling on facts, reads again at once and at 1 s and 3 s after the fact, a later fact moving the later reads on', async () => {
+		vi.useFakeTimers();
+		const res = ownFollowingFacts((fact) => fact.type === 'NodeRegistered', true);
+		answers.next = () => Promise.resolve({ n: 1 });
+		await res.load();
+		calls.fetchOwn.length = 0;
+		placed('other');
+		await vi.advanceTimersByTimeAsync(3000);
+		expect(calls.fetchOwn).toHaveLength(0);
+		tell('NodeRegistered', { node_id: 'n1', node: 'n1', owner: { kind: 'fleet' } });
+		await vi.advanceTimersByTimeAsync(0);
+		expect(calls.fetchOwn).toHaveLength(1);
+		await vi.advanceTimersByTimeAsync(500);
+		tell('NodeRegistered', { node_id: 'n2', node: 'n2', owner: { kind: 'fleet' } });
+		await vi.advanceTimersByTimeAsync(0);
+		expect(calls.fetchOwn).toHaveLength(2);
+		await vi.advanceTimersByTimeAsync(999);
+		expect(calls.fetchOwn).toHaveLength(2);
+		await vi.advanceTimersByTimeAsync(1);
+		expect(calls.fetchOwn).toHaveLength(3);
+		await vi.advanceTimersByTimeAsync(2000);
+		expect(calls.fetchOwn).toHaveLength(4);
 		await vi.advanceTimersByTimeAsync(5000);
 		expect(calls.fetchOwn).toHaveLength(4);
 	});
