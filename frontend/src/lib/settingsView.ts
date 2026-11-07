@@ -112,6 +112,54 @@ export function categoriesOf(settings: PlatformSetting[]): SettingCategory[] {
 	});
 }
 
+export interface SettingGroup {
+	id: string;
+	label: string;
+	settings: PlatformSetting[];
+}
+
+export interface GroupedSettings {
+	/** The settings that belong to no one group, such as the fleet's return multiplier among the prices: shown above the groups. */
+	loose: PlatformSetting[];
+	/** One per size (or whatever a category's names hold second, as price.small.consumer.base does), in the order the API serves them. */
+	groups: SettingGroup[];
+}
+
+/**
+ * A category's settings by the part of their names that repeats, the size in size.small.disk_bytes and price.small.consumer.base,
+ * so a size's settings are managed together rather than spread down the page. A category whose names hold no such part, or one
+ * group alone, is not grouped.
+ */
+export function groupsOf(category: SettingCategory): GroupedSettings {
+	const keyOf = (s: PlatformSetting) => {
+		const parts = s.name.split('.');
+		return parts.length >= 3 ? parts[1]! : null;
+	};
+	const held = new Map<string, PlatformSetting[]>();
+	for (const setting of category.settings) {
+		const key = keyOf(setting);
+		if (key !== null) held.set(key, [...(held.get(key) ?? []), setting]);
+	}
+	if (held.size < 2 || [...held.values()].some((g) => g.length < 2)) return { loose: category.settings, groups: [] };
+	return {
+		loose: category.settings.filter((s) => keyOf(s) === null),
+		groups: [...held].map(([key, settings]) => ({ id: `${category.id}-${key.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`, label: capitalised(key), settings }))
+	};
+}
+
+function capitalised(text: string): string {
+	return text.charAt(0).toUpperCase() + text.slice(1);
+}
+
+/** A setting's label within its group, without the group's name its label starts with: "small: disk included" under Small is "Disk included". */
+export function labelIn(setting: PlatformSetting, group: SettingGroup | null): string {
+	if (!group) return setting.label;
+	const name = group.label.toLowerCase();
+	const lower = setting.label.toLowerCase();
+	for (const joint of [': ', ', ']) if (lower.startsWith(name + joint)) return capitalised(setting.label.slice(name.length + joint.length));
+	return setting.label;
+}
+
 export const ACCOUNT_ID_ERROR = 'Name an account by its id, as the admin feed and the fleet show it: no spaces, at most 64 characters.';
 
 export function accountIdOf(text: string): string | null {

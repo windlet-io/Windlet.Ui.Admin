@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { PlatformSetting } from './apiTypes';
-import { accountIdOf, accountProvenance, ACCOUNT_END_WARNING, ACCOUNT_SET_WARNING, askedTitle, askedWarning, answered, freeTabId, awaitedFrom, boundsOf, categoriesOf, edited, GIB, inputOf, NO_EDITS, outcomeOfSet, parseInput, pendingValue, PLATFORMS, provenance, hasSizesScope, SIZES_SCOPE, SET_WARNING, settle, showValue, unitOf } from './settingsView';
+import { accountIdOf, groupsOf, labelIn, accountProvenance, ACCOUNT_END_WARNING, ACCOUNT_SET_WARNING, askedTitle, askedWarning, answered, freeTabId, awaitedFrom, boundsOf, categoriesOf, edited, GIB, inputOf, NO_EDITS, outcomeOfSet, parseInput, pendingValue, PLATFORMS, provenance, hasSizesScope, SIZES_SCOPE, SET_WARNING, settle, showValue, unitOf } from './settingsView';
 
 const quota: PlatformSetting & { kind: 'number' } = {
 	kind: 'number',
@@ -53,6 +53,44 @@ describe('the categories of the settings', () => {
 			['console', 'Console', ['console.model']]
 		]);
 		expect(categoriesOf([])).toEqual([]);
+	});
+});
+
+describe('a category by size', () => {
+	const sized = (name: string, label: string, category = 'Sizes') => ({ ...quota, category, name, label });
+	const sizes = { id: 'sizes', label: 'Sizes', settings: [
+		sized('size.small.disk_bytes', 'small: disk included'), sized('size.medium.disk_bytes', 'medium: disk included'),
+		sized('size.small.image_room_bytes', 'small: image room a node needs'), sized('size.small.download_bytes_per_second', 'small: link speed a node needs'),
+		sized('size.medium.image_room_bytes', 'medium: image room a node needs'), sized('size.medium.download_bytes_per_second', 'medium: link speed a node needs')
+	] };
+
+	it("gathers each size's settings under it, in the order the API serves the sizes, so one size is managed in one place", () => {
+		const { loose, groups } = groupsOf(sizes);
+		expect(loose).toEqual([]);
+		expect(groups.map((g) => [g.id, g.label, g.settings.map((s) => s.name)])).toEqual([
+			['sizes-small', 'Small', ['size.small.disk_bytes', 'size.small.image_room_bytes', 'size.small.download_bytes_per_second']],
+			['sizes-medium', 'Medium', ['size.medium.disk_bytes', 'size.medium.image_room_bytes', 'size.medium.download_bytes_per_second']]
+		]);
+		expect(groups[0]!.settings.map((s) => labelIn(s, groups[0]!))).toEqual(['Disk included', 'Image room a node needs', 'Link speed a node needs']);
+	});
+
+	it('keeps a setting of no size above the sizes, and names a price without its size', () => {
+		const prices = { id: 'prices', label: 'Prices', settings: [
+			sized('price.small.consumer.base', 'small, consumer: base', 'Prices'), sized('price.small.consumer.return', 'small, consumer: return', 'Prices'),
+			sized('price.large.consumer.base', 'large, consumer: base', 'Prices'), sized('price.large.consumer.return', 'large, consumer: return', 'Prices'),
+			sized('price.fleet_return_multiplier', "The fleet's return multiplier", 'Prices')
+		] };
+		const { loose, groups } = groupsOf(prices);
+		expect(loose.map((s) => s.name)).toEqual(['price.fleet_return_multiplier']);
+		expect(groups.map((g) => g.label)).toEqual(['Small', 'Large']);
+		expect(labelIn(groups[1]!.settings[0]!, groups[1]!)).toBe('Consumer: base');
+		expect(labelIn(loose[0]!, null)).toBe("The fleet's return multiplier");
+	});
+
+	it('leaves a category whose names hold no size as it is', () => {
+		const storage = { id: 'storage', label: 'Storage', settings: [quota, lifetime, sized('storage.output_seconds', 'Output upload window', 'Storage')] };
+		expect(groupsOf(storage)).toEqual({ loose: storage.settings, groups: [] });
+		expect(groupsOf({ id: 'one', label: 'One', settings: [sized('size.small.disk_bytes', 'small: disk included'), sized('size.small.image_room_bytes', 'small: image room')] }).groups).toEqual([]);
 	});
 });
 

@@ -21,6 +21,9 @@
 		askedWarning,
 		answered,
 		freeTabId,
+		groupsOf,
+		labelIn,
+		type SettingGroup,
 		awaitedFrom,
 		boundsOf,
 		categoriesOf,
@@ -62,6 +65,12 @@
 	let readPath = $state(SETTINGS_HREF);
 	let accountError = $state('');
 	let editsFor = $state<string | null>(null);
+	let opened = $state<Record<string, boolean>>({});
+	let groupChosen = $state<Record<string, string>>({});
+
+	function toggle(id: string) {
+		opened = { ...opened, [id]: !opened[id] };
+	}
 
 	$effect(() => {
 		const id = shownAccount?.id ?? null;
@@ -162,14 +171,34 @@
 	<title>Settings · {BRAND}</title>
 </svelte:head>
 
-{#snippet settingCard(setting: PlatformSetting, account: string | null)}
+{#snippet infoButton(id: string, about: string)}
+	<button class="info" type="button" aria-label={`About ${about}`} aria-expanded={opened[id] === true} aria-controls={id} title={`About ${about}`} onclick={() => toggle(id)}>
+		<svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true">
+			<circle cx="10" cy="10" r="8.25" fill="none" stroke="currentColor" stroke-width="1.5" />
+			<line x1="10" y1="9" x2="10" y2="14.25" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" />
+			<circle cx="10" cy="5.9" r="1.15" fill="currentColor" />
+		</svg>
+	</button>
+{/snippet}
+
+{#snippet settingCard(setting: PlatformSetting, account: string | null, group: SettingGroup | null = null)}
 	{@const held = editsOf(account)}
 	{@const parsed = parsedOf(setting, account)}
 	{@const pending = pendingValue(setting, held.drafts[setting.name], account !== null)}
 	{@const sending = saving === (account ? `${account}/${setting.name}` : setting.name)}
 	{@const busy = saving !== '' || (account !== null && (res.loading || res.error !== ''))}
 	{@const about = `${account ? 'own-' : ''}${setting.name}-about`}
-	<ContentCard title={setting.label} subtitle={setting.description}>
+	{@const title = labelIn(setting, group)}
+	{@const info = `${about}-info`}
+	<ContentCard {title}>
+		{#snippet actions()}{@render infoButton(info, title)}{/snippet}
+		<div class="info-text" id={info} hidden={opened[info] !== true}>
+			{#if setting.description}<p>{setting.description}</p>{/if}
+			<p class="meta" id={about}>
+				{#if account && setting.kind === 'number'}The platform's {showValue(setting, setting.default)}, {boundsOf(setting)}.{:else if setting.kind === 'number'}Default {showValue(setting, setting.default)}, {boundsOf(setting)}.{:else if !setting.list}Default {setting.default}.{/if}
+				{account ? accountProvenance(setting, formatTime) : provenance(setting, formatTime)}
+			</p>
+		</div>
 		<form
 			class="row"
 			onsubmit={(e) => {
@@ -205,10 +234,6 @@
 					<button class="btn-secondary" type="button" disabled={busy} onclick={() => ask(setting, setting.default, null)}>Use default</button>
 				{/if}
 			</div>
-			<p class="meta" id={about}>
-				{#if account && setting.kind === 'number'}The platform's {showValue(setting, setting.default)}, {boundsOf(setting)}.{:else if setting.kind === 'number'}Default {showValue(setting, setting.default)}, {boundsOf(setting)}.{:else if !setting.list}Default {setting.default}.{/if}
-				{account ? accountProvenance(setting, formatTime) : provenance(setting, formatTime)}
-			</p>
 			{#if parsed.error && draftOf(setting, account) !== inputOf(setting)}<p class="error" role="alert">{parsed.error}</p>{/if}
 			{#if held.errors[setting.name]}<p class="error" role="alert">{held.errors[setting.name]}</p>{/if}
 		</form>
@@ -225,13 +250,40 @@
 				<ContentCard title="Platform settings" subtitle="What the platform allows every account. A change holds from the moment it is set, with no deploy.">
 					<Tabs {tabs} bind:active={() => tab, (id) => (chosen = id)} label="Settings" />
 					{#each categories as category (category.id)}
-						<div id={`panel-${category.id}`} class="tab-pane" class:one={category.settings.length === 1} role="tabpanel" aria-labelledby={`tab-${category.id}`} hidden={tab !== category.id}>
+						{@const grouped = groupsOf(category)}
+						{@const shownGroup = groupChosen[category.id] ?? grouped.groups[0]?.id ?? ''}
+						<div id={`panel-${category.id}`} class="tab-pane" class:one={category.settings.length === 1} class:grouped={grouped.groups.length > 0} role="tabpanel" aria-labelledby={`tab-${category.id}`} hidden={tab !== category.id}>
 							{#if hasSizesScope(category.label)}
-								<p class="scope">{SIZES_SCOPE} <a href={MENU_HREF}>Open the Menu page</a>.</p>
+								{@const scopeId = `${category.id}-scope`}
+								<div class="scope-row">
+									<span class="scope-title">How these reach orders</span>
+									{@render infoButton(scopeId, `how the ${category.label.toLowerCase()} settings reach orders`)}
+								</div>
+								<p class="scope" id={scopeId} hidden={opened[scopeId] !== true}>{SIZES_SCOPE} <a href={MENU_HREF}>Open the Menu page</a>.</p>
 							{/if}
-							{#each category.settings as setting (setting.name)}
-								{@render settingCard(setting, null)}
-							{/each}
+							{#if grouped.groups.length === 0}
+								{#each category.settings as setting (setting.name)}
+									{@render settingCard(setting, null)}
+								{/each}
+							{:else}
+								{#if grouped.loose.length > 0}
+									<div class="cards">
+										{#each grouped.loose as setting (setting.name)}
+											{@render settingCard(setting, null)}
+										{/each}
+									</div>
+								{/if}
+								<div class="groups">
+									<Tabs tabs={grouped.groups.map(({ id, label }) => ({ id, label }))} bind:active={() => shownGroup, (id) => (groupChosen = { ...groupChosen, [category.id]: id })} label={`${category.label} by size`} inAddress={false} />
+									{#each grouped.groups as group (group.id)}
+										<div id={`panel-${group.id}`} class="cards" class:one={group.settings.length === 1} role="tabpanel" aria-labelledby={`tab-${group.id}`} hidden={shownGroup !== group.id}>
+											{#each group.settings as setting (setting.name)}
+												{@render settingCard(setting, null, group)}
+											{/each}
+										</div>
+									{/each}
+								</div>
+							{/if}
 						</div>
 					{/each}
 					<div id={`panel-${ACCOUNT_TAB}`} class="tab-pane one" role="tabpanel" aria-labelledby={`tab-${ACCOUNT_TAB}`} hidden={tab !== ACCOUNT_TAB}>
@@ -314,6 +366,7 @@
 		display: grid;
 		grid-template-columns: minmax(0, 1fr);
 		gap: 12px;
+		align-items: start;
 		padding-top: 12px;
 	}
 
@@ -324,8 +377,64 @@
 		color: var(--color-text-med);
 	}
 
-	.tab-pane[hidden] {
+	.tab-pane[hidden],
+	.cards[hidden],
+	.info-text[hidden],
+	.scope[hidden] {
 		display: none;
+	}
+
+	.tab-pane.grouped {
+		grid-template-columns: minmax(0, 1fr);
+	}
+
+	.cards {
+		display: grid;
+		grid-template-columns: minmax(0, 1fr);
+		gap: 12px;
+		align-items: start;
+	}
+
+	.groups {
+		display: grid;
+		grid-template-columns: minmax(0, 1fr);
+		gap: 12px;
+	}
+
+	.scope-row {
+		display: flex;
+		align-items: center;
+		gap: 4px;
+		font-size: 0.875rem;
+		color: var(--color-text-med);
+	}
+
+	.info {
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
+		width: 36px;
+		height: 36px;
+		margin: -8px -8px -8px 0;
+		border-radius: 50%;
+		color: var(--color-text-med);
+	}
+
+	.info:hover,
+	.info[aria-expanded='true'] {
+		color: var(--color-accent);
+		background: var(--color-surface-subtle);
+	}
+
+	.info-text {
+		margin: 0 0 10px;
+		font-size: 0.8rem;
+		color: var(--color-text-med);
+		overflow-wrap: anywhere;
+	}
+
+	.info-text p {
+		margin: 0 0 6px;
 	}
 
 	.tab-pane :global(.card) {
@@ -435,7 +544,8 @@
 	}
 
 	@media (min-width: 641px) {
-		.tab-pane:not(.one) {
+		.tab-pane:not(.one):not(.grouped),
+		.cards:not(.one) {
 			grid-template-columns: repeat(2, minmax(0, 1fr));
 		}
 	}
