@@ -13,7 +13,9 @@
 	import Pager from '#lib/components/Pager.svelte';
 	import { BRAND } from '#lib/config.js';
 	import { fetchOwn, OwnFetchError } from '#lib/fetchOwn.js';
-	import { EMPTY_TABLE, heldPast, logsPath, NO_LOG_FILTER, readingFurther, REFRESH_MS, orderBy, released, tableHeld, toggledLine, withFirstRead, withOlder, withRead, type LogFilterState, type LogTable } from '#lib/logFilter.js';
+	import { folds, LIVE_TABLE_MAX, notYetStored, recentLines, SETTLE_MS, slid, summaryWith, tableWith, type PlatformLogs } from '#lib/liveLogs.js';
+	import { EMPTY_TABLE, heldPast, logsPath, NO_LOG_FILTER, readingFurther, orderBy, released, tableHeld, toggledLine, withFirstRead, withOlder, withRead, type LogFilterState, type LogTable } from '#lib/logFilter.js';
+	import { connectLive, live, onPlatformLogs, toldPlatformLogs } from '#lib/state/live.svelte.js';
 	import { Paging } from '#lib/state/paging.svelte.js';
 	import { ensureUserLoaded, onSessionReturn, recheckSession, session, whenSessionResolved } from '#lib/state/session.svelte.js';
 
@@ -33,8 +35,59 @@
 	let asked = 0;
 	let reading = 0;
 	let unread = false;
+	// New lines come on the admin stream (PlatformLogs); a read of the store happens only when the stream says so: a filter the store
+	// alone answers, lines missed, the stream opened again, lines held back while paused or reading a line, or the window slid on.
+	let behind = false;
+	let settle: ReturnType<typeof setTimeout> | null = null;
+	let seenOpened = live.opened;
+	let wasHeld = false;
 
-	onSessionReturn(() => void refresh());
+	onSessionReturn(() => {
+		connectLive();
+		void refresh();
+	});
+
+	/** A read once the store holds what the stream told: the collector writes to it in batches. */
+	function settled(): void {
+		settle ??= setTimeout(() => {
+			settle = null;
+			void refresh();
+		}, SETTLE_MS);
+	}
+
+	function heard(told: PlatformLogs): void {
+		if (loading || anonymous || unavailable || !summary) return;
+		if (paused) {
+			behind = true;
+			return;
+		}
+		if (told.missed || !folds(filter)) return settled();
+		if (slid(filter, summary, Date.now())) return void refresh();
+		summary = summaryWith(summary, filter, told.lines);
+		if (tableHeld(table)) {
+			behind = true;
+			return;
+		}
+		table = tableWith(table, filter, told.lines);
+		if (table.lines.length > LIVE_TABLE_MAX) void refresh();
+	}
+
+	$effect(() => {
+		if (live.opened === seenOpened) return;
+		seenOpened = live.opened;
+		settled();
+	});
+
+	$effect(() => {
+		const held = tableHeld(table);
+		if (wasHeld && !held && behind) void refresh();
+		wasHeld = held;
+	});
+
+	function togglePause(): void {
+		paused = !paused;
+		if (!paused && behind) void refresh();
+	}
 
 	function failed(err: unknown): void {
 		if (err instanceof OwnFetchError && err.status === 401) void recheckSession();
@@ -53,6 +106,7 @@
 
 	async function refresh(): Promise<void> {
 		const ask = ++asked;
+		behind = false;
 		try {
 			const answer = await fetchOwn<LogsAnswer>(logsPath(filter, Date.now(), null, linePaging.size));
 			if (ask !== asked) return;
@@ -60,8 +114,10 @@
 			unread = false;
 			unavailable = false;
 			error = '';
-			summary = answer.summary;
-			table = first ? withFirstRead(table, answer) : withRead(table, answer);
+			const told = notYetStored(recentLines(toldPlatformLogs(), Date.now()), answer.lines, answer.after, filter);
+			summary = answer.summary && told.length > 0 ? summaryWith(answer.summary, filter, told) : answer.summary;
+			const read = first ? withFirstRead(table, answer) : withRead(table, answer);
+			table = tableHeld(read) ? read : tableWith(read, filter, told);
 		} catch (err) {
 			if (ask === asked) failed(err);
 		} finally {
@@ -107,11 +163,6 @@
 		fromTheTop();
 	}
 
-	function tick(): void {
-		if (loading || anonymous || unavailable || paused || session.expired || document.visibilityState !== 'visible') return;
-		void refresh();
-	}
-
 	function retry(): void {
 		loading = true;
 		error = '';
@@ -124,15 +175,18 @@
 			loading = false;
 			return;
 		}
+		connectLive();
 		await refresh();
 	}
 
 	onMount(() => {
 		void ensureUserLoaded();
 		void start();
-		const timer = setInterval(tick, REFRESH_MS);
+		const stop = onPlatformLogs(heard);
 		return () => {
-			clearInterval(timer);
+			stop();
+			if (settle) clearTimeout(settle);
+			settle = null;
 			asked += 1;
 			reading += 1;
 		};
@@ -150,7 +204,7 @@
 
 		{#if !loading && !anonymous}
 			<div class="logs">
-				<LogFilters {filter} {paused} held={tableHeld(table)} onchange={applyFilter} ontogglepause={() => (paused = !paused)} onrefresh={fromTheTop} />
+				<LogFilters {filter} {paused} held={tableHeld(table)} onchange={applyFilter} ontogglepause={togglePause} onrefresh={fromTheTop} />
 
 				{#if unavailable}
 					<EmptyState title="This host has no log store" description="The API here does not serve the log queries, so there is nothing to read. It says nothing about what the platform's services logged." />

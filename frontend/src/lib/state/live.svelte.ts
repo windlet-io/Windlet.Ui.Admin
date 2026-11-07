@@ -1,5 +1,6 @@
 import type { CloudEventEnvelope } from '#lib/apiTypes.js';
 import { applyAdminEvent, freshFleetLive, READINGS_TYPE, readingsOf, type FleetLive, type NodeReadings } from '#lib/adminEvents.js';
+import { keptRecent, PLATFORM_LOGS_TYPE, platformLogsOf, type PlatformLogs, type Told } from '#lib/liveLogs.js';
 import { createSseParser, toEnvelope, toTelemetry, type Telemetry } from '#lib/sse.js';
 import { reportStreamLost, reportStreamRestored } from './connectivity.svelte';
 import { recheckSession, session } from './session.svelte';
@@ -18,10 +19,25 @@ class Live {
 	opened = $state(0);
 }
 
+type PlatformLogsListener = (told: PlatformLogs) => void;
+
 export const live = new Live();
 
 let controller: AbortController | null = null;
 let lastEventId: string | null = null;
+const platformLogsListeners = new Set<PlatformLogsListener>();
+let recentPlatformLogs: Told[] = [];
+
+/** Hears the platform's new log lines as the admin stream tells them; the returned function stops it. */
+export function onPlatformLogs(listener: PlatformLogsListener): () => void {
+	platformLogsListeners.add(listener);
+	return () => platformLogsListeners.delete(listener);
+}
+
+/** The lines told in the last minute, to fold into a read the log store answered before it held them. */
+export function toldPlatformLogs(): Told[] {
+	return recentPlatformLogs;
+}
 
 export function receive(envelope: CloudEventEnvelope): void {
 	const next = applyAdminEvent(live.fleet, envelope);
@@ -29,6 +45,13 @@ export function receive(envelope: CloudEventEnvelope): void {
 }
 
 export function hear(telemetry: Telemetry): void {
+	if (telemetry.type === PLATFORM_LOGS_TYPE) {
+		const told = platformLogsOf(telemetry.data);
+		if (!told) return;
+		if (told.lines.length > 0) recentPlatformLogs = keptRecent(recentPlatformLogs, { at: Date.now(), lines: told.lines });
+		for (const listener of platformLogsListeners) listener(told);
+		return;
+	}
 	if (telemetry.type !== READINGS_TYPE) return;
 	const readings = readingsOf(telemetry.data);
 	if (readings) live.readings = { ...live.readings, [readings.node_id]: readings };
@@ -115,4 +138,5 @@ export function disconnectLive(): void {
 	lastEventId = null;
 	live.fleet = freshFleetLive(live.fleet.seq);
 	live.readings = {};
+	recentPlatformLogs = [];
 }

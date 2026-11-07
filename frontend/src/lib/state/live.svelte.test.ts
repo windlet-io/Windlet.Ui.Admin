@@ -14,7 +14,7 @@ vi.mock('./session.svelte', () => ({
 	}
 }));
 
-const { connectLive, disconnectLive, live, retryDelay, timing, wait } = await import('./live.svelte');
+const { connectLive, disconnectLive, live, onPlatformLogs, retryDelay, timing, toldPlatformLogs, wait } = await import('./live.svelte');
 const { connectivity, reportStreamRestored } = await import('./connectivity.svelte');
 const { formatSseFrame } = await import('#lib/sse.js');
 
@@ -118,6 +118,27 @@ ${reading('n1', '2026-10-29T10:00:00Z')}${reading('n2', '2026-10-29T10:00:00Z')}
 		expect(new Headers((fetch.mock.calls[1]![1] as RequestInit).headers).get('Last-Event-ID')).toBeNull();
 		disconnectLive();
 		expect(live.readings).toEqual({});
+	});
+
+	it('tells the platform log lines to whoever listens, keeps the last minute of them, and lets them go on a disconnect', async () => {
+		const told = (data: unknown) => `data: ${JSON.stringify({ specversion: '1.0', type: 'PlatformLogs', time: '2026-11-07T18:00:00Z', data })}
+
+`;
+		const line = { at: '2026-11-07T18:00:00.25Z', service: 'windlet-market', level: 'Error', correlationId: 'job-1', commandType: null, message: 'placement failed', errorType: null, errorMessage: null, stackTrace: null, logger: 'Placement', pod: null, node: null, image: null };
+		const heard: { lines: number; missed: boolean }[] = [];
+		const stop = onPlatformLogs((t) => heard.push({ lines: t.lines.length, missed: t.missed }));
+		const fetch = serving([() => Promise.resolve(stream(`retry: 1
+
+${told({ lines: [line, { at: 'not a time', service: 's', level: 'Information', message: 'x' }] })}${told({ lines: [], missed: true })}${told({ lines: 'no' })}`)), forever]);
+		const before = live.fleet.seq;
+		connectLive();
+		await vi.waitFor(() => expect(fetch).toHaveBeenCalledTimes(2), { timeout: 200 });
+		expect(heard).toEqual([{ lines: 1, missed: false }, { lines: 0, missed: true }]);
+		expect(toldPlatformLogs().flatMap((t) => t.lines)).toEqual([line]);
+		expect(live.fleet.seq).toBe(before);
+		stop();
+		disconnectLive();
+		expect(toldPlatformLogs()).toEqual([]);
 	});
 
 	it('numbers on across a disconnect, which empties the facts and tells every page to read again', async () => {

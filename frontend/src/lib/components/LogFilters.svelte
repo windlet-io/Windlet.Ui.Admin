@@ -30,7 +30,7 @@
 		<div class="group">
 			<button type="button" class="btn-secondary small" aria-pressed={paused} onclick={ontogglepause}>{paused ? 'Resume' : 'Pause'}</button>
 			<button type="button" class="btn-secondary small" onclick={onrefresh}>Refresh</button>
-			<span class="pulse" aria-live="polite">{paused ? 'Paused' : held ? 'Lines held' : 'Every 10 s'}</span>
+			<span class="pulse" aria-live="polite">{paused ? 'Paused' : held ? 'Lines held' : 'Live'}</span>
 		</div>
 	</div>
 

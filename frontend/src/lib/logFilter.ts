@@ -23,7 +23,6 @@ export interface LogFilterState {
 	order: LogOrder;
 }
 
-export const REFRESH_MS = 10_000;
 export const LOG_TEXT_MAX = 200;
 export const LOG_CORRELATION_MAX = 128;
 
