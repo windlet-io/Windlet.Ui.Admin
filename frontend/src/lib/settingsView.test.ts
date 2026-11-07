@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { PlatformSetting } from './apiTypes';
-import { accountIdOf, accountProvenance, ACCOUNT_END_WARNING, ACCOUNT_SET_WARNING, askedTitle, askedWarning, answered, freeTabId, awaitedFrom, boundsOf, categoriesOf, edited, GIB, inputOf, NO_EDITS, outcomeOfSet, parseInput, pendingValue, PLATFORMS, provenance, reachesOnlySizes, SET_WARNING, settle, showValue, unitOf } from './settingsView';
+import { accountIdOf, accountProvenance, ACCOUNT_END_WARNING, ACCOUNT_SET_WARNING, askedTitle, askedWarning, answered, freeTabId, awaitedFrom, boundsOf, categoriesOf, edited, GIB, inputOf, NO_EDITS, outcomeOfSet, parseInput, pendingValue, PLATFORMS, provenance, hasSizesScope, SIZES_SCOPE, SET_WARNING, settle, showValue, unitOf } from './settingsView';
 
 const quota: PlatformSetting & { kind: 'number' } = {
 	kind: 'number',
@@ -38,10 +38,12 @@ const lifetime: PlatformSetting & { kind: 'number' } = { ...quota, name: 'storag
 const link: PlatformSetting & { kind: 'number' } = { ...quota, name: 'size.large.download_bytes_per_second', unit: 'bytes per second', value: 15_000_000, default: 0, minimum: 0, maximum: 10_000_000_000 };
 
 describe('the categories of the settings', () => {
-	it('says the sizes reach only an order by size, and no other category', () => {
-		expect(reachesOnlySizes('Sizes')).toBe(true);
-		expect(reachesOnlySizes('Prices')).toBe(false);
-		expect(reachesOnlySizes('Storage')).toBe(false);
+	it('gives the sizes alone a note on which orders their disk and their node floors reach', () => {
+		expect(SIZES_SCOPE).toContain('disk reaches only an order by size');
+		expect(SIZES_SCOPE).toContain('node floors');
+		expect(hasSizesScope('Sizes')).toBe(true);
+		expect(hasSizesScope('Prices')).toBe(false);
+		expect(hasSizesScope('Storage')).toBe(false);
 	});
 
 	it('are the ones the API serves, in its order, each with its settings', () => {
@@ -80,6 +82,8 @@ describe('a setting in another unit', () => {
 		expect(boundsOf(link)).toBe('between 0 and 10,000 MB/s');
 		expect(parseInput(link, '2.4')).toEqual({ value: 2_400_000, error: null });
 		expect(parseInput(link, 'fast').error).toBe('Enter a number of MB/s.');
+		expect(showValue(link, 2_345_678)).toBe('2.345678 MB/s');
+		expect(showValue(link, 1_000)).toBe('0.001 MB/s');
 	});
 });
 

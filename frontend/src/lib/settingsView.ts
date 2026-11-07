@@ -22,7 +22,7 @@ export function unitOf(setting: PlatformSetting): string {
 }
 
 function figureOf(setting: NumberSetting, value: number): string {
-	if (setting.unit === BYTES_PER_SECOND) return formatNumber(value / MB, 2);
+	if (setting.unit === BYTES_PER_SECOND) return formatNumber(value / MB, 6);
 	return setting.unit === 'millionths' ? (value / PER_MILLION).toFixed(6).replace(/0{1,4}$/, '') : formatNumber(value, 0);
 }
 
@@ -92,7 +92,10 @@ export interface SettingCategory {
 	settings: PlatformSetting[];
 }
 
-export function reachesOnlySizes(label: string): boolean {
+export const SIZES_SCOPE =
+	"A size's disk reaches only an order by size: an order of a GPU model or a filter gets the disk of its offer or filter, which the Menu page changes. A size's node floors, the image room and link a node needs, reach every order: one of a GPU model or a filter is held to those of the size its device memory makes it. A node under a floor is not offered at that size, and its host sees why on its node page.";
+
+export function hasSizesScope(label: string): boolean {
 	return label === 'Sizes';
 }
 
