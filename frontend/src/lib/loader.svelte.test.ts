@@ -45,6 +45,18 @@ function own(): InstanceType<typeof OwnResource<Page>> {
 	return res;
 }
 
+function ownFollowingTheMenu(): InstanceType<typeof OwnResource<Page>> {
+	let res!: InstanceType<typeof OwnResource<Page>>;
+	roots.push(
+		$effect.root(() => {
+			res = new OwnResource<Page>();
+			res.rereadOnMenu();
+		})
+	);
+	flushSync();
+	return res;
+}
+
 function ownFollowingFacts(touches: Parameters<InstanceType<typeof OwnResource<Page>>['rereadOnFacts']>[0]): InstanceType<typeof OwnResource<Page>> {
 	let res!: InstanceType<typeof OwnResource<Page>>;
 	roots.push(
@@ -149,6 +161,20 @@ describe('OwnResource', () => {
 		calls.fetchOwn.length = 0;
 		answers.next = () => Promise.resolve({ n: 2 });
 		open();
+		await vi.waitFor(() => expect(res.data).toEqual({ n: 2 }));
+		expect(calls.fetchOwn).toEqual(['/fleet']);
+	});
+
+	it('reads again on each menu the stream tells once it has read, and not for one told before', async () => {
+		live.menuTold += 1;
+		const res = ownFollowingTheMenu();
+		answers.next = () => Promise.resolve({ n: 1 });
+		await res.load();
+		await Promise.resolve();
+		calls.fetchOwn.length = 0;
+		answers.next = () => Promise.resolve({ n: 2 });
+		live.menuTold += 1;
+		flushSync();
 		await vi.waitFor(() => expect(res.data).toEqual({ n: 2 }));
 		expect(calls.fetchOwn).toEqual(['/fleet']);
 	});

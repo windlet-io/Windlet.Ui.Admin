@@ -20,6 +20,10 @@ export function isMenuFact(fact: AdminFact): boolean {
 	return fact.type === 'PlatformSettingSet' && (fact.name === MENU_OFFERS || fact.name === MENU_FILTERS);
 }
 
+export function isCardsFact(fact: AdminFact): boolean {
+	return isMenuFact(fact) || fact.type === 'NodeRegistered' || fact.type === 'NodeStateChanged' || fact.type === 'NodeStatusChanged';
+}
+
 export function isOffersFact(fact: AdminFact): boolean {
 	return fact.type === 'PlatformSettingSet' && fact.name === MENU_OFFERS;
 }

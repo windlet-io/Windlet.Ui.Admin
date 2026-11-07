@@ -23,7 +23,7 @@
 		type FilterDraft,
 		filtersChanged,
 		hourRange,
-		isMenuFact,
+		isCardsFact,
 		type MenuDrafts,
 		newFilter,
 		newOffer,
@@ -44,7 +44,8 @@
 	import { ensureUserLoaded, onSessionReturn, recheckSession, session } from '#lib/state/session.svelte.js';
 
 	const res = new OwnResource<MenuOffers>();
-	res.rereadOnFacts(isMenuFact);
+	res.rereadOnFacts(isCardsFact);
+	res.rereadOnMenu();
 	onSessionReturn(connectLive);
 
 	const EMPTY: MenuDrafts = { offers: [], filters: [] };

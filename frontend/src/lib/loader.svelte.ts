@@ -54,6 +54,18 @@ export class OwnResource<T> {
 		});
 	}
 
+	rereadOnMenu(): void {
+		let seen = untrack(() => live.menuTold);
+		$effect(() => {
+			const told = live.menuTold;
+			untrack(() => {
+				if (told <= seen) return;
+				seen = told;
+				if (!this.loading && this.data !== null) void this.refresh();
+			});
+		});
+	}
+
 	rereadOnFacts(touches: (fact: AdminFact) => boolean): void {
 		let seen = untrack(() => live.fleet.seq);
 		$effect(() => {
