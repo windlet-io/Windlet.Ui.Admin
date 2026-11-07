@@ -1,5 +1,5 @@
 import type { MenuFilter, MenuOffer, MenuOffers, OfferComputeApi, SetFilter, SetOffer, SetOffersData, UnsoldDevice } from './apiTypes';
-import type { AdminFact } from './adminEvents';
+import type { AdminFact, NodeReadings } from './adminEvents';
 
 export const GIB = 1024 ** 3;
 export const OFFERS_WARNING = 'The menu changes for every account at once: an offer left out can no longer be ordered, and a new price holds for every order queued from then on.';
@@ -21,7 +21,14 @@ export function isMenuFact(fact: AdminFact): boolean {
 }
 
 export function isCardsFact(fact: AdminFact): boolean {
-	return isMenuFact(fact) || fact.type === 'NodeRegistered' || fact.type === 'NodeStateChanged' || fact.type === 'NodeStatusChanged';
+	return isMenuFact(fact) || fact.type === 'NodeRegistered' || fact.type === 'NodeStatusChanged';
+}
+
+export function deviceNamesOf(readings: Record<string, NodeReadings>): string {
+	return Object.keys(readings)
+		.sort()
+		.map((node) => `${node}:${readings[node]!.devices.map((d) => d.name.trim().toLowerCase()).sort().join(',')}`)
+		.join('|');
 }
 
 export function isOffersFact(fact: AdminFact): boolean {

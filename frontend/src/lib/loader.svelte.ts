@@ -54,14 +54,14 @@ export class OwnResource<T> {
 		});
 	}
 
-	rereadOnMenu(): void {
-		let seen = untrack(() => live.menuTold);
+	rereadOnChange(key: () => string): void {
+		let seen = untrack(key);
 		$effect(() => {
-			const told = live.menuTold;
+			const now = key();
 			untrack(() => {
-				if (told <= seen) return;
-				seen = told;
-				if (!this.loading && this.data !== null) void this.refresh();
+				if (now === seen) return;
+				seen = now;
+				void this.refresh();
 			});
 		});
 	}

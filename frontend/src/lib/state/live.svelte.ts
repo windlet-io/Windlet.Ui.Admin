@@ -15,12 +15,8 @@ const STREAM_PATH = '/fleet/events';
 class Live {
 	fleet = $state.raw<FleetLive>(freshFleetLive());
 	readings = $state.raw<Record<string, NodeReadings>>({});
-	menu = $state.raw<Record<string, unknown> | null>(null);
-	menuTold = $state(0);
 	opened = $state(0);
 }
-
-export const MENU_TYPE = 'Menu';
 
 export const live = new Live();
 
@@ -33,11 +29,6 @@ export function receive(envelope: CloudEventEnvelope): void {
 }
 
 export function hear(telemetry: Telemetry): void {
-	if (telemetry.type === MENU_TYPE) {
-		live.menu = telemetry.data;
-		live.menuTold += 1;
-		return;
-	}
 	if (telemetry.type !== READINGS_TYPE) return;
 	const readings = readingsOf(telemetry.data);
 	if (readings) live.readings = { ...live.readings, [readings.node_id]: readings };
@@ -124,5 +115,4 @@ export function disconnectLive(): void {
 	lastEventId = null;
 	live.fleet = freshFleetLive(live.fleet.seq);
 	live.readings = {};
-	live.menu = null;
 }

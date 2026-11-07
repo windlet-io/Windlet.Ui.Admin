@@ -45,12 +45,14 @@ function own(): InstanceType<typeof OwnResource<Page>> {
 	return res;
 }
 
-function ownFollowingTheMenu(): InstanceType<typeof OwnResource<Page>> {
+const watched = $state({ key: 'a' });
+
+function ownFollowingTheKey(): InstanceType<typeof OwnResource<Page>> {
 	let res!: InstanceType<typeof OwnResource<Page>>;
 	roots.push(
 		$effect.root(() => {
 			res = new OwnResource<Page>();
-			res.rereadOnMenu();
+			res.rereadOnChange(() => watched.key);
 		})
 	);
 	flushSync();
@@ -165,18 +167,29 @@ describe('OwnResource', () => {
 		expect(calls.fetchOwn).toEqual(['/fleet']);
 	});
 
-	it('reads again on each menu the stream tells once it has read, and not for one told before', async () => {
-		live.menuTold += 1;
-		const res = ownFollowingTheMenu();
-		answers.next = () => Promise.resolve({ n: 1 });
-		await res.load();
+	it('reads again each time what it follows changes, a change while it loads included, and not for what it was when it began', async () => {
+		watched.key = 'a';
+		const res = ownFollowingTheKey();
+		let land!: (page: Page) => void;
+		answers.next = () => new Promise((resolve) => (land = resolve));
+		const loading = res.load();
 		await Promise.resolve();
-		calls.fetchOwn.length = 0;
 		answers.next = () => Promise.resolve({ n: 2 });
-		live.menuTold += 1;
+		watched.key = 'b';
 		flushSync();
+		land({ n: 1 });
+		await loading;
 		await vi.waitFor(() => expect(res.data).toEqual({ n: 2 }));
-		expect(calls.fetchOwn).toEqual(['/fleet']);
+		expect(calls.fetchOwn).toEqual(['/fleet', '/fleet']);
+		answers.next = () => Promise.resolve({ n: 3 });
+		watched.key = 'b';
+		flushSync();
+		await Promise.resolve();
+		expect(calls.fetchOwn).toHaveLength(2);
+		watched.key = 'c';
+		flushSync();
+		await vi.waitFor(() => expect(res.data).toEqual({ n: 3 }));
+		expect(calls.fetchOwn).toHaveLength(3);
 	});
 
 	it('reads again, once, when the stream reopened during the load', async () => {

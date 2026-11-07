@@ -120,24 +120,6 @@ ${reading('n1', '2026-10-29T10:00:00Z')}${reading('n2', '2026-10-29T10:00:00Z')}
 		expect(live.readings).toEqual({});
 	});
 
-	it('keeps the menu the stream tells, with no id, counts each one, and lets it go on a disconnect', async () => {
-		const menu = (sizes: number) => `data: ${JSON.stringify({ specversion: '1.0', type: 'Menu', time: '2026-11-07T10:00:00Z', data: { cloud: 'windlet', currency: 'EUR', sizes: Array.from({ length: sizes }, (_, i) => ({ name: `s${i}` })) } })}
-
-`;
-		const fetch = serving([() => Promise.resolve(stream(`retry: 1
-
-${menu(1)}${menu(2)}`)), forever]);
-		const before = live.fleet.seq;
-		const told = live.menuTold;
-		connectLive();
-		await vi.waitFor(() => expect(fetch).toHaveBeenCalledTimes(2), { timeout: 200 });
-		expect(live.menuTold).toBe(told + 2);
-		expect((live.menu?.sizes as unknown[]).length).toBe(2);
-		expect(live.fleet.seq).toBe(before);
-		disconnectLive();
-		expect(live.menu).toBeNull();
-	});
-
 	it('numbers on across a disconnect, which empties the facts and tells every page to read again', async () => {
 		const fetch = serving([() => Promise.resolve(stream(`retry: 1\n\n${state('1')}${state('2', 'n2')}`)), forever, () => Promise.resolve(stream(`retry: 1\n\n${state('1', 'n3')}`)), forever]);
 		const before = live.fleet.seq;

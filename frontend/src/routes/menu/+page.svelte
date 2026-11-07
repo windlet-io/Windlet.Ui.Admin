@@ -15,6 +15,7 @@
 		acceptedBy,
 		checkMenu,
 		cleanDeviceName,
+		deviceNamesOf,
 		COMPUTE_APIS,
 		draftsOf,
 		type DroppedOffer,
@@ -40,12 +41,12 @@
 		withoutDeviceName
 	} from '#lib/menuView.js';
 	import { MENU_HREF } from '#lib/navItems.js';
-	import { connectLive } from '#lib/state/live.svelte.js';
+	import { connectLive, live } from '#lib/state/live.svelte.js';
 	import { ensureUserLoaded, onSessionReturn, recheckSession, session } from '#lib/state/session.svelte.js';
 
 	const res = new OwnResource<MenuOffers>();
 	res.rereadOnFacts(isCardsFact);
-	res.rereadOnMenu();
+	res.rereadOnChange(() => deviceNamesOf(live.readings));
 	onSessionReturn(connectLive);
 
 	const EMPTY: MenuDrafts = { offers: [], filters: [] };

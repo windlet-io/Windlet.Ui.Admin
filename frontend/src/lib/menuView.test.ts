@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { MenuOffers, SetFilter, SetOffer } from './apiTypes';
-import { accepts, checkMenu, draftsOf, droppedOf, droppedText, GIB, hourRange, isCardsFact, isMenuFact, isOffersFact, type MenuEdit, newFilter, newOffer, outcomeOfSave, parseFilter, parseOffer, perSecondOf, problems, reconcile, scrollFor, setAtText, showRange, unsoldRows, versionAtLeast, withDeviceName, withoutDeviceName } from './menuView';
+import { accepts, checkMenu, draftsOf, droppedOf, droppedText, GIB, hourRange, deviceNamesOf, isCardsFact, isMenuFact, isOffersFact, type MenuEdit, newFilter, newOffer, outcomeOfSave, parseFilter, parseOffer, perSecondOf, problems, reconcile, scrollFor, setAtText, showRange, unsoldRows, versionAtLeast, withDeviceName, withoutDeviceName } from './menuView';
 
 const offer = (id: string, perSecond: number, over: Partial<SetOffer> = {}): SetOffer => ({
 	Id: id,
@@ -201,9 +201,18 @@ describe('the menu as edited', () => {
 		expect(isCardsFact(told('PlatformSettingSet', { name: 'menu.offers' }))).toBe(true);
 		expect(isCardsFact(told('PlatformSettingSet', { name: 'registry.quota_bytes' }))).toBe(false);
 		expect(isCardsFact(told('NodeRegistered'))).toBe(true);
-		expect(isCardsFact(told('NodeStateChanged'))).toBe(true);
 		expect(isCardsFact(told('NodeStatusChanged'))).toBe(true);
+		expect(isCardsFact(told('NodeStateChanged'))).toBe(false);
 		expect(isCardsFact(told('JobPlaced'))).toBe(false);
+	});
+
+	it('names the devices each node reports, so a reading that changes no name changes nothing it is read again on', () => {
+		const reading = (node_id: string, names: string[], observed_at = '2026-11-07T10:00:00Z') =>
+			({ node_id, driver: null, build: null, devices: names.map((name, i) => ({ id: `gpu-${i}`, name })), download_bytes_per_second: null, download_measured_at: null, link_mbps: null, observed_at }) as never;
+		const one = deviceNamesOf({ n2: reading('n2', ['RTX 4090']), n1: reading('n1', ['A100', 'RTX 3090']) });
+		expect(deviceNamesOf({ n1: reading('n1', ['rtx 3090 ', 'A100'], '2026-11-07T10:00:01Z'), n2: reading('n2', ['RTX 4090']) })).toBe(one);
+		expect(deviceNamesOf({ n1: reading('n1', ['A100']), n2: reading('n2', ['RTX 4090']) })).not.toBe(one);
+		expect(deviceNamesOf({ n1: reading('n1', ['A100', 'RTX 3090']) })).not.toBe(one);
 	});
 });
 
