@@ -196,7 +196,7 @@ describe('the menu as edited', () => {
 		expect(isOffersFact(fact('menu.filters') as never)).toBe(false);
 	});
 
-	it('reads the cards on the market again on the menu lists and on every node fact, and on no order fact', () => {
+	it('reads the cards on the market again on the menu lists, a node registered and a node status, never on a node state (a lost node still counts) nor an order', () => {
 		const told = (type: string, extra: Record<string, unknown> = {}) => ({ type, id: 'e', time: '', seq: 1, ...extra }) as never;
 		expect(isCardsFact(told('PlatformSettingSet', { name: 'menu.offers' }))).toBe(true);
 		expect(isCardsFact(told('PlatformSettingSet', { name: 'registry.quota_bytes' }))).toBe(false);

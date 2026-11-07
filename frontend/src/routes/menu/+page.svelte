@@ -45,8 +45,8 @@
 	import { ensureUserLoaded, onSessionReturn, recheckSession, session } from '#lib/state/session.svelte.js';
 
 	const res = new OwnResource<MenuOffers>();
-	res.rereadOnFacts(isCardsFact);
-	res.rereadOnChange(() => deviceNamesOf(live.readings));
+	res.rereadOnFacts(isCardsFact, true);
+	res.rereadOnChange(() => deviceNamesOf(live.readings), true);
 	onSessionReturn(connectLive);
 
 	const EMPTY: MenuDrafts = { offers: [], filters: [] };

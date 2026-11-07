@@ -47,12 +47,12 @@ function own(): InstanceType<typeof OwnResource<Page>> {
 
 const watched = $state({ key: 'a' });
 
-function ownFollowingTheKey(): InstanceType<typeof OwnResource<Page>> {
+function ownFollowingTheKey(settle = false): InstanceType<typeof OwnResource<Page>> {
 	let res!: InstanceType<typeof OwnResource<Page>>;
 	roots.push(
 		$effect.root(() => {
 			res = new OwnResource<Page>();
-			res.rereadOnChange(() => watched.key);
+			res.rereadOnChange(() => watched.key, settle);
 		})
 	);
 	flushSync();
@@ -190,6 +190,35 @@ describe('OwnResource', () => {
 		flushSync();
 		await vi.waitFor(() => expect(res.data).toEqual({ n: 3 }));
 		expect(calls.fetchOwn).toHaveLength(3);
+	});
+
+	it('settling, reads again at once and after the store has had time to show the change, the later reads moved on by a later change', async () => {
+		vi.useFakeTimers();
+		watched.key = 'a';
+		const res = ownFollowingTheKey(true);
+		answers.next = () => Promise.resolve({ n: 1 });
+		await res.load();
+		calls.fetchOwn.length = 0;
+		watched.key = 'b';
+		flushSync();
+		await vi.advanceTimersByTimeAsync(0);
+		expect(calls.fetchOwn).toHaveLength(1);
+		await vi.advanceTimersByTimeAsync(500);
+		watched.key = 'c';
+		flushSync();
+		await vi.advanceTimersByTimeAsync(0);
+		expect(calls.fetchOwn).toHaveLength(2);
+		await vi.advanceTimersByTimeAsync(999);
+		expect(calls.fetchOwn).toHaveLength(2);
+		await vi.advanceTimersByTimeAsync(1);
+		expect(calls.fetchOwn).toHaveLength(3);
+		await vi.advanceTimersByTimeAsync(2000);
+		expect(calls.fetchOwn).toHaveLength(4);
+		res.dispose();
+		watched.key = 'd';
+		flushSync();
+		await vi.advanceTimersByTimeAsync(5000);
+		expect(calls.fetchOwn).toHaveLength(4);
 	});
 
 	it('reads again, once, when the stream reopened during the load', async () => {

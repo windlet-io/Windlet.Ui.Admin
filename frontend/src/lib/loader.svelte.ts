@@ -7,6 +7,8 @@ import { Reread } from './reread';
 import { live } from './state/live.svelte';
 import { recheckSession, whenSessionResolved } from './state/session.svelte';
 
+export const SETTLE_MS = [1000, 3000];
+
 export class OwnResource<T> {
 	data = $state<T | null>(null);
 	loading = $state(true);
@@ -19,6 +21,7 @@ export class OwnResource<T> {
 	private openedDuringLoad = false;
 	private generation = 0;
 	private failing = false;
+	private settling: ReturnType<typeof setTimeout>[] = [];
 	private readonly reread = new Reread<{ of: number; at: number; data: T }>(
 		async () => {
 			const at = live.fleet.seq;
@@ -54,28 +57,35 @@ export class OwnResource<T> {
 		});
 	}
 
-	rereadOnChange(key: () => string): void {
+	rereadOnChange(key: () => string, settle = false): void {
 		let seen = untrack(key);
 		$effect(() => {
 			const now = key();
 			untrack(() => {
 				if (now === seen) return;
 				seen = now;
-				void this.refresh();
+				this.reread_(settle);
 			});
 		});
 	}
 
-	rereadOnFacts(touches: (fact: AdminFact) => boolean): void {
+	rereadOnFacts(touches: (fact: AdminFact) => boolean, settle = false): void {
 		let seen = untrack(() => live.fleet.seq);
 		$effect(() => {
 			const fleet = live.fleet;
 			untrack(() => {
 				const fresh = fleet.facts.filter((f) => f.seq > seen);
 				seen = fleet.seq;
-				if (fresh.some(touches)) void this.refresh();
+				if (fresh.some(touches)) this.reread_(settle);
 			});
 		});
+	}
+
+	private reread_(settle: boolean): void {
+		void this.refresh();
+		if (!settle) return;
+		for (const timer of this.settling) clearTimeout(timer);
+		this.settling = SETTLE_MS.map((ms) => setTimeout(() => void this.refresh(), ms));
 	}
 
 	private reopened(opened: number): void {
@@ -138,6 +148,8 @@ export class OwnResource<T> {
 	dispose(): void {
 		this.pending = false;
 		this.openedDuringLoad = false;
+		for (const timer of this.settling) clearTimeout(timer);
+		this.settling = [];
 		this.reread.stop();
 	}
 }
