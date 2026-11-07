@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { PlatformSetting } from './apiTypes';
-import { accountIdOf, groupsOf, labelIn, accountProvenance, ACCOUNT_END_WARNING, ACCOUNT_SET_WARNING, askedTitle, askedWarning, answered, freeTabId, awaitedFrom, boundsOf, categoriesOf, edited, GIB, inputOf, NO_EDITS, outcomeOfSet, parseInput, pendingValue, PLATFORMS, provenance, hasSizesScope, SIZES_SCOPE, SET_WARNING, settle, showValue, unitOf } from './settingsView';
+import { accountIdOf, groupsOf, labelIn, shownGroupOf, accountProvenance, ACCOUNT_END_WARNING, ACCOUNT_SET_WARNING, askedTitle, askedWarning, answered, freeTabId, awaitedFrom, boundsOf, categoriesOf, edited, GIB, inputOf, NO_EDITS, outcomeOfSet, parseInput, pendingValue, PLATFORMS, provenance, hasSizesScope, SIZES_SCOPE, SET_WARNING, settle, showValue, unitOf } from './settingsView';
 
 const quota: PlatformSetting & { kind: 'number' } = {
 	kind: 'number',
@@ -63,6 +63,14 @@ describe('a category by size', () => {
 		sized('size.small.image_room_bytes', 'small: image room a node needs'), sized('size.small.download_bytes_per_second', 'small: link speed a node needs'),
 		sized('size.medium.image_room_bytes', 'medium: image room a node needs'), sized('size.medium.download_bytes_per_second', 'medium: link speed a node needs')
 	] };
+
+	it('shows the size the admin chose, and the first size when that one is no longer served', () => {
+		const grouped = groupsOf(sizes);
+		expect(shownGroupOf(grouped, undefined)).toBe('sizes-small');
+		expect(shownGroupOf(grouped, 'sizes-medium')).toBe('sizes-medium');
+		expect(shownGroupOf(grouped, 'sizes-xlarge')).toBe('sizes-small');
+		expect(shownGroupOf({ loose: [], groups: [] }, 'sizes-small')).toBe('');
+	});
 
 	it("gathers each size's settings under it, in the order the API serves the sizes, so one size is managed in one place", () => {
 		const { loose, groups } = groupsOf(sizes);

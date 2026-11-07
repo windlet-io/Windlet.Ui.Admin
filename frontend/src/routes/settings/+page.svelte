@@ -23,6 +23,7 @@
 		freeTabId,
 		groupsOf,
 		labelIn,
+		shownGroupOf,
 		type SettingGroup,
 		awaitedFrom,
 		boundsOf,
@@ -251,7 +252,7 @@
 					<Tabs {tabs} bind:active={() => tab, (id) => (chosen = id)} label="Settings" />
 					{#each categories as category (category.id)}
 						{@const grouped = groupsOf(category)}
-						{@const shownGroup = groupChosen[category.id] ?? grouped.groups[0]?.id ?? ''}
+						{@const shownGroup = shownGroupOf(grouped, groupChosen[category.id])}
 						<div id={`panel-${category.id}`} class="tab-pane" class:one={category.settings.length === 1} class:grouped={grouped.groups.length > 0} role="tabpanel" aria-labelledby={`tab-${category.id}`} hidden={tab !== category.id}>
 							{#if hasSizesScope(category.label)}
 								{@const scopeId = `${category.id}-scope`}

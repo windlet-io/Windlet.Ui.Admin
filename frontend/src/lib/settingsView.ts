@@ -119,17 +119,10 @@ export interface SettingGroup {
 }
 
 export interface GroupedSettings {
-	/** The settings that belong to no one group, such as the fleet's return multiplier among the prices: shown above the groups. */
 	loose: PlatformSetting[];
-	/** One per size (or whatever a category's names hold second, as price.small.consumer.base does), in the order the API serves them. */
 	groups: SettingGroup[];
 }
 
-/**
- * A category's settings by the part of their names that repeats, the size in size.small.disk_bytes and price.small.consumer.base,
- * so a size's settings are managed together rather than spread down the page. A category whose names hold no such part, or one
- * group alone, is not grouped.
- */
 export function groupsOf(category: SettingCategory): GroupedSettings {
 	const keyOf = (s: PlatformSetting) => {
 		const parts = s.name.split('.');
@@ -147,11 +140,14 @@ export function groupsOf(category: SettingCategory): GroupedSettings {
 	};
 }
 
+export function shownGroupOf(grouped: GroupedSettings, chosen: string | undefined): string {
+	return grouped.groups.find(({ id }) => id === chosen)?.id ?? grouped.groups[0]?.id ?? '';
+}
+
 function capitalised(text: string): string {
 	return text.charAt(0).toUpperCase() + text.slice(1);
 }
 
-/** A setting's label within its group, without the group's name its label starts with: "small: disk included" under Small is "Disk included". */
 export function labelIn(setting: PlatformSetting, group: SettingGroup | null): string {
 	if (!group) return setting.label;
 	const name = group.label.toLowerCase();
