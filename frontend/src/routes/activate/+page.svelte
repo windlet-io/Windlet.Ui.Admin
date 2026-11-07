@@ -1,17 +1,19 @@
 <script lang="ts">
-	import { onMount } from 'svelte';
+	import { onMount, untrack } from 'svelte';
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
 	import type { AdminRegistration } from '#lib/apiTypes.js';
-	import { ACTIVATE_HREF, activationHref, agentName, formatUserCode, normaliseUserCode } from '#lib/activation.js';
+	import { ACTIVATE_HREF, activationHref, agentName, decidedBy, formatUserCode, normaliseUserCode, sameAgent } from '#lib/activation.js';
+	import type { AdminFact } from '#lib/adminEvents.js';
 	import ConfirmModal from '#lib/components/ConfirmModal.svelte';
 	import ContentCard from '#lib/components/ContentCard.svelte';
 	import Header from '#lib/components/Header.svelte';
 	import SignInRequired from '#lib/components/SignInRequired.svelte';
 	import { BRAND } from '#lib/config.js';
-	import { fetchOwn } from '#lib/fetchOwn.js';
+	import { fetchOwn, OwnFetchError } from '#lib/fetchOwn.js';
 	import { formatTime } from '#lib/format.js';
 	import { FLEET_HREF } from '#lib/navItems.js';
+	import { connectLive, live } from '#lib/state/live.svelte.js';
 	import { ensureUserLoaded, whenSessionResolved } from '#lib/state/session.svelte.js';
 
 	type Action = 'approve' | 'deny';
@@ -28,6 +30,45 @@
 	let decided = $state<Action | null>(null);
 	let decisionError = $state('');
 	let unconfirmed = $state(false);
+	let attempted = $state<Action | null>(null);
+	let decidedAgent = $state('');
+	let claimed = $state(false);
+
+	let seen = untrack(() => live.fleet.seq);
+	$effect(() => {
+		const fleet = live.fleet;
+		untrack(() => {
+			const fresh = fleet.facts.filter((f) => f.seq > seen);
+			seen = fleet.seq;
+			for (const fact of fresh) if (fact.type === 'AdminRegistrationChanged') void heard(fact);
+		});
+	});
+
+	async function heard(fact: AdminFact & { type: 'AdminRegistrationChanged' }) {
+		if (decided === 'approve') {
+			if (fact.status === 'claimed' && sameAgent(fact.agent, decidedAgent)) claimed = true;
+			return;
+		}
+		const shown = registration;
+		if (!shown || sending || decided || !sameAgent(fact.agent, shown.agentLabel)) return;
+		try {
+			const still = await fetchOwn<AdminRegistration>(activationHref(normaliseUserCode(shown.userCode)));
+			if (registration === shown) registration = still;
+		} catch (err) {
+			if (registration !== shown || !(err instanceof OwnFetchError) || err.status !== 404) return;
+			if (unconfirmed && attempted && decidedBy(fact.status) === attempted) {
+				decidedAgent = shown.agentLabel;
+				decided = attempted;
+				unconfirmed = false;
+				decisionError = '';
+				return;
+			}
+			registration = null;
+			unconfirmed = false;
+			decisionError = '';
+			lookupError = 'This code is no longer waiting: it was approved, denied or collected meanwhile.';
+		}
+	}
 
 	async function lookup() {
 		lookupError = '';
@@ -53,9 +94,11 @@
 
 	async function decide(action: Action) {
 		if (!registration || sending) return;
+		const asking = registration;
 		confirming = false;
 		sending = true;
 		decisionError = '';
+		attempted = action;
 		try {
 			const res = await fetch(ACTIVATE_HREF, {
 				method: 'POST',
@@ -64,6 +107,7 @@
 				body: JSON.stringify({ action, registrationId: registration.registrationId, userCode: registration.userCode, reason: action === 'deny' ? reason : undefined })
 			});
 			if (res.ok) {
+				decidedAgent = asking.agentLabel;
 				decided = action;
 				return;
 			}
@@ -82,6 +126,7 @@
 		void ensureUserLoaded();
 		anonymous = (await whenSessionResolved()) === 'anonymous';
 		ready = true;
+		if (!anonymous) connectLive();
 		if (!anonymous && codeInput) await lookup();
 	});
 </script>
@@ -100,8 +145,12 @@
 				{#if decided === 'approve'}
 					<ContentCard title="Approved" badge="Admin agent">
 						<div class="done" aria-live="polite">
-							<p>The agent receives your admin key the next time it polls; until then nothing has changed.</p>
-							<p>Once it has collected the key, the admin key your last agent held stops working.</p>
+							{#if claimed}
+								<p role="status">The agent has collected your admin key: it acts as you on the admin lane now, and the admin key your last agent held no longer works.</p>
+							{:else}
+								<p>The agent receives your admin key the next time it polls; until then nothing has changed.</p>
+								<p>Once it has collected the key, the admin key your last agent held stops working.</p>
+							{/if}
 							<a class="btn-secondary" href={FLEET_HREF}>Go to the fleet</a>
 						</div>
 					</ContentCard>

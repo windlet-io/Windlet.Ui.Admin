@@ -31,6 +31,9 @@ describe('parseAdminEvent', () => {
 		expect(parseAdminEvent(event('PlatformSettingSet', { value: '1' }))).toBeNull();
 		expect(parseAdminEvent(event('AdminKeyRevoked', { admin: 'subject-1' }))).toMatchObject({ type: 'AdminKeyRevoked', admin: 'subject-1' });
 		expect(parseAdminEvent(event('AdminKeyRevoked', {}))).toBeNull();
+		expect(parseAdminEvent(event('AdminKeyIssued', { admin: 'subject-1' }))).toMatchObject({ type: 'AdminKeyIssued', admin: 'subject-1' });
+		expect(parseAdminEvent(event('AdminRegistrationChanged', { status: 'claimed', agent: 'Claude Code', event: 'AdminRegistrationClaimed' }))).toMatchObject({ type: 'AdminRegistrationChanged', status: 'claimed', agent: 'Claude Code' });
+		expect(parseAdminEvent(event('AdminRegistrationChanged', { agent: 'Claude Code' }))).toBeNull();
 		const rows = [mockNode('mig', NOW)];
 		expect(foldFleet(rows, feed(event('PlatformSettingSet', { name: 'registry.quota_bytes' })), 0)).toEqual(rows);
 	});
@@ -327,5 +330,15 @@ describe('readings', () => {
 		const fresh: NodeReadings = { node_id: detail.node.node_id, driver: null, build: null, devices, download_bytes_per_second: null, download_measured_at: null, link_mbps: null, observed_at: at(60) };
 		expect(withNodeReadings(detail, { [detail.node.node_id]: fresh }).node.observed_at).toBe(at(60));
 		expect(withNodeReadings(detail, {})).toBe(detail);
+	});
+
+	it("moves the node key's last use to readings observed after it and after the key was issued (spec#284)", () => {
+		const detail = mockFleetNodeDetail(MOCK_NODE_IDS.rtx5090, NOW)!;
+		const keyed = { ...detail, key: { label: 'rtx5090', created_at: at(0), last_used_at: at(1), revoked_at: null } };
+		const fresh: NodeReadings = { node_id: detail.node.node_id, driver: null, build: null, devices, download_bytes_per_second: null, download_measured_at: null, link_mbps: null, observed_at: at(60) };
+		expect(withNodeReadings(keyed, { [detail.node.node_id]: fresh }).key?.last_used_at).toBe(at(60));
+		const later = { ...keyed, key: { ...keyed.key, created_at: at(120) } };
+		expect(withNodeReadings(later, { [detail.node.node_id]: fresh }).key?.last_used_at).toBe(at(1));
+		expect(withNodeReadings({ ...keyed, key: null }, { [detail.node.node_id]: fresh }).key).toBeNull();
 	});
 });

@@ -20,7 +20,7 @@
 
 	const res = new OwnResource<Profile>();
 
-	res.rereadOnFacts((fact) => fact.type === 'AdminKeyRevoked');
+	res.rereadOnFacts((fact) => fact.type === 'AdminKeyRevoked' || fact.type === 'AdminKeyIssued' || fact.type === 'AdminRegistrationChanged');
 	onSessionReturn(connectLive);
 
 	let confirming = $state(false);

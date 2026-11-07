@@ -23,6 +23,16 @@ export function activationHref(code: string): string {
 	return code ? `${ACTIVATE_HREF}?code=${formatUserCode(code)}` : ACTIVATE_HREF;
 }
 
+export type Decision = 'approve' | 'deny';
+
+export function decidedBy(status: string): Decision | null {
+	return status === 'approved' ? 'approve' : status === 'denied' ? 'deny' : null;
+}
+
+export function sameAgent(told: string, shown: string): boolean {
+	return agentName(told) === agentName(shown);
+}
+
 export function agentName(label: string): string {
 	return label || 'An agent that gave no name';
 }

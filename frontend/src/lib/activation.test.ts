@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { activationHref, agentName, formatUserCode, isRegistrationId, normaliseUserCode, signInDestination } from './activation';
+import { activationHref, agentName, decidedBy, formatUserCode, isRegistrationId, normaliseUserCode, sameAgent, signInDestination } from './activation';
 
 describe('normaliseUserCode', () => {
 	it('accepts the code however the admin typed it', () => {
@@ -51,5 +51,16 @@ describe('signInDestination', () => {
 		expect(signInDestination('/activate?code=xkcd-7946&utm=mail')).toBe('/activate?code=XKCD-7946');
 		expect(signInDestination('/activate?code=XKCD-7946&next=//evil.example')).toBe('/activate?code=XKCD-7946');
 		expect(signInDestination('/activate?code=nope')).toBe('/activate');
+	});
+});
+
+describe('a registration told on the admin feed (spec#284)', () => {
+	it('names the decision its status records, and none for a claim', () => {
+		expect([decidedBy('approved'), decidedBy('denied'), decidedBy('claimed'), decidedBy('pending')]).toEqual(['approve', 'deny', null, null]);
+	});
+
+	it('matches the agent told to the one shown, as both are named', () => {
+		expect(sameAgent('Claude Code', 'Claude Code')).toBe(true);
+		expect(sameAgent('Claude Code', 'Cursor')).toBe(false);
 	});
 });

@@ -39,6 +39,8 @@ export type AccountPriceSetEvent = Stamp & { type: 'AccountPriceSet'; account: s
 export type AccountSettingSetEvent = Stamp & { type: 'AccountSettingSet'; account: string; name: string };
 
 export type AdminKeyRevokedEvent = Stamp & { type: 'AdminKeyRevoked'; admin: string };
+export type AdminKeyIssuedEvent = Stamp & { type: 'AdminKeyIssued'; admin: string };
+export type AdminRegistrationChangedEvent = Stamp & { type: 'AdminRegistrationChanged'; status: string; agent: string };
 
 export const SUPPORT_TYPES = ['FeedbackSubmitted', 'SupportReplyPosted', 'SupportReplyEmailed', 'SupportReplyEmailRejected', 'SupportThreadClosed'] as const;
 
@@ -52,7 +54,7 @@ export function touchesThread(fact: { type: string; account?: string }, account:
 	return isSupportFact(fact) && fact.account === account;
 }
 
-export type AdminFactEvent = AdminKeyRevokedEvent | SupportFactEvent | JobQueuedEvent | JobPlacedEvent | JobProgressEvent | NodeRegisteredEvent | NodeStateChangedEvent | NodeStatusChangedEvent | PlatformSettingSetEvent | AccountPriceSetEvent | AccountSettingSetEvent;
+export type AdminFactEvent = AdminKeyRevokedEvent | AdminKeyIssuedEvent | AdminRegistrationChangedEvent | SupportFactEvent | JobQueuedEvent | JobPlacedEvent | JobProgressEvent | NodeRegisteredEvent | NodeStateChangedEvent | NodeStatusChangedEvent | PlatformSettingSetEvent | AccountPriceSetEvent | AccountSettingSetEvent;
 
 export type AdminEvent = AdminFactEvent;
 
@@ -104,9 +106,13 @@ export function parseAdminEvent(envelope: CloudEventEnvelope): AdminEvent | null
 		const status = d.status;
 		return node_id && node && NODE_STATUSES.includes(status as NodeStatus) ? { ...stamp, type, node_id, node, status: status as NodeStatus } : null;
 	}
-	if (type === 'AdminKeyRevoked') {
+	if (type === 'AdminKeyRevoked' || type === 'AdminKeyIssued') {
 		const admin = text(d.admin);
 		return admin ? { ...stamp, type, admin } : null;
+	}
+	if (type === 'AdminRegistrationChanged') {
+		const status = text(d.status);
+		return status ? { ...stamp, type, status, agent: text(d.agent) ?? '' } : null;
 	}
 	if (type === 'PlatformSettingSet') {
 		const name = text(d.name);
@@ -189,7 +195,7 @@ export function foldFleet(rows: FleetNode[], live: FleetLive, since: number): Fl
 	if (facts.length === 0) return rows;
 	const nodes = new Map(rows.map((n) => [n.node_id, n]));
 	for (const fact of facts) {
-		if (fact.type === 'JobQueued' || fact.type === 'PlatformSettingSet' || fact.type === 'AccountPriceSet' || fact.type === 'AccountSettingSet' || fact.type === 'AdminKeyRevoked') continue;
+		if (fact.type === 'JobQueued' || fact.type === 'PlatformSettingSet' || fact.type === 'AccountPriceSet' || fact.type === 'AccountSettingSet' || fact.type === 'AdminKeyRevoked' || fact.type === 'AdminKeyIssued' || fact.type === 'AdminRegistrationChanged') continue;
 		if (isSupportFact(fact)) continue;
 		if (fact.type === 'NodeRegistered') {
 			if (!nodes.has(fact.node_id)) {
@@ -318,5 +324,9 @@ export function withReadings(nodes: FleetNode[], readings: Record<string, NodeRe
 
 export function withNodeReadings(detail: FleetNodeDetail, readings: Record<string, NodeReadings>): FleetNodeDetail {
 	const [node] = withReadings([detail.node], readings);
-	return node === detail.node || !node ? detail : { ...detail, node };
+	if (node === detail.node || !node) return detail;
+	const key = detail.key;
+	const seen = node.observed_at;
+	const used = key && seen && (!key.created_at || Date.parse(seen) >= Date.parse(key.created_at)) && (!key.last_used_at || Date.parse(seen) > Date.parse(key.last_used_at));
+	return { ...detail, node, key: used ? { ...key, last_used_at: seen } : key };
 }
