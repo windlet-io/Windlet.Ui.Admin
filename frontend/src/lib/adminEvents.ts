@@ -327,6 +327,6 @@ export function withNodeReadings(detail: FleetNodeDetail, readings: Record<strin
 	if (node === detail.node || !node) return detail;
 	const key = detail.key;
 	const seen = node.observed_at;
-	const used = key && seen && (!key.created_at || Date.parse(seen) >= Date.parse(key.created_at)) && (!key.last_used_at || Date.parse(seen) > Date.parse(key.last_used_at));
+	const used = key && !key.revoked_at && seen && (!key.created_at || Date.parse(seen) >= Date.parse(key.created_at)) && (!key.last_used_at || Date.parse(seen) > Date.parse(key.last_used_at));
 	return { ...detail, node, key: used ? { ...key, last_used_at: seen } : key };
 }

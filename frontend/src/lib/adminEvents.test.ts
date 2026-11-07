@@ -340,5 +340,6 @@ describe('readings', () => {
 		const later = { ...keyed, key: { ...keyed.key, created_at: at(120) } };
 		expect(withNodeReadings(later, { [detail.node.node_id]: fresh }).key?.last_used_at).toBe(at(1));
 		expect(withNodeReadings({ ...keyed, key: null }, { [detail.node.node_id]: fresh }).key).toBeNull();
+		expect(withNodeReadings({ ...keyed, key: { ...keyed.key, revoked_at: at(2) } }, { [detail.node.node_id]: fresh }).key?.last_used_at).toBe(at(1));
 	});
 });

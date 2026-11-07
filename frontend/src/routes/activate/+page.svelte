@@ -3,8 +3,7 @@
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
 	import type { AdminRegistration } from '#lib/apiTypes.js';
-	import { ACTIVATE_HREF, activationHref, agentName, decidedBy, formatUserCode, normaliseUserCode, sameAgent } from '#lib/activation.js';
-	import type { AdminFact } from '#lib/adminEvents.js';
+	import { ACTIVATE_HREF, activationHref, agentName, formatUserCode, normaliseUserCode, onTold, takenWhenGone, type Told } from '#lib/activation.js';
 	import ConfirmModal from '#lib/components/ConfirmModal.svelte';
 	import ContentCard from '#lib/components/ContentCard.svelte';
 	import Header from '#lib/components/Header.svelte';
@@ -14,7 +13,7 @@
 	import { formatTime } from '#lib/format.js';
 	import { FLEET_HREF } from '#lib/navItems.js';
 	import { connectLive, live } from '#lib/state/live.svelte.js';
-	import { ensureUserLoaded, whenSessionResolved } from '#lib/state/session.svelte.js';
+	import { ensureUserLoaded, onSessionReturn, whenSessionResolved } from '#lib/state/session.svelte.js';
 
 	type Action = 'approve' | 'deny';
 
@@ -34,38 +33,64 @@
 	let decidedAgent = $state('');
 	let claimed = $state(false);
 
+	let held: Told[] = [];
+
+	onSessionReturn(connectLive);
+
 	let seen = untrack(() => live.fleet.seq);
 	$effect(() => {
 		const fleet = live.fleet;
 		untrack(() => {
 			const fresh = fleet.facts.filter((f) => f.seq > seen);
 			seen = fleet.seq;
-			for (const fact of fresh) if (fact.type === 'AdminRegistrationChanged') void heard(fact);
+			for (const fact of fresh) if (fact.type === 'AdminRegistrationChanged') heard(fact);
 		});
 	});
 
-	async function heard(fact: AdminFact & { type: 'AdminRegistrationChanged' }) {
-		if (decided === 'approve') {
-			if (fact.status === 'claimed' && sameAgent(fact.agent, decidedAgent)) claimed = true;
-			return;
-		}
+	let opened = untrack(() => live.opened);
+	$effect(() => {
+		const now = live.opened;
+		if (now === opened) return;
+		opened = now;
+		untrack(() => {
+			if (registration && !decided) void lookAgain(null);
+		});
+	});
+
+	function heard(told: Told) {
+		const now = onTold({ decided, decidedAgent, shownAgent: registration?.agentLabel ?? null, sending }, told);
+		if (now === 'claimed') claimed = true;
+		else if (now === 'hold') held.push(told);
+		else if (now === 'look') void lookAgain(told);
+	}
+
+	async function lookAgain(told: Told | null) {
 		const shown = registration;
-		if (!shown || sending || decided || !sameAgent(fact.agent, shown.agentLabel)) return;
+		if (!shown) return;
 		try {
 			const still = await fetchOwn<AdminRegistration>(activationHref(normaliseUserCode(shown.userCode)));
-			if (registration === shown) registration = still;
+			if (registration !== shown) return;
+			if (decided || sending) {
+				if (told) heard(told);
+				return;
+			}
+			registration = still;
 		} catch (err) {
 			if (registration !== shown || !(err instanceof OwnFetchError) || err.status !== 404) return;
-			if (unconfirmed && attempted && decidedBy(fact.status) === attempted) {
+			if (decided || sending) {
+				if (told) heard(told);
+				return;
+			}
+			const taken = takenWhenGone(unconfirmed, attempted, told);
+			unconfirmed = false;
+			decisionError = '';
+			if (taken) {
 				decidedAgent = shown.agentLabel;
-				decided = attempted;
-				unconfirmed = false;
-				decisionError = '';
+				claimed = taken.claimed;
+				decided = taken.decided;
 				return;
 			}
 			registration = null;
-			unconfirmed = false;
-			decisionError = '';
 			lookupError = 'This code is no longer waiting: it was approved, denied or collected meanwhile.';
 		}
 	}
@@ -83,8 +108,10 @@
 		codeInput = formatUserCode(code);
 		void goto(activationHref(code), { shallow: true, replace: true });
 		looking = true;
+		const openedBefore = live.opened;
 		try {
 			registration = await fetchOwn<AdminRegistration>(activationHref(code));
+			if (live.opened !== openedBefore) void lookAgain(null);
 		} catch (err) {
 			lookupError = err instanceof Error ? err.message : 'The code could not be looked up. Try again.';
 		} finally {
@@ -118,6 +145,7 @@
 			decisionError = 'The decision could not be sent. Check your connection and try again.';
 		} finally {
 			sending = false;
+			for (const told of held.splice(0)) heard(told);
 		}
 	}
 

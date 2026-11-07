@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { activationHref, agentName, decidedBy, formatUserCode, isRegistrationId, normaliseUserCode, sameAgent, signInDestination } from './activation';
+import { activationHref, agentName, decidedBy, formatUserCode, isRegistrationId, normaliseUserCode, onTold, sameAgent, signInDestination, takenWhenGone } from './activation';
 
 describe('normaliseUserCode', () => {
 	it('accepts the code however the admin typed it', () => {
@@ -56,11 +56,48 @@ describe('signInDestination', () => {
 
 describe('a registration told on the admin feed (spec#284)', () => {
 	it('names the decision its status records, and none for a claim', () => {
-		expect([decidedBy('approved'), decidedBy('denied'), decidedBy('claimed'), decidedBy('pending')]).toEqual(['approve', 'deny', null, null]);
+		expect([decidedBy('approved'), decidedBy('denied'), decidedBy('claimed'), decidedBy('pending')]).toEqual(['approve', 'deny', 'approve', null]);
 	});
 
 	it('matches the agent told to the one shown, as both are named', () => {
 		expect(sameAgent('Claude Code', 'Claude Code')).toBe(true);
 		expect(sameAgent('Claude Code', 'Cursor')).toBe(false);
+	});
+});
+
+describe('onTold', () => {
+	const page = { decided: null, decidedAgent: '', shownAgent: 'Claude Code', sending: false };
+
+	it('looks the shown code up again when its agent is told changed', () => {
+		expect(onTold(page, { status: 'approved', agent: 'Claude Code' })).toBe('look');
+		expect(onTold(page, { status: 'denied', agent: 'Cursor' })).toBe('none');
+		expect(onTold({ ...page, shownAgent: null }, { status: 'approved', agent: 'Claude Code' })).toBe('none');
+	});
+
+	it('holds what it is told while its own decision is being sent', () => {
+		expect(onTold({ ...page, sending: true }, { status: 'approved', agent: 'Claude Code' })).toBe('hold');
+	});
+
+	it('after its own approval says only when that agent collected its key', () => {
+		const approved = { ...page, decided: 'approve' as const, decidedAgent: 'Claude Code' };
+		expect(onTold(approved, { status: 'claimed', agent: 'Claude Code' })).toBe('claimed');
+		expect(onTold(approved, { status: 'claimed', agent: 'Cursor' })).toBe('none');
+		expect(onTold(approved, { status: 'approved', agent: 'Claude Code' })).toBe('none');
+		expect(onTold({ ...approved, decided: 'deny' }, { status: 'claimed', agent: 'Claude Code' })).toBe('none');
+	});
+});
+
+describe('takenWhenGone', () => {
+	it('takes an unconfirmed decision as taken when the code is gone and the told status is that decision', () => {
+		expect(takenWhenGone(true, 'approve', { status: 'approved', agent: 'a' })).toEqual({ decided: 'approve', claimed: false });
+		expect(takenWhenGone(true, 'approve', { status: 'claimed', agent: 'a' })).toEqual({ decided: 'approve', claimed: true });
+		expect(takenWhenGone(true, 'deny', { status: 'denied', agent: 'a' })).toEqual({ decided: 'deny', claimed: false });
+	});
+
+	it('says the code is gone otherwise', () => {
+		expect(takenWhenGone(true, 'approve', { status: 'denied', agent: 'a' })).toBeNull();
+		expect(takenWhenGone(false, 'approve', { status: 'approved', agent: 'a' })).toBeNull();
+		expect(takenWhenGone(true, null, { status: 'approved', agent: 'a' })).toBeNull();
+		expect(takenWhenGone(true, 'approve', null)).toBeNull();
 	});
 });

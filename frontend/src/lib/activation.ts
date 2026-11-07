@@ -26,7 +26,37 @@ export function activationHref(code: string): string {
 export type Decision = 'approve' | 'deny';
 
 export function decidedBy(status: string): Decision | null {
-	return status === 'approved' ? 'approve' : status === 'denied' ? 'deny' : null;
+	return status === 'approved' || status === 'claimed' ? 'approve' : status === 'denied' ? 'deny' : null;
+}
+
+export interface Told {
+	status: string;
+	agent: string;
+}
+
+export interface ActivatePage {
+	decided: Decision | null;
+	decidedAgent: string;
+	shownAgent: string | null;
+	sending: boolean;
+}
+
+export type Heard = 'claimed' | 'hold' | 'look' | 'none';
+
+export function onTold(page: ActivatePage, told: Told): Heard {
+	if (page.decided) return page.decided === 'approve' && told.status === 'claimed' && sameAgent(told.agent, page.decidedAgent) ? 'claimed' : 'none';
+	if (page.shownAgent === null || !sameAgent(told.agent, page.shownAgent)) return 'none';
+	return page.sending ? 'hold' : 'look';
+}
+
+export interface Taken {
+	decided: Decision;
+	claimed: boolean;
+}
+
+export function takenWhenGone(unconfirmed: boolean, attempted: Decision | null, told: Told | null): Taken | null {
+	if (!unconfirmed || !attempted || !told || decidedBy(told.status) !== attempted) return null;
+	return { decided: attempted, claimed: told.status === 'claimed' };
 }
 
 export function sameAgent(told: string, shown: string): boolean {
