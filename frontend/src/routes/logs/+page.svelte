@@ -13,7 +13,7 @@
 	import Pager from '#lib/components/Pager.svelte';
 	import { BRAND } from '#lib/config.js';
 	import { fetchOwn, OwnFetchError } from '#lib/fetchOwn.js';
-	import { folds, LIVE_TABLE_MAX, notYetStored, recentLines, SETTLE_MS, slid, summaryWith, tableWith, type PlatformLogs } from '#lib/liveLogs.js';
+	import { folds, LIVE_TABLE_MAX, unseen, notYetStored, recentLines, SETTLE_MS, slid, summaryWith, tableWith, type PlatformLogs } from '#lib/liveLogs.js';
 	import { EMPTY_TABLE, heldPast, logsPath, NO_LOG_FILTER, readingFurther, orderBy, released, tableHeld, toggledLine, withFirstRead, withOlder, withRead, type LogFilterState, type LogTable } from '#lib/logFilter.js';
 	import { connectLive, live, onPlatformLogs, toldPlatformLogs } from '#lib/state/live.svelte.js';
 	import { Paging } from '#lib/state/paging.svelte.js';
@@ -35,9 +35,9 @@
 	let asked = 0;
 	let reading = 0;
 	let unread = false;
-	// New lines come on the admin stream (PlatformLogs); a read of the store happens only when the stream says so: a filter the store
-	// alone answers, lines missed, the stream opened again, lines held back while paused or reading a line, or the window slid on.
 	let behind = false;
+	let inFlight = false;
+	let readAgain = false;
 	let settle: ReturnType<typeof setTimeout> | null = null;
 	let seenOpened = live.opened;
 	let wasHeld = false;
@@ -47,12 +47,27 @@
 		void refresh();
 	});
 
-	/** A read once the store holds what the stream told: the collector writes to it in batches. */
+	function streamRead(): void {
+		if (paused || session.expired || document.visibilityState !== 'visible') {
+			behind = true;
+			return;
+		}
+		if (inFlight) {
+			readAgain = true;
+			return;
+		}
+		void refresh();
+	}
+
 	function settled(): void {
 		settle ??= setTimeout(() => {
 			settle = null;
-			void refresh();
+			streamRead();
 		}, SETTLE_MS);
+	}
+
+	function shown(): void {
+		if (document.visibilityState === 'visible' && behind && !paused) void refresh();
 	}
 
 	function heard(told: PlatformLogs): void {
@@ -62,14 +77,15 @@
 			return;
 		}
 		if (told.missed || !folds(filter)) return settled();
-		if (slid(filter, summary, Date.now())) return void refresh();
-		summary = summaryWith(summary, filter, told.lines);
+		if (slid(filter, summary, Date.now())) return streamRead();
+		const fresh = unseen(told.lines, table.lines);
+		summary = summaryWith(summary, filter, fresh);
 		if (tableHeld(table)) {
 			behind = true;
 			return;
 		}
-		table = tableWith(table, filter, told.lines);
-		if (table.lines.length > LIVE_TABLE_MAX) void refresh();
+		table = tableWith(table, filter, fresh);
+		if (table.lines.length > LIVE_TABLE_MAX) streamRead();
 	}
 
 	$effect(() => {
@@ -106,7 +122,7 @@
 
 	async function refresh(): Promise<void> {
 		const ask = ++asked;
-		behind = false;
+		inFlight = true;
 		try {
 			const answer = await fetchOwn<LogsAnswer>(logsPath(filter, Date.now(), null, linePaging.size));
 			if (ask !== asked) return;
@@ -118,10 +134,18 @@
 			summary = answer.summary && told.length > 0 ? summaryWith(answer.summary, filter, told) : answer.summary;
 			const read = first ? withFirstRead(table, answer) : withRead(table, answer);
 			table = tableHeld(read) ? read : tableWith(read, filter, told);
+			if (!tableHeld(read)) behind = false;
 		} catch (err) {
 			if (ask === asked) failed(err);
 		} finally {
-			if (ask === asked) loading = false;
+			if (ask === asked) {
+				loading = false;
+				inFlight = false;
+				if (readAgain) {
+					readAgain = false;
+					streamRead();
+				}
+			}
 		}
 	}
 
@@ -183,8 +207,10 @@
 		void ensureUserLoaded();
 		void start();
 		const stop = onPlatformLogs(heard);
+		document.addEventListener('visibilitychange', shown);
 		return () => {
 			stop();
+			document.removeEventListener('visibilitychange', shown);
 			if (settle) clearTimeout(settle);
 			settle = null;
 			asked += 1;

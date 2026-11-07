@@ -3,12 +3,9 @@ import { RANGES, type LogFilterState, type LogTable } from './logFilter';
 
 export const PLATFORM_LOGS_TYPE = 'PlatformLogs';
 
-/** The collector's batch to the store and the store's refresh: a line told live is in the store's answers this long after. */
 export const SETTLE_MS = 7_000;
-/** How long a told line is kept to fold into a read the store answered before it held the line. */
 export const RECENT_MS = 60_000;
 export const RECENT_MAX = 500;
-/** The most lines the table holds from the stream before it reads the first page again. */
 export const LIVE_TABLE_MAX = 1_000;
 
 const ERROR_LEVELS = ['Error', 'Critical'];
@@ -47,19 +44,28 @@ function lineOf(value: unknown): LogLine | null {
 	};
 }
 
-/** A PlatformLogs telemetry's data: the lines that read as list-log-lines answers them, and whether the stream was told it missed some. */
 export function platformLogsOf(data: Record<string, unknown>): PlatformLogs | null {
 	if (!Array.isArray(data.lines)) return null;
 	const lines = data.lines.map(lineOf).filter((l): l is LogLine => l !== null);
 	return { lines, missed: data.missed === true };
 }
 
-/** The same line however it was read: off the stream or from the store. */
 export function sameLine(line: LogLine): string {
 	return `${Date.parse(line.at)}|${line.service}|${line.level}|${line.message}`;
 }
 
-/** Whether new lines can be folded as they are told: the store's text search and the other orders are the store's to answer. */
+export function unseen(lines: LogLine[], seen: LogLine[]): LogLine[] {
+	const copies = new Map<string, number>();
+	for (const line of seen) copies.set(sameLine(line), (copies.get(sameLine(line)) ?? 0) + 1);
+	return lines.filter((line) => {
+		const key = sameLine(line);
+		const left = copies.get(key) ?? 0;
+		if (left === 0) return true;
+		copies.set(key, left - 1);
+		return false;
+	});
+}
+
 export function folds(filter: LogFilterState): boolean {
 	return filter.text.trim() === '' && filter.sort === 'at' && filter.order === 'desc';
 }
@@ -71,7 +77,6 @@ function inWindow(filter: LogFilterState, at: number): boolean {
 	return !(at < from) && !(at > to);
 }
 
-/** What every count shares, as the store reads it: the window, the level and the correlation id (never the text: see folds). */
 export function sharedMatch(filter: LogFilterState, line: LogLine): boolean {
 	if (!inWindow(filter, Date.parse(line.at))) return false;
 	if (filter.level === 'Error' ? !ERROR_LEVELS.includes(line.level) : filter.level !== '' && line.level !== filter.level) return false;
@@ -79,7 +84,6 @@ export function sharedMatch(filter: LogFilterState, line: LogLine): boolean {
 	return correlationId === '' || line.correlationId === correlationId;
 }
 
-/** The services narrowing, which every count but the services' own obeys. */
 export function narrowedMatch(filter: LogFilterState, line: LogLine): boolean {
 	if (filter.service.length > 0 && !filter.service.includes(line.service)) return false;
 	return !filter.excludeService.includes(line.service) && sharedMatch(filter, line);
@@ -103,7 +107,6 @@ function onTimeline(timeline: LogBucket[], bucket: string, at: number, error: bo
 	return next;
 }
 
-/** The summary with new lines counted as the store would count them: the services' panel by the shared filter, the rest narrowed. */
 export function summaryWith(summary: LogSummary, filter: LogFilterState, lines: LogLine[]): LogSummary {
 	let next = summary;
 	for (const line of lines) {
@@ -124,26 +127,18 @@ export function summaryWith(summary: LogSummary, filter: LogFilterState, lines: 
 	return next;
 }
 
-/** The newest first table with new lines in place; a line it shows already is not shown twice. */
 export function tableWith(table: LogTable, filter: LogFilterState, lines: LogLine[]): LogTable {
-	const shown = new Set(table.lines.map(sameLine));
-	const fresh = lines.filter((l) => narrowedMatch(filter, l) && !shown.has(sameLine(l)));
+	const fresh = unseen(lines, table.lines).filter((l) => narrowedMatch(filter, l));
 	if (fresh.length === 0) return table;
 	return { ...table, lines: [...fresh, ...table.lines].sort((a, b) => Date.parse(b.at) - Date.parse(a.at)) };
 }
 
-/**
- * The told lines a read did not answer because the store did not hold them yet: newer than the oldest line it answered when it answered
- * a full page (older ones may lie past the page), any when it answered all there is, and never one it answered.
- */
 export function notYetStored(told: LogLine[], answered: LogLine[], after: string | null, filter: LogFilterState): LogLine[] {
 	if (!folds(filter)) return [];
-	const stored = new Set(answered.map(sameLine));
 	const oldest = answered.length > 0 ? Date.parse(answered[answered.length - 1].at) : null;
-	return told.filter((l) => narrowedMatch(filter, l) && !stored.has(sameLine(l)) && (after === null || oldest === null || Date.parse(l.at) >= oldest));
+	return unseen(told, answered).filter((l) => narrowedMatch(filter, l) && (after === null || oldest === null || Date.parse(l.at) >= oldest));
 }
 
-/** Whether a relative window has slid a tenth of its span past the summary's start, so the summary holds lines it no longer covers. */
 export function slid(filter: LogFilterState, summary: LogSummary, now: number): boolean {
 	const span = RANGES.find((r) => r.id === filter.range)?.ms ?? 0;
 	if (filter.range === 'custom' || span === 0) return false;
@@ -155,7 +150,6 @@ export interface Told {
 	lines: LogLine[];
 }
 
-/** The lines told in the last RECENT_MS, at most RECENT_MAX, the newest kept. */
 export function keptRecent(recent: Told[], heard: Told): Told[] {
 	const kept = [...recent.filter((t) => heard.at - t.at <= RECENT_MS), heard];
 	let lines = 0;

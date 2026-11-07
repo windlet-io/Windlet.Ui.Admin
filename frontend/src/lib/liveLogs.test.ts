@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { LogLine, LogSummary } from './apiTypes';
-import { folds, keptRecent, narrowedMatch, notYetStored, platformLogsOf, RECENT_MAX, RECENT_MS, recentLines, sharedMatch, slid, summaryWith, tableWith } from './liveLogs';
+import { folds, keptRecent, narrowedMatch, notYetStored, platformLogsOf, RECENT_MAX, RECENT_MS, recentLines, sharedMatch, slid, summaryWith, tableWith, unseen } from './liveLogs';
 import { EMPTY_TABLE, NO_LOG_FILTER, type LogFilterState } from './logFilter';
 
 function line(at: string, service = 'windlet-market', level = 'Information', message = `at ${at}`, correlationId: string | null = null): LogLine {
@@ -118,6 +118,15 @@ describe('tableWith', () => {
 		expect(next.lines.map((l) => l.at)).toEqual(['2026-11-07T18:00:02Z', '2026-11-07T18:00:01Z', '2026-11-07T18:00:00Z']);
 		expect(next.after).toBe('cursor');
 		expect(tableWith(shown, NO_LOG_FILTER, [line('2026-11-07T18:00:00Z')])).toBe(shown);
+	});
+});
+
+describe('unseen', () => {
+	it('matches the same line by count, so a line logged twice in one millisecond is two lines', () => {
+		const ok = line('2026-11-07T18:00:00Z', 'windlet-api', 'Information', 'ok');
+		expect(unseen([ok, ok, ok], [ok])).toEqual([ok, ok]);
+		expect(unseen([ok], [ok, ok])).toEqual([]);
+		expect(notYetStored([ok, ok], [ok], null, NO_LOG_FILTER)).toEqual([ok]);
 	});
 });
 

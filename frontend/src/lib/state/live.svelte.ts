@@ -28,13 +28,11 @@ let lastEventId: string | null = null;
 const platformLogsListeners = new Set<PlatformLogsListener>();
 let recentPlatformLogs: Told[] = [];
 
-/** Hears the platform's new log lines as the admin stream tells them; the returned function stops it. */
 export function onPlatformLogs(listener: PlatformLogsListener): () => void {
 	platformLogsListeners.add(listener);
 	return () => platformLogsListeners.delete(listener);
 }
 
-/** The lines told in the last minute, to fold into a read the log store answered before it held them. */
 export function toldPlatformLogs(): Told[] {
 	return recentPlatformLogs;
 }
