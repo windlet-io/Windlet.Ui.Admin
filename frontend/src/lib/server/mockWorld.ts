@@ -103,7 +103,9 @@ function titleOf(o: SetOffer): string {
 const perHour = (perSecond: number) => Math.round(perSecond * 3600 * 1_000_000) / 1_000_000;
 
 export function mockOffers(t0 = MOCK_T0, now = Date.now()): OffersAnswer {
-	const names = mockFleetAt(t0, now).nodes.flatMap((n) => n.devices.filter(isCompute).map((d) => d.name.trim()));
+	const names = mockFleetAt(t0, now)
+		.nodes.filter((n) => n.on_market && n.state === 'up')
+		.flatMap((n) => n.devices.filter(isCompute).map((d) => d.name.trim()));
 	const offers = heldOffers();
 	const unsold = new Map<string, number>();
 	for (const name of names) if (!offerNaming(name, offers)) unsold.set(name, (unsold.get(name) ?? 0) + 1);

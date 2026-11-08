@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { applyAdminEvent, foldFleet, freshFleetLive } from '#lib/adminEvents.js';
 import { MIG_INSTANCES, MOCK_BUILD, MOCK_NODE_IDS, MOCK_ORDERS } from '#lib/mockFixtures.js';
 import { buildTimeline } from '#lib/mockTimeline.js';
-import { mockFleetAt, mockFleetNodeAt } from './mockWorld';
+import { isCompute } from '#lib/fleetView.js';
+import { mockFleetAt, mockFleetNodeAt, mockOffers } from './mockWorld';
 
 const T0 = Date.parse('2026-10-26T12:00:00Z');
 const at = (seconds: number) => T0 + seconds * 1000;
@@ -102,5 +103,21 @@ describe('the mock fleet as the API would read it at a moment of the script', ()
 			const folded = foldFleet(mockFleetAt(T0, at(from)).nodes, live, 0);
 			expect(state(folded)).toEqual(state(mockFleetAt(T0, at(to)).nodes));
 		}
+	});
+	it('counts the cards of get-offers on the nodes open and up alone, so the closed node never counts and the hosted one drops out once it is lost', () => {
+		const counted = (seconds: number) => {
+			const offers = mockOffers(T0, at(seconds));
+			return offers.offers.reduce((sum, o) => sum + o.cards, 0) + offers.unsold.reduce((sum, u) => sum + u.cards, 0);
+		};
+		const placeable = (seconds: number) =>
+			mockFleetAt(T0, at(seconds))
+				.nodes.filter((n) => n.on_market && n.state === 'up')
+				.reduce((sum, n) => sum + n.devices.filter(isCompute).length, 0);
+		const hosted = node(0, MOCK_NODE_IDS.rtx4090)?.devices.filter(isCompute).length ?? 0;
+		expect(hosted).toBeGreaterThan(0);
+		expect(counted(0)).toBe(placeable(0));
+		expect(counted(60)).toBe(placeable(60));
+		expect(counted(80)).toBe(placeable(80));
+		expect(counted(60) - counted(80)).toBe(hosted);
 	});
 });
