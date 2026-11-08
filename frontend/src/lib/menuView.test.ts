@@ -196,13 +196,13 @@ describe('the menu as edited', () => {
 		expect(isOffersFact(fact('menu.filters') as never)).toBe(false);
 	});
 
-	it('reads the cards on the market again on the menu lists, a node registered and a node status, never on a node state (a lost node still counts) nor an order', () => {
+	it('reads the cards on the market again on the menu lists, a node registered, a node status and a node state (a closed or lost node no longer counts), never on an order', () => {
 		const told = (type: string, extra: Record<string, unknown> = {}) => ({ type, id: 'e', time: '', seq: 1, ...extra }) as never;
 		expect(isCardsFact(told('PlatformSettingSet', { name: 'menu.offers' }))).toBe(true);
 		expect(isCardsFact(told('PlatformSettingSet', { name: 'registry.quota_bytes' }))).toBe(false);
 		expect(isCardsFact(told('NodeRegistered'))).toBe(true);
 		expect(isCardsFact(told('NodeStatusChanged'))).toBe(true);
-		expect(isCardsFact(told('NodeStateChanged'))).toBe(false);
+		expect(isCardsFact(told('NodeStateChanged'))).toBe(true);
 		expect(isCardsFact(told('JobPlaced'))).toBe(false);
 	});
 

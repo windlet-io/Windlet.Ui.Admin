@@ -21,7 +21,7 @@ export function isMenuFact(fact: AdminFact): boolean {
 }
 
 export function isCardsFact(fact: AdminFact): boolean {
-	return isMenuFact(fact) || fact.type === 'NodeRegistered' || fact.type === 'NodeStatusChanged';
+	return isMenuFact(fact) || fact.type === 'NodeRegistered' || fact.type === 'NodeStatusChanged' || fact.type === 'NodeStateChanged';
 }
 
 export function deviceNamesOf(readings: Record<string, NodeReadings>): string {
