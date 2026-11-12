@@ -480,6 +480,22 @@ export interface SiteEvent {
 	count: number;
 }
 
+export interface SiteCountry {
+	country: string;
+	users: number;
+}
+
+export interface SiteDeviceCategory {
+	category: string;
+	users: number;
+}
+
+export interface SiteSource {
+	channel: string;
+	source: string;
+	users: number;
+}
+
 export interface SiteAnalytics {
 	configured: true;
 	days: number;
@@ -490,6 +506,10 @@ export interface SiteAnalytics {
 	daily: SiteDay[];
 	top_pages: SitePage[];
 	top_events: SiteEvent[];
+	realtime_countries: SiteCountry[];
+	countries: SiteCountry[];
+	device_categories: SiteDeviceCategory[];
+	sources: SiteSource[];
 }
 
 export type SiteAnalyticsAnswer = SiteAnalytics | { configured: false };

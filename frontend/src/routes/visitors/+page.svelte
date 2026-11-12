@@ -13,7 +13,7 @@
 	import { OwnResource } from '#lib/loader.svelte.js';
 	import { connectLive } from '#lib/state/live.svelte.js';
 	import { ensureUserLoaded, onSessionReturn, session } from '#lib/state/session.svelte.js';
-	import { bars, CONSENT_NOTE, filledDays, reportFor, share, visitorsPath, windowOf, WINDOWS, type VisitorWindow } from '#lib/visitorsView.js';
+	import { bars, categoryName, CONSENT_NOTE, filledDays, nowFrom, reportFor, share, sourceName, visitorsPath, windowOf, WINDOWS, type VisitorWindow } from '#lib/visitorsView.js';
 
 	const CHART_W = 600;
 	const CHART_H = 120;
@@ -27,6 +27,9 @@
 	const drawn = $derived(bars(daily, CHART_W, CHART_H));
 	const topViews = $derived(report?.top_pages[0]?.views ?? 0);
 	const topCount = $derived(report?.top_events[0]?.count ?? 0);
+	const topCountry = $derived(report?.countries[0]?.users ?? 0);
+	const topCategory = $derived(Math.max(0, ...(report?.device_categories.map((d) => d.users) ?? [])));
+	const topSource = $derived(report?.sources[0]?.users ?? 0);
 
 	function read(): void {
 		void res.load(visitorsPath(days));
@@ -73,7 +76,7 @@
 				</ContentCard>
 			{:else if !res.loading && report}
 				<div class="stat-grid">
-					<StatTile label="Visitors now" value={String(report.realtime_users)} sub="in the last 30 minutes" live={report.realtime_users > 0} />
+					<StatTile label="Visitors now" value={String(report.realtime_users)} sub={nowFrom(report.realtime_countries)} live={report.realtime_users > 0} />
 					<StatTile label="Visitors" value={String(report.active_users)} sub={`in ${report.days} days`} />
 					<StatTile label="Page views" value={String(report.top_pages.reduce((sum, p) => sum + p.views, 0))} sub="on the top 10 pages" />
 				</div>
@@ -118,6 +121,54 @@
 										<span class="bar" style={`width: ${share(row.count, topCount)}%`}></span>
 										<span class="name" title={row.name}>{row.name}</span>
 										<span class="num">{row.count}</span>
+									</li>
+								{/each}
+							</ol>
+						{/if}
+					</ContentCard>
+				</div>
+
+				<div class="lists thirds">
+					<ContentCard title="Countries" subtitle="Where visitors are, by country, never a city">
+						{#if report.countries.length === 0}
+							<EmptyState title="No country yet" description="Countries show here once Google has counted a day's visitors." />
+						{:else}
+							<ol class="rows">
+								{#each report.countries as row (row.country)}
+									<li>
+										<span class="bar" style={`width: ${share(row.users, topCountry)}%`}></span>
+										<span class="name plain" title={row.country}>{row.country}</span>
+										<span class="num">{row.users}</span>
+									</li>
+								{/each}
+							</ol>
+						{/if}
+					</ContentCard>
+					<ContentCard title="Device categories" subtitle="Desktop, mobile or tablet">
+						{#if report.device_categories.length === 0}
+							<EmptyState title="No category yet" description="Desktop, mobile and tablet show here once Google has counted a day's visitors." />
+						{:else}
+							<ol class="rows">
+								{#each report.device_categories as row (row.category)}
+									<li>
+										<span class="bar" style={`width: ${share(row.users, topCategory)}%`}></span>
+										<span class="name plain">{categoryName(row.category)}</span>
+										<span class="num">{row.users}</span>
+									</li>
+								{/each}
+							</ol>
+						{/if}
+					</ContentCard>
+					<ContentCard title="Sources" subtitle="How visitors came: the channel, and the site that sent them">
+						{#if report.sources.length === 0}
+							<EmptyState title="No source yet" description="Search, links from other sites, direct visits and ads show here once Google has counted a day's visitors." />
+						{:else}
+							<ol class="rows">
+								{#each report.sources as row (`${row.channel} ${row.source}`)}
+									<li>
+										<span class="bar" style={`width: ${share(row.users, topSource)}%`}></span>
+										<span class="name plain" title={sourceName(row)}>{sourceName(row)}</span>
+										<span class="num">{row.users}</span>
 									</li>
 								{/each}
 							</ol>
@@ -256,6 +307,10 @@
 		white-space: nowrap;
 	}
 
+	.plain {
+		font-family: inherit;
+	}
+
 	.num {
 		font-variant-numeric: tabular-nums;
 		text-align: right;
@@ -276,6 +331,12 @@
 
 		.lists {
 			grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+		}
+	}
+
+	@media (min-width: 1024px) {
+		.thirds {
+			grid-template-columns: repeat(3, minmax(0, 1fr));
 		}
 	}
 </style>

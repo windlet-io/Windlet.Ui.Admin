@@ -1,4 +1,4 @@
-import type { SiteAnalytics, SiteAnalyticsAnswer, SiteDay } from './apiTypes';
+import type { SiteAnalytics, SiteAnalyticsAnswer, SiteCountry, SiteDay, SiteSource } from './apiTypes';
 
 export const WINDOWS = [7, 30, 90] as const;
 export type VisitorWindow = (typeof WINDOWS)[number];
@@ -53,4 +53,18 @@ export function bars(days: SiteDay[], width: number, height: number): Bar[] {
 
 export function share(value: number, top: number): number {
 	return top > 0 ? Math.round((value / top) * 100) : 0;
+}
+
+export function nowFrom(countries: SiteCountry[]): string {
+	const named = countries.filter((c) => c.users > 0).map((c) => c.country);
+	return named.length === 0 ? 'in the last 30 minutes' : `in the last 30 minutes, from ${named.join(', ')}`;
+}
+
+export function categoryName(category: string): string {
+	return category ? `${category.charAt(0).toUpperCase()}${category.slice(1)}` : 'Unknown';
+}
+
+export function sourceName(source: SiteSource): string {
+	const site = source.source.trim();
+	return site && !site.startsWith('(') ? `${source.channel} · ${site}` : source.channel;
 }
