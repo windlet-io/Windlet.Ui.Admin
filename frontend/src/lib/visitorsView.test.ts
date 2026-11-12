@@ -16,10 +16,18 @@ describe('the visitors page', () => {
 		const today = Date.UTC(2026, 10, 12, 15, 30);
 		const days = filledDays([{ date: '2026-11-12', users: 4 }, { date: '2026-11-10', users: 2 }], 3, today);
 		expect(days).toEqual([
-			{ date: '2026-11-09', users: 0 },
 			{ date: '2026-11-10', users: 2 },
 			{ date: '2026-11-11', users: 0 },
 			{ date: '2026-11-12', users: 4 }
+		]);
+	});
+
+	it("ends on the property's today when it is ahead of the browser's", () => {
+		const justAfterMidnightInRome = Date.UTC(2026, 10, 12, 23, 30);
+		const days = filledDays([{ date: '2026-11-13', users: 5 }], 2, justAfterMidnightInRome);
+		expect(days).toEqual([
+			{ date: '2026-11-12', users: 0 },
+			{ date: '2026-11-13', users: 5 }
 		]);
 	});
 

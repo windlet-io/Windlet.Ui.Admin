@@ -22,7 +22,7 @@
 	onSessionReturn(connectLive);
 
 	let days = $state<VisitorWindow>(windowOf(page.url.searchParams.get('days')));
-	const report = $derived(res.data?.configured ? res.data : null);
+	const report = $derived(res.data?.configured && res.data.days === days ? res.data : null);
 	const daily = $derived(report ? filledDays(report.daily, report.days, Date.now()) : []);
 	const drawn = $derived(bars(daily, CHART_W, CHART_H));
 	const topViews = $derived(report?.top_pages[0]?.views ?? 0);
@@ -59,7 +59,7 @@
 			<div class="toolbar">
 				<div class="windows" role="group" aria-label="Window">
 					{#each WINDOWS as w (w)}
-						<button type="button" class="window" aria-pressed={days === w} onclick={() => choose(w)}>{w} days</button>
+						<button type="button" class="window" aria-pressed={days === w} disabled={res.loading} onclick={() => choose(w)}>{w} days</button>
 					{/each}
 				</div>
 				<button type="button" class="btn-secondary" onclick={read} disabled={res.loading}>Refresh</button>

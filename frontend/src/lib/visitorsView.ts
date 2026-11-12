@@ -22,9 +22,11 @@ function isoDay(ms: number): string {
 export function filledDays(daily: SiteDay[], days: number, todayMs: number): SiteDay[] {
 	const counted = new Map(daily.map((d) => [d.date, d.users]));
 	const today = Date.UTC(new Date(todayMs).getUTCFullYear(), new Date(todayMs).getUTCMonth(), new Date(todayMs).getUTCDate());
+	const latest = daily.reduce((at, d) => Math.max(at, Date.parse(`${d.date}T00:00:00Z`) || 0), 0);
+	const end = Math.max(today, latest);
 	const out: SiteDay[] = [];
-	for (let back = days; back >= 0; back--) {
-		const date = isoDay(today - back * 86_400_000);
+	for (let back = days - 1; back >= 0; back--) {
+		const date = isoDay(end - back * 86_400_000);
 		out.push({ date, users: counted.get(date) ?? 0 });
 	}
 	return out;

@@ -2,7 +2,7 @@ import type { RequestEvent } from '@sveltejs/kit';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { MOCK_NODE_IDS } from '#lib/mockFixtures.js';
 import type { LogsAnswer } from '#lib/apiTypes.js';
-import { readFleet, readFleetNode, readLogs } from './reads';
+import { readFleet, readFleetNode, readLogs, readSiteAnalytics } from './reads';
 import { forgetSurfaces } from './surface';
 import { answer, asFetch, servingApi, sessionToken } from './testApi';
 
@@ -221,5 +221,34 @@ describe('readLogs', () => {
 			expect(text).not.toMatch(/@|"args"|"email"/i);
 			expect(body.lines.every((l) => l.message.startsWith('Placeholder line:'))).toBe(true);
 		});
+	});
+});
+
+describe('readSiteAnalytics', () => {
+	const visitorsEvent = (search: string, fetchFn: typeof fetch = vi.fn()) =>
+		({ ...eventFor({}, fetchFn), url: new URL(`https://admin.windlet.example/visitors${search}`) }) as RequestEvent;
+	const figures = { days: 7, realtime_users: 1, active_users: 9, daily: [], top_pages: [], top_events: [] };
+
+	it('runs get-site-analytics for the window asked, and 30 days for any other', async () => {
+		env.WINDLET_API_URL = API;
+		const week = servingApi(API, { [`${QUERIES}/get-site-analytics?days=7`]: () => answer(200, figures) });
+		expect(await (await readSiteAnalytics(visitorsEvent('?days=7', asFetch(week)))).json()).toEqual({ configured: true, ...figures });
+		const month = servingApi(API, { [`${QUERIES}/get-site-analytics?days=30`]: () => answer(200, { ...figures, days: 30 }) });
+		expect((await (await readSiteAnalytics(visitorsEvent('?days=14', asFetch(month)))).json()).days).toBe(30);
+	});
+
+	it('is not set up when the API has no such query, and an error when Google does not answer', async () => {
+		env.WINDLET_API_URL = API;
+		const off = servingApi(API, { [`${QUERIES}/get-site-analytics?days=30`]: () => answer(404, { code: 'NOT_FOUND', message: 'No such query.' }) });
+		expect(await (await readSiteAnalytics(visitorsEvent('', asFetch(off)))).json()).toEqual({ configured: false });
+		const down = servingApi(API, { [`${QUERIES}/get-site-analytics?days=30`]: () => answer(503, { code: 'ANALYTICS_UNAVAILABLE', message: 'Google Analytics did not answer.' }) });
+		const res = await readSiteAnalytics(visitorsEvent('', asFetch(down)));
+		expect(res.status).toBeGreaterThanOrEqual(500);
+		expect(await res.json()).not.toHaveProperty('configured');
+	});
+
+	it('is not set up in MOCK_MODE', async () => {
+		env.MOCK_MODE = 'true';
+		expect(await (await readSiteAnalytics(visitorsEvent(''))).json()).toEqual({ configured: false });
 	});
 });
