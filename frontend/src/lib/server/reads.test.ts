@@ -227,7 +227,7 @@ describe('readLogs', () => {
 describe('readSiteAnalytics', () => {
 	const visitorsEvent = (search: string, fetchFn: typeof fetch = vi.fn()) =>
 		({ ...eventFor({}, fetchFn), url: new URL(`https://admin.windlet.example/visitors${search}`) }) as RequestEvent;
-	const figures = { days: 7, realtime_users: 1, active_users: 9, daily: [], top_pages: [], top_events: [] };
+	const figures = { days: 7, from: '2026-11-06', to: '2026-11-12', realtime_users: 1, active_users: 9, daily: [], top_pages: [], top_events: [] };
 
 	it('runs get-site-analytics for the window asked, and 30 days for any other', async () => {
 		env.WINDLET_API_URL = API;

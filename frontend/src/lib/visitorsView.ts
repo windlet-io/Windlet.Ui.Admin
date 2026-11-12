@@ -1,4 +1,4 @@
-import type { SiteDay } from './apiTypes';
+import type { SiteAnalytics, SiteAnalyticsAnswer, SiteDay } from './apiTypes';
 
 export const WINDOWS = [7, 30, 90] as const;
 export type VisitorWindow = (typeof WINDOWS)[number];
@@ -19,17 +19,21 @@ function isoDay(ms: number): string {
 	return new Date(ms).toISOString().slice(0, 10);
 }
 
-export function filledDays(daily: SiteDay[], days: number, todayMs: number): SiteDay[] {
+export function filledDays(daily: SiteDay[], from: string, to: string): SiteDay[] {
 	const counted = new Map(daily.map((d) => [d.date, d.users]));
-	const today = Date.UTC(new Date(todayMs).getUTCFullYear(), new Date(todayMs).getUTCMonth(), new Date(todayMs).getUTCDate());
-	const latest = daily.reduce((at, d) => Math.max(at, Date.parse(`${d.date}T00:00:00Z`) || 0), 0);
-	const end = Math.max(today, latest);
+	const first = Date.parse(`${from}T00:00:00Z`);
+	const last = Date.parse(`${to}T00:00:00Z`);
+	if (!Number.isFinite(first) || !Number.isFinite(last)) return [];
 	const out: SiteDay[] = [];
-	for (let back = days - 1; back >= 0; back--) {
-		const date = isoDay(end - back * 86_400_000);
+	for (let at = first; at <= last; at += 86_400_000) {
+		const date = isoDay(at);
 		out.push({ date, users: counted.get(date) ?? 0 });
 	}
 	return out;
+}
+
+export function reportFor(answer: SiteAnalyticsAnswer | null, days: VisitorWindow): SiteAnalytics | null {
+	return answer?.configured && answer.days === days ? answer : null;
 }
 
 export interface Bar {

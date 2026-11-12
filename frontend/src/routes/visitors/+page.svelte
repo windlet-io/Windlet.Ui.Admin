@@ -13,7 +13,7 @@
 	import { OwnResource } from '#lib/loader.svelte.js';
 	import { connectLive } from '#lib/state/live.svelte.js';
 	import { ensureUserLoaded, onSessionReturn, session } from '#lib/state/session.svelte.js';
-	import { bars, CONSENT_NOTE, filledDays, share, visitorsPath, windowOf, WINDOWS, type VisitorWindow } from '#lib/visitorsView.js';
+	import { bars, CONSENT_NOTE, filledDays, reportFor, share, visitorsPath, windowOf, WINDOWS, type VisitorWindow } from '#lib/visitorsView.js';
 
 	const CHART_W = 600;
 	const CHART_H = 120;
@@ -22,8 +22,8 @@
 	onSessionReturn(connectLive);
 
 	let days = $state<VisitorWindow>(windowOf(page.url.searchParams.get('days')));
-	const report = $derived(res.data?.configured && res.data.days === days ? res.data : null);
-	const daily = $derived(report ? filledDays(report.daily, report.days, Date.now()) : []);
+	const report = $derived(reportFor(res.data, days));
+	const daily = $derived(report ? filledDays(report.daily, report.from, report.to) : []);
 	const drawn = $derived(bars(daily, CHART_W, CHART_H));
 	const topViews = $derived(report?.top_pages[0]?.views ?? 0);
 	const topCount = $derived(report?.top_events[0]?.count ?? 0);

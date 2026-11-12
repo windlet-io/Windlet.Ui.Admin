@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { bars, filledDays, share, visitorsPath, windowOf } from './visitorsView';
+import { bars, filledDays, reportFor, share, visitorsPath, windowOf } from './visitorsView';
 
 describe('the visitors page', () => {
 	it('reads 7, 30 or 90 days, and 30 for anything else', () => {
@@ -12,23 +12,23 @@ describe('the visitors page', () => {
 		expect(visitorsPath(7)).toBe('/visitors?days=7');
 	});
 
-	it('shows every day of the window, a day nobody came as zero', () => {
-		const today = Date.UTC(2026, 10, 12, 15, 30);
-		const days = filledDays([{ date: '2026-11-12', users: 4 }, { date: '2026-11-10', users: 2 }], 3, today);
+	it('shows every day of the window the API names, a day nobody came as zero', () => {
+		const days = filledDays([{ date: '2026-11-12', users: 4 }, { date: '2026-11-10', users: 2 }], '2026-11-10', '2026-11-12');
 		expect(days).toEqual([
 			{ date: '2026-11-10', users: 2 },
 			{ date: '2026-11-11', users: 0 },
 			{ date: '2026-11-12', users: 4 }
 		]);
+		expect(filledDays([], '2026-11-06', '2026-11-12')).toHaveLength(7);
+		expect(filledDays([], '', '')).toEqual([]);
 	});
 
-	it("ends on the property's today when it is ahead of the browser's", () => {
-		const justAfterMidnightInRome = Date.UTC(2026, 10, 12, 23, 30);
-		const days = filledDays([{ date: '2026-11-13', users: 5 }], 2, justAfterMidnightInRome);
-		expect(days).toEqual([
-			{ date: '2026-11-12', users: 0 },
-			{ date: '2026-11-13', users: 5 }
-		]);
+	it('shows figures only for the window chosen, and none when not set up', () => {
+		const week = { configured: true as const, days: 7, from: '2026-11-06', to: '2026-11-12', realtime_users: 0, active_users: 0, daily: [], top_pages: [], top_events: [] };
+		expect(reportFor(week, 7)).toBe(week);
+		expect(reportFor(week, 90)).toBeNull();
+		expect(reportFor({ configured: false }, 7)).toBeNull();
+		expect(reportFor(null, 7)).toBeNull();
 	});
 
 	it('draws the busiest day full height and an empty window flat', () => {

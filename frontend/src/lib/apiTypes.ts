@@ -483,6 +483,8 @@ export interface SiteEvent {
 export interface SiteAnalytics {
 	configured: true;
 	days: number;
+	from: string;
+	to: string;
 	realtime_users: number;
 	active_users: number;
 	daily: SiteDay[];
