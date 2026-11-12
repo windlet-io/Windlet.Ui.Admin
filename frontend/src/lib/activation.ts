@@ -1,4 +1,4 @@
-import { FLEET_HREF } from './navItems';
+import { VISITORS_HREF } from './navItems';
 
 export const USER_CODE_ALPHABET = 'CDFGHJKMNPQRTVWXY34679';
 export const USER_CODE_LENGTH = 8;
@@ -68,7 +68,7 @@ export function agentName(label: string): string {
 }
 
 export function signInDestination(returnTo: string): string {
-	if (!returnTo.startsWith('/') || returnTo.startsWith('//') || returnTo.startsWith('/\\')) return FLEET_HREF;
+	if (!returnTo.startsWith('/') || returnTo.startsWith('//') || returnTo.startsWith('/\\')) return VISITORS_HREF;
 	const url = new URL(returnTo, 'http://admin.invalid');
-	return url.pathname === ACTIVATE_HREF ? activationHref(normaliseUserCode(url.searchParams.get('code'))) : FLEET_HREF;
+	return url.pathname === ACTIVATE_HREF ? activationHref(normaliseUserCode(url.searchParams.get('code'))) : VISITORS_HREF;
 }

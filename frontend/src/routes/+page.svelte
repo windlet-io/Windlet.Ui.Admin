@@ -4,7 +4,7 @@
 	import Header from '#lib/components/Header.svelte';
 	import SignInRequired from '#lib/components/SignInRequired.svelte';
 	import { BRAND } from '#lib/config.js';
-	import { FLEET_HREF } from '#lib/navItems.js';
+	import { VISITORS_HREF } from '#lib/navItems.js';
 	import { ensureUserLoaded, whenSessionResolved } from '#lib/state/session.svelte.js';
 
 	let anonymous = $state(false);
@@ -12,7 +12,7 @@
 	onMount(async () => {
 		void ensureUserLoaded();
 		const state = await whenSessionResolved();
-		if (state === 'authenticated') await goto(FLEET_HREF, { replace: true });
+		if (state === 'authenticated') await goto(VISITORS_HREF, { replace: true });
 		else anonymous = true;
 	});
 </script>

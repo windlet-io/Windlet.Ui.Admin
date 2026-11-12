@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { BRAND } from '#lib/config.js';
-	import { FLEET_HREF, type Crumb } from '#lib/navItems.js';
+	import { VISITORS_HREF, type Crumb } from '#lib/navItems.js';
 	import { session } from '#lib/state/session.svelte.js';
 	import { theme, toggleTheme } from '#lib/state/theme.svelte.js';
 	import PrimaryNav from './PrimaryNav.svelte';
@@ -15,7 +15,7 @@
 
 	let { title = BRAND, subtitle = '', breadcrumb = [], titleAs = 'h1' }: Props = $props();
 
-	const home = $derived(session.state === 'authenticated' ? FLEET_HREF : '/');
+	const home = $derived(session.state === 'authenticated' ? VISITORS_HREF : '/');
 </script>
 
 <header class="header">

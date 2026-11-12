@@ -1,8 +1,10 @@
 import type { RequestEvent } from '@sveltejs/kit';
-import type { FleetNodeDetail, FleetNodes, LogLinesAnswer, LogsAnswer, LogSummary } from '#lib/apiTypes.js';
+import type { FleetNodeDetail, FleetNodes, LogLinesAnswer, LogsAnswer, LogSummary, SiteAnalytics, SiteAnalyticsAnswer } from '#lib/apiTypes.js';
 import { isNodeId } from '#lib/ids.js';
 import { LOG_TEXT_MAX, logReadSize } from '#lib/logFilter.js';
 import { pageSizeOf } from '#lib/paging.js';
+import { windowOf } from '#lib/visitorsView.js';
+import { FetchError } from './fetchTyped';
 import { mockFleetNode, mockFleetNodes, mockLogs } from './mockData';
 import { proxyQueries, proxyRead } from './proxy';
 import { sanitiseText } from './sanitise';
@@ -42,5 +44,20 @@ export function readLogs(event: RequestEvent): Promise<Response> {
 			return { summary, lines: page.lines, after: page.after };
 		},
 		mock: () => mockLogs({ ...filters, sort, order }, limit, after)
+	});
+}
+
+export function readSiteAnalytics(event: RequestEvent): Promise<Response> {
+	const days = windowOf(event.url.searchParams.get('days'));
+	return proxyQueries<SiteAnalyticsAnswer>(event, {
+		read: async (run) => {
+			try {
+				return { configured: true, ...(await run<Omit<SiteAnalytics, 'configured'>>('get-site-analytics', { days: String(days) })) };
+			} catch (err) {
+				if (err instanceof FetchError && err.status === 404) return { configured: false };
+				throw err;
+			}
+		},
+		mock: () => ({ configured: false })
 	});
 }

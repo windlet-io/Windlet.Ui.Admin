@@ -2,10 +2,14 @@ import { describe, expect, it } from 'vitest';
 import { backLinkOf, breadcrumbOf, isHomePage, menuAddHref, nodeHref, NAV_ITEMS, supportHref, userMenuLinks } from './navItems';
 
 describe('navigation', () => {
-	it('lists the fleet, lit on the fleet and on every node under it, support, the logs, the menu, the prices and the settings', () => {
-		expect(NAV_ITEMS.map((i) => i.id)).toEqual(['fleet', 'support', 'logs', 'menu', 'prices', 'settings']);
-		expect(NAV_ITEMS.map((i) => i.label)).toEqual(['Fleet', 'Support', 'Logs', 'Menu', 'Prices', 'Settings']);
-		const [fleet, support, logs, menu, prices, settings] = NAV_ITEMS;
+	it('lists the visitors, the fleet, lit on the fleet and on every node under it, support, the logs, the menu, the prices and the settings', () => {
+		expect(NAV_ITEMS.map((i) => i.id)).toEqual(['visitors', 'fleet', 'support', 'logs', 'menu', 'prices', 'settings']);
+		expect(NAV_ITEMS.map((i) => i.label)).toEqual(['Visitors', 'Fleet', 'Support', 'Logs', 'Menu', 'Prices', 'Settings']);
+		const [visitors, fleet, support, logs, menu, prices, settings] = NAV_ITEMS;
+		expect(visitors?.href).toBe('/visitors');
+		expect(visitors?.isActive('/visitors')).toBe(true);
+		expect(visitors?.isActive('/visitorsx')).toBe(false);
+		expect(visitors?.isActive('/fleet')).toBe(false);
 		expect(menu?.href).toBe('/menu');
 		expect(menu?.isActive('/menu')).toBe(true);
 		expect(menu?.isActive('/menus')).toBe(false);

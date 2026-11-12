@@ -37,13 +37,13 @@ describe('agentName', () => {
 });
 
 describe('signInDestination', () => {
-	it('returns to the activate page with its code, and to the fleet from anywhere else', () => {
+	it('returns to the activate page with its code, and to the visitors from anywhere else', () => {
 		expect(signInDestination('/activate?code=XKCD-7946')).toBe('/activate?code=XKCD-7946');
 		expect(signInDestination('/activate')).toBe('/activate');
-		expect(signInDestination('')).toBe('/fleet');
-		expect(signInDestination('https://evil.example/activate')).toBe('/fleet');
-		expect(signInDestination('//evil.example/activate')).toBe('/fleet');
-		expect(signInDestination('/\\evil.example/activate')).toBe('/fleet');
+		expect(signInDestination('')).toBe('/visitors');
+		expect(signInDestination('https://evil.example/activate')).toBe('/visitors');
+		expect(signInDestination('//evil.example/activate')).toBe('/visitors');
+		expect(signInDestination('/\\evil.example/activate')).toBe('/visitors');
 	});
 
 	it('returns to the code however it stood in the address, and to nothing else the address held', () => {

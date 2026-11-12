@@ -463,3 +463,31 @@ export interface SetOffersData {
 	Offers?: SetOffer[];
 	Filters?: SetFilter[];
 }
+
+export interface SiteDay {
+	date: string;
+	users: number;
+}
+
+export interface SitePage {
+	path: string;
+	views: number;
+	users: number;
+}
+
+export interface SiteEvent {
+	name: string;
+	count: number;
+}
+
+export interface SiteAnalytics {
+	configured: true;
+	days: number;
+	realtime_users: number;
+	active_users: number;
+	daily: SiteDay[];
+	top_pages: SitePage[];
+	top_events: SiteEvent[];
+}
+
+export type SiteAnalyticsAnswer = SiteAnalytics | { configured: false };
