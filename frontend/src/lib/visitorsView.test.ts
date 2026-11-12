@@ -21,6 +21,9 @@ describe('the visitors page', () => {
 		]);
 		expect(filledDays([], '2026-11-06', '2026-11-12')).toHaveLength(7);
 		expect(filledDays([], '', '')).toEqual([]);
+		expect(filledDays([], '0001-01-01', '2026-11-12')).toEqual([]);
+		expect(filledDays([], '2026-11-12', '2026-11-06')).toEqual([]);
+		expect(filledDays([], '2026-08-15', '2026-11-12')).toHaveLength(90);
 	});
 
 	it('shows figures only for the window chosen, and none when not set up', () => {

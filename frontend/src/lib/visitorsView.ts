@@ -23,7 +23,7 @@ export function filledDays(daily: SiteDay[], from: string, to: string): SiteDay[
 	const counted = new Map(daily.map((d) => [d.date, d.users]));
 	const first = Date.parse(`${from}T00:00:00Z`);
 	const last = Date.parse(`${to}T00:00:00Z`);
-	if (!Number.isFinite(first) || !Number.isFinite(last)) return [];
+	if (!Number.isFinite(first) || !Number.isFinite(last) || last < first || last - first >= Math.max(...WINDOWS) * 86_400_000) return [];
 	const out: SiteDay[] = [];
 	for (let at = first; at <= last; at += 86_400_000) {
 		const date = isoDay(at);
