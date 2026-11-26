@@ -81,7 +81,7 @@
 					<StatTile label="Page views" value={String(report.top_pages.reduce((sum, p) => sum + p.views, 0))} sub="on the top 10 pages" />
 				</div>
 
-				<ContentCard title="Visitors per day" subtitle={CONSENT_NOTE}>
+				<ContentCard title="Visitors per day" subtitle={CONSENT_NOTE} info>
 					{#if report.active_users === 0}
 						<EmptyState title="Nobody counted yet" description="A visitor who accepts cookies on windlet.io shows here within a day; Visitors now shows them at once." />
 					{:else}
@@ -95,7 +95,7 @@
 				</ContentCard>
 
 				<div class="lists">
-					<ContentCard title="Top pages" subtitle="Views, and the visitors who opened each">
+					<ContentCard title="Top pages" subtitle="Views, and the visitors who opened each" info>
 						{#if report.top_pages.length === 0}
 							<EmptyState title="No page viewed yet" description="Pages show here by their route once someone opens one." />
 						{:else}
@@ -111,7 +111,7 @@
 							</ol>
 						{/if}
 					</ContentCard>
-					<ContentCard title="Top events" subtitle="What the site sent Google, by name">
+					<ContentCard title="Top events" subtitle="What the site sent Google, by name" info>
 						{#if report.top_events.length === 0}
 							<EmptyState title="No event yet" description="Page views and sign-ups show here once they are counted." />
 						{:else}
@@ -129,7 +129,7 @@
 				</div>
 
 				<div class="lists thirds">
-					<ContentCard title="Countries" subtitle="Where visitors are, by country, never a city">
+					<ContentCard title="Countries" subtitle="Where visitors are, by country, never a city" info>
 						{#if report.countries.length === 0}
 							<EmptyState title="No country yet" description="Countries show here once Google has counted a day's visitors." />
 						{:else}
@@ -144,7 +144,7 @@
 							</ol>
 						{/if}
 					</ContentCard>
-					<ContentCard title="Device categories" subtitle="Desktop, mobile or tablet">
+					<ContentCard title="Device categories" subtitle="Desktop, mobile or tablet" info>
 						{#if report.device_categories.length === 0}
 							<EmptyState title="No category yet" description="Desktop, mobile and tablet show here once Google has counted a day's visitors." />
 						{:else}
@@ -159,7 +159,7 @@
 							</ol>
 						{/if}
 					</ContentCard>
-					<ContentCard title="Sources" subtitle="How visitors came: the channel, and the site that sent them">
+					<ContentCard title="Sources" subtitle="How visitors came: the channel, and the site that sent them" info>
 						{#if report.sources.length === 0}
 							<EmptyState title="No source yet" description="Search, links from other sites, direct visits and ads show here once Google has counted a day's visitors." />
 						{:else}

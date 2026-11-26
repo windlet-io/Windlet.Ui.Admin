@@ -63,7 +63,7 @@
 			{/if}
 		</ContentCard>
 
-		<ContentCard title="Jobs" subtitle="Running first, then the most recent">
+		<ContentCard title="Jobs" subtitle="Running first, then the most recent" info>
 			{#if detail.jobs.length === 0}
 				<EmptyState title="Nothing has run here" description="An order placed on this node shows here, from queued to ended." />
 			{:else}
@@ -73,7 +73,7 @@
 			{/if}
 		</ContentCard>
 
-		<ContentCard title="Node key" subtitle="The key's label and use; never the key">
+		<ContentCard title="Node key" subtitle="The key's label and use; never the key" info>
 			{#if detail.key}
 				<dl class="key">
 					<div><dt>Label</dt><dd class="mono">{detail.key.label}</dd></div>

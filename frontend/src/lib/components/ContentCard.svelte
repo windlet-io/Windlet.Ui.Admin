@@ -1,23 +1,35 @@
 <script lang="ts">
 	import type { Snippet } from 'svelte';
+	import InfoToggle from '#lib/components/InfoToggle.svelte';
 
 	interface Props {
 		title?: string;
 		subtitle?: string;
 		badge?: string;
+		info?: boolean;
 		actions?: Snippet;
 		children?: Snippet;
 	}
 
-	let { title = '', subtitle = '', badge = '', actions, children }: Props = $props();
+	let { title = '', subtitle = '', badge = '', info = false, actions, children }: Props = $props();
+
+	const id = $props.id();
+	let shown = $state(false);
 </script>
 
 <section class="card">
 	{#if title || badge || actions}
 		<header class="card-header">
 			<div class="card-heading">
-				{#if title}<h2 class="card-title">{title}</h2>{/if}
-				{#if subtitle}<p class="card-subtitle">{subtitle}</p>{/if}
+				{#if title}
+					<div class="card-title-row">
+						<h2 class="card-title">{title}</h2>
+						{#if info && subtitle}
+							<InfoToggle {shown} controls={`${id}-about`} label={shown ? `Hide what ${title} shows` : `What ${title} shows`} ontoggle={() => (shown = !shown)} />
+						{/if}
+					</div>
+				{/if}
+				{#if subtitle && (!info || shown)}<p class="card-subtitle" id={`${id}-about`}>{subtitle}</p>{/if}
 			</div>
 			<div class="card-side">
 				{#if badge}<span class="chip neutral">{badge}</span>{/if}
@@ -56,6 +68,12 @@
 		font-size: 0.82rem;
 		font-weight: 700;
 		color: var(--color-text-primary);
+	}
+
+	.card-title-row {
+		display: flex;
+		align-items: center;
+		gap: 6px;
 	}
 
 	.card-subtitle {

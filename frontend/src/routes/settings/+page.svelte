@@ -4,6 +4,7 @@
 	import type { PlatformSetting, PlatformSettings } from '#lib/apiTypes.js';
 	import ConfirmModal from '#lib/components/ConfirmModal.svelte';
 	import ContentCard from '#lib/components/ContentCard.svelte';
+	import InfoToggle from '#lib/components/InfoToggle.svelte';
 	import Header from '#lib/components/Header.svelte';
 	import LoadState from '#lib/components/LoadState.svelte';
 	import MobileBottomNav from '#lib/components/MobileBottomNav.svelte';
@@ -173,13 +174,7 @@
 </svelte:head>
 
 {#snippet infoButton(id: string, about: string)}
-	<button class="info" type="button" aria-label={`About ${about}`} aria-expanded={opened[id] === true} aria-controls={id} title={`About ${about}`} onclick={() => toggle(id)}>
-		<svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true">
-			<circle cx="10" cy="10" r="8.25" fill="none" stroke="currentColor" stroke-width="1.5" />
-			<line x1="10" y1="9" x2="10" y2="14.25" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" />
-			<circle cx="10" cy="5.9" r="1.15" fill="currentColor" />
-		</svg>
-	</button>
+	<InfoToggle shown={opened[id] === true} controls={id} label={`About ${about}`} ontoggle={() => toggle(id)} />
 {/snippet}
 
 {#snippet settingCard(setting: PlatformSetting, account: string | null, group: SettingGroup | null = null)}
@@ -248,7 +243,7 @@
 
 		{#if res.data}
 			<div class="page">
-				<ContentCard title="Platform settings" subtitle="What the platform allows every account. A change holds from the moment it is set, with no deploy.">
+				<ContentCard title="Platform settings" subtitle="What the platform allows every account. A change holds from the moment it is set, with no deploy." info>
 					<Tabs {tabs} bind:active={() => tab, (id) => (chosen = id)} label="Settings" />
 					{#each categories as category (category.id)}
 						{@const grouped = groupsOf(category)}
@@ -288,7 +283,7 @@
 						</div>
 					{/each}
 					<div id={`panel-${ACCOUNT_TAB}`} class="tab-pane one" role="tabpanel" aria-labelledby={`tab-${ACCOUNT_TAB}`} hidden={tab !== ACCOUNT_TAB}>
-						<ContentCard title="A value of its own for one account" subtitle="Give one account its own value of a setting, such as a larger registry quota for a client whose images need more. Every other account keeps the platform's.">
+						<ContentCard title="A value of its own for one account" subtitle="Give one account its own value of a setting, such as a larger registry quota for a client whose images need more. Every other account keeps the platform's." info>
 							<form
 								class="row"
 								onsubmit={(e) => {
@@ -409,23 +404,6 @@
 		gap: 4px;
 		font-size: 0.875rem;
 		color: var(--color-text-med);
-	}
-
-	.info {
-		display: inline-flex;
-		align-items: center;
-		justify-content: center;
-		width: 36px;
-		height: 36px;
-		margin: -8px -8px -8px 0;
-		border-radius: 50%;
-		color: var(--color-text-med);
-	}
-
-	.info:hover,
-	.info[aria-expanded='true'] {
-		color: var(--color-accent);
-		background: var(--color-surface-subtle);
 	}
 
 	.info-text {

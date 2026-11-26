@@ -215,7 +215,7 @@
 			<div class="page">
 				{#if rows.length > 0}
 					<div id="unsold">
-						<ContentCard title="Device names no offer names" subtitle="Cards the nodes report under these names sell as nothing until the name is on an offer. Add it to one, then save.">
+						<ContentCard title="Device names no offer names" subtitle="Cards the nodes report under these names sell as nothing until the name is on an offer. Add it to one, then save." info>
 							<ul class="unsold">
 								{#each rows as row (row.name)}
 									{@const chosen = drafts.offers.some((o) => o.key === addTo[row.name]) ? addTo[row.name] : (drafts.offers[0]?.key ?? '')}
@@ -246,7 +246,7 @@
 					</div>
 				{/if}
 
-				<ContentCard title="Offers" subtitle={`One GPU model each, pooled across every host's cards of it. ${setAtText(res.data.offers_set_at, formatTime)}`}>
+				<ContentCard title="Offers" subtitle={`One GPU model each, pooled across every host's cards of it. ${setAtText(res.data.offers_set_at, formatTime)}`} info>
 					<div class="blocks">
 						{#each drafts.offers as o, i (o.key)}
 							{@const errors = check.offers[i]?.errors ?? {}}
@@ -296,7 +296,7 @@
 					<button class="btn-secondary add" type="button" disabled={saving} onclick={addOffer}>Add an offer</button>
 				</ContentCard>
 
-				<ContentCard title="Filters" subtitle={`Floors with no price of their own: each accepts every offer that meets them. ${setAtText(res.data.filters_set_at, formatTime)}`}>
+				<ContentCard title="Filters" subtitle={`Floors with no price of their own: each accepts every offer that meets them. ${setAtText(res.data.filters_set_at, formatTime)}`} info>
 					<div class="blocks">
 						{#each drafts.filters as f, i (f.key)}
 							{@const parsed = check.filters[i]}

@@ -110,7 +110,7 @@
 				</ContentCard>
 
 				{#if res.data}
-					<ContentCard title="Agent key" subtitle="The key an agent uses to act as you on the admin lane. The key itself is never shown.">
+					<ContentCard title="Agent key" subtitle="The key an agent uses to act as you on the admin lane. The key itself is never shown." info>
 						{#if res.data.key}
 							<div class="credential">
 								<span class="credential-icon" aria-hidden="true">

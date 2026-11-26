@@ -146,6 +146,7 @@
 				<ContentCard
 					title="Amounts"
 					subtitle="A price is its base plus its return times the multiplier. The base is the rent, or the platform's fee on a consumer machine, and is paid at every multiplier: 0 charges nothing on top and is never a free job. A change holds for orders placed from then on; an order placed already keeps its receipt."
+					info
 				>
 					{#if res.data.refused && (tab === 'account' || res.data.amounts.length === 0)}<p class="refused" role="alert">{res.data.refused}</p>{/if}
 					<p class="scope">These price an order by size. An order of a GPU model or a filter pays its offer's price, which the <a href={MENU_HREF}>Menu</a> page changes.</p>
@@ -153,7 +154,7 @@
 
 					<div id="panel-datacenter" class="tab-pane" role="tabpanel" aria-labelledby="tab-datacenter" hidden={tab !== 'datacenter'}>
 						{#if fleetMultiplier}
-							<ContentCard title={fleetMultiplier.label} subtitle="1.00 is the default return, 0 none, 1.20 a return 20% larger.">
+							<ContentCard title={fleetMultiplier.label} subtitle="1.00 is the default return, 0 none, 1.20 a return 20% larger." info>
 								{@render amountRow(fleetMultiplier, 'Multiplier', null)}
 							</ContentCard>
 						{/if}
@@ -166,7 +167,7 @@
 					</div>
 
 					<div id="panel-account" class="tab-pane" role="tabpanel" aria-labelledby="tab-account" hidden={tab !== 'account'}>
-						<ContentCard title="An exception for one account" subtitle="Override a global amount for the account that hosts a node. The fleet takes none: its amounts are the ones on the Datacenter tab.">
+						<ContentCard title="An exception for one account" subtitle="Override a global amount for the account that hosts a node. The fleet takes none: its amounts are the ones on the Datacenter tab." info>
 							<form
 								class="find"
 								onsubmit={(e) => {
