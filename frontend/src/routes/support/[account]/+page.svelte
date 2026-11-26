@@ -91,7 +91,7 @@
 
 		{#if res.data}
 			<div class="page-grid">
-				<ContentCard title="The conversation" subtitle={DATA_NOTE} info>
+				<ContentCard title="The conversation" subtitle={DATA_NOTE}>
 					{#if threadCut(res.data.messages.length)}<p class="cut">{threadCut(res.data.messages.length)}</p>{/if}
 					{#if messages.length === 0}
 						<EmptyState title="Nothing written" description="This account has not written to Windlet." />
@@ -136,7 +136,7 @@
 					{/if}
 				</ContentCard>
 
-				<ContentCard title="Answer" subtitle="The person reads this as coming from Windlet, never from you by name." info>
+				<ContentCard title="Answer" subtitle="The person reads this as coming from Windlet, never from you by name.">
 					<textarea aria-label="Your answer" rows="5" maxlength={SUPPORT_MESSAGE_MAX} placeholder="What would you like to tell them?" bind:value={draft}></textarea>
 					{#if failure}<p class="error" role="alert">{failure}</p>{/if}
 					<div class="actions">

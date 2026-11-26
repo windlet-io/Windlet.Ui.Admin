@@ -58,7 +58,7 @@
 
 		{#if res.data}
 			<div class="page-grid">
-				<ContentCard title="Who wrote to Windlet" subtitle={DATA_NOTE} info>
+				<ContentCard title="Who wrote to Windlet" subtitle={DATA_NOTE}>
 					<Tabs tabs={[{ id: 'waiting', label: 'Waiting', count: res.data.waiting }, { id: 'all', label: 'All messages' }]} bind:active={tab} label="Support" />
 					<div id="panel-waiting" class="pane" role="tabpanel" aria-labelledby="tab-waiting" hidden={tab !== 'waiting'}>
 						{#if res.data.threads.length === 0}

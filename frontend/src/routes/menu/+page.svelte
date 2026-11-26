@@ -246,7 +246,7 @@
 					</div>
 				{/if}
 
-				<ContentCard title="Offers" subtitle={`One GPU model each, pooled across every host's cards of it. ${setAtText(res.data.offers_set_at, formatTime)}`} info>
+				<ContentCard title="Offers" subtitle={`One GPU model each, pooled across every host's cards of it. ${setAtText(res.data.offers_set_at, formatTime)}`}>
 					<div class="blocks">
 						{#each drafts.offers as o, i (o.key)}
 							{@const errors = check.offers[i]?.errors ?? {}}
@@ -296,7 +296,7 @@
 					<button class="btn-secondary add" type="button" disabled={saving} onclick={addOffer}>Add an offer</button>
 				</ContentCard>
 
-				<ContentCard title="Filters" subtitle={`Floors with no price of their own: each accepts every offer that meets them. ${setAtText(res.data.filters_set_at, formatTime)}`} info>
+				<ContentCard title="Filters" subtitle={`Floors with no price of their own: each accepts every offer that meets them. ${setAtText(res.data.filters_set_at, formatTime)}`}>
 					<div class="blocks">
 						{#each drafts.filters as f, i (f.key)}
 							{@const parsed = check.filters[i]}
