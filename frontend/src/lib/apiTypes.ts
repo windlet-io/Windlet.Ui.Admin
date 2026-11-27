@@ -61,14 +61,7 @@ export interface FleetNode {
 	download_bytes_per_second?: number | null;
 	download_measured_at?: string | null;
 	link_mbps?: number | null;
-	sizes?: DeviceSizes[];
 	orders: FleetOrder[];
-}
-
-export interface DeviceSizes {
-	device: string;
-	device_name: string | null;
-	offer: string | null;
 }
 
 export interface FleetNodes {
@@ -372,96 +365,6 @@ export interface SupportThread {
 	account: string;
 	messages: SupportMessage[];
 	last_author: 'user' | 'support' | null;
-}
-
-export type OfferComputeApi = 'cuda' | 'rocm';
-
-export interface MenuCompute {
-	api: string;
-	version: string | null;
-}
-
-export interface MenuOffer {
-	id: string;
-	model: string;
-	title: string;
-	description: string | null;
-	device_names: string[];
-	memory_bytes: number;
-	compute: MenuCompute;
-	host_memory_bytes: number | null;
-	disk_bytes: number | null;
-	price_per_second: number;
-	price_per_hour: number;
-	cards: number;
-}
-
-export interface MenuFilter {
-	id: string;
-	description: string | null;
-	memory_bytes: number;
-	compute: MenuCompute;
-	host_memory_bytes: number | null;
-	disk_bytes: number | null;
-	offers: string[];
-	price_per_second: { low: number; high: number };
-	price_per_hour: { low: number; high: number };
-}
-
-export interface MenuListSet {
-	set_by: string | null;
-	set_at: string;
-}
-
-export interface UnsoldDevice {
-	device_name: string;
-	cards: number;
-}
-
-export interface OffersAnswer {
-	currency: string;
-	offers: MenuOffer[];
-	filters: MenuFilter[];
-	offers_set: MenuListSet | null;
-	filters_set: MenuListSet | null;
-	unsold: UnsoldDevice[];
-}
-
-export interface MenuOffers {
-	currency: string;
-	offers: MenuOffer[];
-	filters: MenuFilter[];
-	offers_set_at: string | null;
-	filters_set_at: string | null;
-	unsold: UnsoldDevice[];
-}
-
-export interface SetOffer {
-	Id: string;
-	Model: string;
-	Description?: string;
-	DeviceNames: string[];
-	MemoryBytes: number;
-	ComputeApi: OfferComputeApi;
-	ComputeVersion?: string;
-	HostMemoryBytes?: number;
-	DiskBytes?: number;
-	PricePerSecond: number;
-}
-
-export interface SetFilter {
-	Id: string;
-	Description?: string;
-	MemoryBytes: number;
-	ComputeApi: OfferComputeApi;
-	ComputeVersion?: string;
-	HostMemoryBytes?: number;
-	DiskBytes?: number;
-}
-
-export interface SetOffersData {
-	Offers?: SetOffer[];
-	Filters?: SetFilter[];
 }
 
 export interface SiteDay {

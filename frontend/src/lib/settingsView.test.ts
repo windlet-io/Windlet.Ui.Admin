@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { PlatformSetting } from './apiTypes';
-import { accountIdOf, groupsOf, labelIn, shownGroupOf, accountProvenance, ACCOUNT_END_WARNING, ACCOUNT_SET_WARNING, askedTitle, askedWarning, answered, freeTabId, awaitedFrom, boundsOf, categoriesOf, edited, GIB, inputOf, NO_EDITS, outcomeOfSet, parseInput, pendingValue, PLATFORMS, provenance, hasSizesScope, SIZES_SCOPE, SET_WARNING, settle, showValue, unitOf } from './settingsView';
+import { accountIdOf, groupsOf, labelIn, shownGroupOf, accountProvenance, ACCOUNT_END_WARNING, ACCOUNT_SET_WARNING, askedTitle, askedWarning, answered, freeTabId, awaitedFrom, boundsOf, categoriesOf, edited, GIB, inputOf, NO_EDITS, outcomeOfSet, parseInput, pendingValue, PLATFORMS, provenance, SET_WARNING, settle, showValue, unitOf } from './settingsView';
 
 const quota: PlatformSetting & { kind: 'number' } = {
 	kind: 'number',
@@ -38,14 +38,6 @@ const lifetime: PlatformSetting & { kind: 'number' } = { ...quota, name: 'storag
 const link: PlatformSetting & { kind: 'number' } = { ...quota, name: 'size.large.download_bytes_per_second', unit: 'bytes per second', value: 15_000_000, default: 0, minimum: 0, maximum: 10_000_000_000 };
 
 describe('the categories of the settings', () => {
-	it('gives the sizes alone a note on which orders their disk and their node floors reach', () => {
-		expect(SIZES_SCOPE).toContain('disk reaches only an order by size');
-		expect(SIZES_SCOPE).toContain('node floors');
-		expect(hasSizesScope('Sizes')).toBe(true);
-		expect(hasSizesScope('Prices')).toBe(false);
-		expect(hasSizesScope('Storage')).toBe(false);
-	});
-
 	it('are the ones the API serves, in its order, each with its settings', () => {
 		expect(categoriesOf([quota, topUp, lifetime, model]).map((c) => [c.id, c.label, c.settings.map((s) => s.name)])).toEqual([
 			['storage', 'Storage', ['registry.quota_bytes', 'storage.url_seconds']],

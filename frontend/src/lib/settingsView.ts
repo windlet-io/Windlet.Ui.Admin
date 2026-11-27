@@ -92,13 +92,6 @@ export interface SettingCategory {
 	settings: PlatformSetting[];
 }
 
-export const SIZES_SCOPE =
-	"A size's disk reaches only an order by size: an order of a GPU model or a filter gets the disk of its offer or filter, which the Menu page changes. A size's node floors, the image room and link a node needs, reach every order: one of a GPU model or a filter is held to those of the size its device memory makes it. A node under a floor is not offered at that size, and its host sees why on its node page.";
-
-export function hasSizesScope(label: string): boolean {
-	return label === 'Sizes';
-}
-
 export function categoriesOf(settings: PlatformSetting[]): SettingCategory[] {
 	const categories = new Map<string, PlatformSetting[]>();
 	for (const setting of settings) categories.set(setting.category, [...(categories.get(setting.category) ?? []), setting]);

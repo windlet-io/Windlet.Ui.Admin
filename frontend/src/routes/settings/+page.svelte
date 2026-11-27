@@ -12,7 +12,7 @@
 	import { BRAND } from '#lib/config.js';
 	import { formatTime } from '#lib/format.js';
 	import { OwnResource } from '#lib/loader.svelte.js';
-	import { MENU_HREF, SETTINGS_HREF } from '#lib/navItems.js';
+	import { SETTINGS_HREF } from '#lib/navItems.js';
 	import {
 		ACCOUNT_ID_ERROR,
 		accountIdOf,
@@ -38,8 +38,6 @@
 		pendingValue,
 		PLATFORMS,
 		provenance,
-		hasSizesScope,
-		SIZES_SCOPE,
 		SET_WARNING,
 		type SettingValue,
 		settle,
@@ -249,14 +247,6 @@
 						{@const grouped = groupsOf(category)}
 						{@const shownGroup = shownGroupOf(grouped, groupChosen[category.id])}
 						<div id={`panel-${category.id}`} class="tab-pane" class:one={category.settings.length === 1} class:grouped={grouped.groups.length > 0} role="tabpanel" aria-labelledby={`tab-${category.id}`} hidden={tab !== category.id}>
-							{#if hasSizesScope(category.label)}
-								{@const scopeId = `${category.id}-scope`}
-								<div class="scope-row">
-									<span class="scope-title">How these reach orders</span>
-									{@render infoButton(scopeId, `how the ${category.label.toLowerCase()} settings reach orders`)}
-								</div>
-								<p class="scope" id={scopeId} hidden={opened[scopeId] !== true}>{SIZES_SCOPE} <a href={MENU_HREF}>Open the Menu page</a>.</p>
-							{/if}
 							{#if grouped.groups.length === 0}
 								{#each category.settings as setting (setting.name)}
 									{@render settingCard(setting, null)}
@@ -366,17 +356,9 @@
 		padding-top: 12px;
 	}
 
-	.scope {
-		grid-column: 1 / -1;
-		margin: 0;
-		font-size: 0.875rem;
-		color: var(--color-text-med);
-	}
-
 	.tab-pane[hidden],
 	.cards[hidden],
-	.info-text[hidden],
-	.scope[hidden] {
+	.info-text[hidden] {
 		display: none;
 	}
 
@@ -395,15 +377,6 @@
 		display: grid;
 		grid-template-columns: minmax(0, 1fr);
 		gap: 12px;
-	}
-
-	.scope-row {
-		grid-column: 1 / -1;
-		display: flex;
-		align-items: center;
-		gap: 4px;
-		font-size: 0.875rem;
-		color: var(--color-text-med);
 	}
 
 	.info-text {

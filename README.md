@@ -15,7 +15,7 @@ cp .env.example .env
 npm run dev
 ```
 
-Open http://localhost:5184/; the activate page's fixture request is http://localhost:5184/activate?code=XKCD-7946, the profile with its agent key and Revoke is http://localhost:5184/profile (Profile in the avatar menu), the platform's settings, the registry quota first, are http://localhost:5184/settings (one account's own quota on its One account tab, against the real API only), what the services logged is http://localhost:5184/logs, who wrote to Windlet and the answer box are http://localhost:5184/support, and the prices, read and set against the real API only, are http://localhost:5184/prices.
+Open http://localhost:5184/; the activate page's fixture request is http://localhost:5184/activate?code=XKCD-7946, the profile with its agent key and Revoke is http://localhost:5184/profile (Profile in the avatar menu), the platform's settings, the registry quota first, are http://localhost:5184/settings (one account's own quota on its One account tab, against the real API only), what the services logged is http://localhost:5184/logs, and who wrote to Windlet and the answer box are http://localhost:5184/support.
 
 Against the Windlet API, set `MOCK_MODE=false`, `WINDLET_API_URL` to the API's origin with no path (`http://localhost:5180` for a local `dotnet run`), and `HANKO_API_URL` and `VITE_HANKO_API_URL` to the Hanko project's API URL; locally DotQuanto Local, which the testbed's API takes for its administrators too, so whoever signs in there is one. DotQuanto Local allows `http://localhost:5173`, so open the app there (`ssh -N -L 5173:localhost:5184 <host>` from another machine).
 

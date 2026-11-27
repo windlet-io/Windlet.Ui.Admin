@@ -1,6 +1,6 @@
 import type { SessionState } from './state/session.svelte';
 
-export type NavId = 'visitors' | 'fleet' | 'support' | 'logs' | 'menu' | 'prices' | 'settings';
+export type NavId = 'visitors' | 'fleet' | 'support' | 'logs' | 'settings';
 
 export interface NavItem {
 	id: NavId;
@@ -12,9 +12,7 @@ export interface NavItem {
 export const VISITORS_HREF = '/visitors';
 export const FLEET_HREF = '/fleet';
 export const LOGS_HREF = '/logs';
-export const MENU_HREF = '/menu';
 export const PROFILE_HREF = '/profile';
-export const PRICES_HREF = '/prices';
 export const SETTINGS_HREF = '/settings';
 export const SUPPORT_HREF = '/support';
 
@@ -23,17 +21,11 @@ export const NAV_ITEMS: NavItem[] = [
 	{ id: 'fleet', label: 'Fleet', href: FLEET_HREF, isActive: (p) => /^\/fleet(\/|$)/.test(p) },
 	{ id: 'support', label: 'Support', href: SUPPORT_HREF, isActive: (p) => /^\/support(\/|$)/.test(p) },
 	{ id: 'logs', label: 'Logs', href: LOGS_HREF, isActive: (p) => /^\/logs\/?$/.test(p) },
-	{ id: 'menu', label: 'Menu', href: MENU_HREF, isActive: (p) => /^\/menu\/?$/.test(p) },
-	{ id: 'prices', label: 'Prices', href: PRICES_HREF, isActive: (p) => /^\/prices\/?$/.test(p) },
 	{ id: 'settings', label: 'Settings', href: SETTINGS_HREF, isActive: (p) => /^\/settings\/?$/.test(p) }
 ];
 
 export function nodeHref(node: string): string {
 	return `${FLEET_HREF}/${encodeURIComponent(node)}`;
-}
-
-export function menuAddHref(deviceName: string): string {
-	return `${MENU_HREF}?add=${encodeURIComponent(deviceName)}`;
 }
 
 export function supportHref(account: string): string {
