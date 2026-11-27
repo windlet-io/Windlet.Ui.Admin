@@ -64,7 +64,7 @@ describe('the settings page', () => {
 		expect(shown.settings[1]).toMatchObject({ category: 'Jobs', kind: 'text', list: true });
 	});
 
-	it('leaves the prices to their own page', () => {
+	it('does not show the price settings, since a team\'s own cards carry no price (spec#373)', () => {
 		const shown = settingsOf({ settings: [QUOTA, { ...QUOTA, name: 'price.small.datacenter.base' }, { ...QUOTA, name: 'price.fleet_return_multiplier' }] } as never);
 		expect(shown.settings.map((s) => s.name)).toEqual(['registry.quota_bytes']);
 	});

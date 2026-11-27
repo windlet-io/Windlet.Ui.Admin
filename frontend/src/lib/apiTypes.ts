@@ -279,47 +279,6 @@ export interface LogsAnswer {
 	after: string | null;
 }
 
-export interface AccountPriceEntry {
-	name: string;
-	label: string;
-	description: string;
-	unit: string;
-	global: number;
-	override: number | null;
-	value: number;
-	minimum: number;
-	maximum: number;
-	set_by: string | null;
-	set_by_self: boolean;
-	set_at: string | null;
-}
-
-export interface AccountPricesAnswer {
-	account: string;
-	amounts: AccountPriceEntry[];
-}
-
-export interface PriceAmount {
-	name: string;
-	label: string;
-	description: string;
-	value: number;
-	minimum: number;
-	maximum: number;
-	global: number | null;
-	override: number | null;
-	set_by_you: boolean;
-	set_at: string | null;
-}
-
-export interface Prices {
-	currency: string;
-	amounts: PriceAmount[];
-	accounts: string[];
-	account: { id: string; amounts: PriceAmount[] } | null;
-	refused: string | null;
-}
-
 export interface OpenSupportThread {
 	account: string;
 	waiting_since: string | null;
