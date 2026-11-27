@@ -126,14 +126,14 @@ export const NOT_KNOWN_WHILE_LOST = 'not known while the node is lost';
 
 export const BUILD_NOT_REPORTED = 'no build reported';
 
-export const SPEED_NOT_REPORTED = 'no speed test reported';
+export const SPEED_NOT_REPORTED = 'not measured';
 
 export function linkTile(node: Pick<FleetNode, 'download_bytes_per_second' | 'download_measured_at' | 'link_mbps'>, locale = formatLocale()): { value: string; sub: string } {
 	const rate = node.download_bytes_per_second;
 	const link = typeof node.link_mbps === 'number' ? `link ${formatLinkSpeed(node.link_mbps, locale)}` : null;
 	const measured = node.download_measured_at ? `measured ${formatTime(node.download_measured_at, locale)}` : null;
 	if (typeof rate !== 'number') return { value: '—', sub: link ? `${SPEED_NOT_REPORTED}, ${link}` : SPEED_NOT_REPORTED };
-	return { value: formatRate(rate, locale), sub: [measured, link].filter(Boolean).join(', ') || 'from its speed test' };
+	return { value: formatRate(rate, locale), sub: [measured, link].filter(Boolean).join(', ') || 'by an older build' };
 }
 
 export interface KnownWhileUp {

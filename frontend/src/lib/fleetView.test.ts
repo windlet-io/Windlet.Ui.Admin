@@ -125,12 +125,12 @@ describe('market', () => {
 });
 
 describe('linkTile', () => {
-	it("shows the speed test's rate with when it was measured and the link's speed, and says when the node reported none", () => {
+	it("shows the rate an older build measured with when and the link's speed, and says when the node measured none, as a current one does", () => {
 		expect(linkTile({ download_bytes_per_second: 12_500_000, download_measured_at: '2026-10-29T14:00:05Z', link_mbps: 1000 }, 'en-GB')).toEqual({
 			value: '12.5 MB/s',
 			sub: `measured ${formatTime('2026-10-29T14:00:05Z', 'en-GB')}, link 1 Gbit/s`
 		});
-		expect(linkTile({ download_bytes_per_second: 12_500_000, download_measured_at: null, link_mbps: null }, 'en-GB')).toEqual({ value: '12.5 MB/s', sub: 'from its speed test' });
+		expect(linkTile({ download_bytes_per_second: 12_500_000, download_measured_at: null, link_mbps: null }, 'en-GB')).toEqual({ value: '12.5 MB/s', sub: 'by an older build' });
 		expect(linkTile({ download_bytes_per_second: null, download_measured_at: null, link_mbps: 100 }, 'en-GB')).toEqual({ value: '—', sub: `${SPEED_NOT_REPORTED}, link 100 Mbit/s` });
 		expect(linkTile({}, 'en-GB')).toEqual({ value: '—', sub: SPEED_NOT_REPORTED });
 	});

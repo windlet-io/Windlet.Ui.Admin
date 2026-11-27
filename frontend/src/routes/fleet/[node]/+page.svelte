@@ -45,7 +45,7 @@
 			<StatTile label="Market" value={marketLabel(n)} sub={marketNote(n)} />
 			<StatTile label="Build" value={n.build ? shortBuild(n.build) : '—'} title={n.build ?? undefined} sub={n.build ? 'the commit it was built from' : BUILD_NOT_REPORTED} />
 			<StatTile label="Registered" value={formatDate(n.registered_at)} sub={n.driver ? `driver ${n.driver}` : 'no driver reported'} />
-			<StatTile label="Download" value={link?.value ?? '—'} sub={link?.sub ?? ''} title="from the platform's registry, measured when the node started" />
+			<StatTile label="Download" value={link?.value ?? '—'} sub={link?.sub ?? ''} title="from the platform's registry, as an older build measured it when it started; a current node measures none" />
 			<StatTile label="Devices busy / free" value={known ? `${known.occupancy.busy} / ${known.occupancy.free}` : '—'} sub={known ? 'held by an order or used by its owner' : NOT_KNOWN_WHILE_LOST} />
 			<StatTile label="Orders running" value={known ? String(counts.running) : '—'} sub={known ? waitingNote(counts, 'on this node now') : NOT_KNOWN_WHILE_LOST} live={counts.running > 0} />
 		</div>
