@@ -29,4 +29,4 @@ runs, inside `frontend/`, install, `svelte-check --fail-on-warnings`, `vitest ru
 
 ## Deploy
 
-On a push to `main`, `.github/workflows/cicd.yaml` runs the gate, builds and pushes `ghcr.io/amarcode-studios/windlet-ui-admin:<sha>` with the admin Hanko project's URL, and opens the DotQuant.Iac pull request that moves the admin app's `deployment.yaml` to it. The container serves on port 3000 with the server environment above.
+On a push to `main`, git.dotquant.io runs `.github/workflows/cicd.yaml`'s gate. `C:/code/deploy-local/deploy-local.py` runs the workflow here: the gate, then `git.dotquant.io/amarcode-studios/windlet-ui-admin:<sha>` built with the admin Hanko project's URL, then the DotQuant.Iac pull request that moves the admin app's `deployment.yaml` to it; `Windlet.Api/testbed/deploy-prod.sh ui-admin` runs it when that pull request is not there yet, then merges it. The container serves on port 3000 with the server environment above.

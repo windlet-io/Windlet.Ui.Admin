@@ -84,9 +84,11 @@ gate: GREEN on <sha> (step 6's own run); ready to push
 ### 1. The pull request
 
 ```bash
-gh repo view --json nameWithOwner -q .nameWithOwner
-gh pr view $ARGUMENTS --json number,url,state,isDraft,baseRefName,headRefName,headRefOid,author
+python C:/code/deploy-local/forgejo_pr.py --repo Windlet.Ui.Admin view $ARGUMENTS --json
 ```
+
+The pull request is on git.dotquant.io, `amarcode-studios/Windlet.Ui.Admin`; `--json` gives its number, url, state, draft, base,
+head, head_sha, author and fork.
 
 - Not open: say so in one line and stop.
 - Fetch its head without switching anything, forced, since a contributor may have rewritten it:
@@ -97,8 +99,8 @@ gh pr view $ARGUMENTS --json number,url,state,isDraft,baseRefName,headRefName,he
   both so the reviewer is told not to repeat them.
 
 ```bash
-gh api repos/<owner/repo>/pulls/<n>/comments --paginate --jq '.[] | select(.body | startswith("**best-review**")) | {id, path, line, body}'
-gh api repos/<owner/repo>/pulls/<n>/reviews --paginate --jq '.[] | select(.body | startswith("**best-review**")) | {id, body}'
+python C:/code/deploy-local/forgejo_pr.py --repo Windlet.Ui.Admin comments <n> --prefix '**best-review**'
+python C:/code/deploy-local/forgejo_pr.py --repo Windlet.Ui.Admin reviews <n> --prefix '**best-review**'
 ```
 
 ### 2. The findings
@@ -111,7 +113,7 @@ head is fetched at `refs/review/pr-<n>`.
 Build one review from the block and post it, so the contributor has every finding where they answer it:
 
 ```bash
-gh api repos/<owner/repo>/pulls/<n>/reviews --input <scratch dir>/review.json
+python C:/code/deploy-local/forgejo_pr.py --repo Windlet.Ui.Admin review <n> --input <scratch dir>/review.json --head <the full sha of refs/review/pr-<n> as reviewed>
 ```
 
 `review.json` is written in the session's scratchpad directory (or the system temp directory), never inside the
@@ -128,10 +130,11 @@ checkout:
 }
 ```
 
-Before posting, check every inline comment's `path` and `line` against the hunks of `gh pr diff <n>`: a line that is
-not on the new side of the diff goes into the body as a line-0 finding instead, because GitHub rejects the whole
-review (422) for one bad anchor. If the post is still rejected, move the comment it names into the body and post
-again; no finding is dropped. `FINDINGS none` posts a review with the body `**best-review** on <the full sha>: no findings.`
+`review` posts Forgejo's comment-only review on that head, and refuses it when the pull request's head has moved
+(the contributor pushed since: go back to step 1). A comment whose `line` is not on its side of the diff (`side`
+`RIGHT`, the default, for the new file) goes into the body instead, each named on its error output, so one bad anchor
+drops nothing. If the post is still refused, move the comment its error names into the body and post again; no
+finding is dropped. `FINDINGS none` posts a review with the body `**best-review** on <the full sha>: no findings.`
 and no comments. The event is always `COMMENT`; never `APPROVE` or `REQUEST_CHANGES`.
 
 The fixes are the contributor's, on their branch. A later push of theirs is reviewed again by the same command, and
@@ -169,6 +172,6 @@ gates on what would land: GREEN (local gate, browser) | RED (<the step>) on <hea
 
 `no findings` when the reviewer reported none. Approve nothing; merge nothing: a maintainer merges once every finding
 is answered, the gates are green on what would land, and CI is green, pinned to the head that was gated so a push
-after the gate cannot land unseen: `gh pr merge <n> --squash --match-head-commit <the full sha of refs/review/pr-<n>>`.
+after the gate cannot land unseen: `python C:/code/deploy-local/forgejo_pr.py --repo Windlet.Ui.Admin merge <n> --squash --head <the full sha of refs/review/pr-<n>>`.
 Just before it, `git fetch origin` and compare `origin/main` with the sha the gate's squash was made on: when `main`
 moved since, what would land is not what was gated, so step 4 runs again first.

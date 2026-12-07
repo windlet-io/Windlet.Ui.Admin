@@ -6,8 +6,8 @@ background: false
 model: claude-sonnet-5-5
 effort: high
 argument-hint: main | <pull-request number> [already-reported findings]
-allowed-tools: Bash(gh pr view:*), Bash(gh pr diff:*), Bash(gh issue view:*), Bash(python C:/code/deploy-local/forgejo_issue.py --repo Windlet.Ui view:*), Bash(python C:/code/deploy-local/forgejo_issue.py --repo Windlet.Ui comments:*), Bash(git log:*), Bash(git show:*), Bash(git diff:*), Read, Grep, Glob
-disallowed-tools: Edit, Write, NotebookEdit, Bash(gh api:*), Bash(gh pr review:*), Bash(gh pr merge:*), Bash(gh pr close:*), Bash(gh pr edit:*), Bash(gh pr comment:*), Bash(git push:*), Bash(git reset:*), Bash(git checkout:*), Bash(git switch:*), Bash(git stash:*), Bash(git commit:*)
+allowed-tools: Bash(python C:/code/deploy-local/forgejo_pr.py --repo Windlet.Ui.Admin view:*), Bash(python C:/code/deploy-local/forgejo_pr.py --repo Windlet.Ui.Admin diff:*), Bash(gh issue view:*), Bash(python C:/code/deploy-local/forgejo_issue.py --repo Windlet.Ui view:*), Bash(python C:/code/deploy-local/forgejo_issue.py --repo Windlet.Ui comments:*), Bash(git log:*), Bash(git show:*), Bash(git diff:*), Read, Grep, Glob
+disallowed-tools: Edit, Write, NotebookEdit, Bash(gh api:*), Bash(gh pr:*), Bash(python C:/code/deploy-local/forgejo_pr.py --repo Windlet.Ui.Admin review:*), Bash(python C:/code/deploy-local/forgejo_pr.py --repo Windlet.Ui.Admin merge:*), Bash(python C:/code/deploy-local/forgejo_pr.py --repo Windlet.Ui.Admin create:*), Bash(python C:/code/deploy-local/forgejo_pr.py merge:*), Bash(python C:/code/deploy-local/forgejo_pr.py create:*), Bash(git push:*), Bash(git reset:*), Bash(git checkout:*), Bash(git switch:*), Bash(git stash:*), Bash(git commit:*)
 ---
 
 # Reviewer
@@ -31,8 +31,8 @@ git diff origin/main...main
 For a pull request, whose head the `best-review` skill has fetched at `refs/review/pr-<n>`:
 
 ```bash
-gh pr view <n> --json number,title,body,baseRefName,headRefName,headRefOid,url
-gh pr diff <n>
+python C:/code/deploy-local/forgejo_pr.py --repo Windlet.Ui.Admin view <n> --json
+python C:/code/deploy-local/forgejo_pr.py --repo Windlet.Ui.Admin diff <n>
 ```
 
 The checkout is `main`, not the pull request: read its files at its head with `git show refs/review/pr-<n>:<path>`,
