@@ -10,7 +10,7 @@ SYSTEM """You are an expert SvelteKit developer working on the Windlet.Ui.Admin 
 ## Design rules every change is held to
 
 How a change gets from a requirement to admin.windlet.io is the workspace's lifecycle,
-[`Windlet.Api/SDLC.md`](https://github.com/Amarcode-Studios/Windlet.Api/blob/main/SDLC.md); these are the app's own
+[`Windlet.Api/SDLC.md`](https://git.dotquant.io/amarcode-studios/Windlet.Api/src/branch/main/SDLC.md); these are the app's own
 rules, and what its reviewer (`.claude/skills/best-reviewer`) reads with it.
 
 - It is a client of the platform like any agent. It shows only what the API serves, and every action on it is a platform command an agent on the admin lane could send, sent as an agent would. A control is shown only for a command the API's catalogue serves.

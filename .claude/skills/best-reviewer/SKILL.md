@@ -6,7 +6,7 @@ background: false
 model: claude-sonnet-5-5
 effort: high
 argument-hint: main | <pull-request number> [already-reported findings]
-allowed-tools: Bash(gh pr view:*), Bash(gh pr diff:*), Bash(gh issue view:*), Bash(git log:*), Bash(git show:*), Bash(git diff:*), Read, Grep, Glob
+allowed-tools: Bash(gh pr view:*), Bash(gh pr diff:*), Bash(gh issue view:*), Bash(python C:/code/deploy-local/forgejo_issue.py --repo Windlet.Ui view:*), Bash(python C:/code/deploy-local/forgejo_issue.py --repo Windlet.Ui comments:*), Bash(git log:*), Bash(git show:*), Bash(git diff:*), Read, Grep, Glob
 disallowed-tools: Edit, Write, NotebookEdit, Bash(gh api:*), Bash(gh pr review:*), Bash(gh pr merge:*), Bash(gh pr close:*), Bash(gh pr edit:*), Bash(gh pr comment:*), Bash(git push:*), Bash(git reset:*), Bash(git checkout:*), Bash(git switch:*), Bash(git stash:*), Bash(git commit:*)
 ---
 
@@ -40,9 +40,9 @@ never from the working tree.
 
 Then, for every file the diff touches, read the surrounding code (the whole component, route or module, not only the
 hunk) and the tests that cover it. Read the workspace's design rules, section 2 of `../Windlet.Api/SDLC.md` (beside this checkout,
-or https://github.com/Amarcode-Studios/Windlet.Api/blob/main/SDLC.md), and `.github/instructions/general.instructions.md`, the
+or https://git.dotquant.io/amarcode-studios/Windlet.Api/src/branch/main/SDLC.md), and `.github/instructions/general.instructions.md`, the
 repository's own. If a commit message or the pull request
-body links an issue, read it with `gh issue view <n> --repo <owner/repo>`: its decisions and its "Done when" list are
+body links an issue, read it with `python C:/code/deploy-local/forgejo_issue.py --repo Windlet.Ui view <n>` and `python C:/code/deploy-local/forgejo_issue.py --repo Windlet.Ui comments <n>` (a Windlet issue) or `gh issue view <n> --repo behavioralstate/spec --comments` (a BEST one): its decisions and its "Done when" list are
 part of the review. A change that relies on a surface the API does not serve must state it in the fixtures and on the API's issue on
 the board (today behavioralstate/spec#121); one that does not is a finding. What the protocol does not mention is the
 platform's own: a change with no entry on behavioralstate/spec#37 or no spec change is never a finding (#37 holds the
