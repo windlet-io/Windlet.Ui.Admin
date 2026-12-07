@@ -44,7 +44,7 @@ or https://git.dotquant.io/amarcode-studios/Windlet.Api/src/branch/main/SDLC.md)
 repository's own. If a commit message or the pull request
 body links an issue, read it with `python C:/code/deploy-local/forgejo_issue.py --repo Windlet.Ui view <n>` and `python C:/code/deploy-local/forgejo_issue.py --repo Windlet.Ui comments <n>` (a Windlet issue) or `gh issue view <n> --repo behavioralstate/spec --comments` (a BEST one): its decisions and its "Done when" list are
 part of the review. A change that relies on a surface the API does not serve must state it in the fixtures and on the API's issue on
-the board (today behavioralstate/spec#121); one that does not is a finding. What the protocol does not mention is the
+the board (today amarcode-studios/Windlet.Ui#21); one that does not is a finding. What the protocol does not mention is the
 platform's own: a change with no entry on behavioralstate/spec#37 or no spec change is never a finding (#37 holds the
 rule).
 
