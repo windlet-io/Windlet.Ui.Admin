@@ -29,11 +29,12 @@ git diff origin/main...main
 ```
 
 For a pull request, whose head the `best-review` skill has fetched at `refs/review/pr-<n>`, read its JSON file (its
-title, body, base, head and head_sha, as git.dotquant.io gave them) and:
+title, body, base, head and head_sha, as git.dotquant.io gave them; `<base>` below is its `base`, fetched as origin has it
+now) and:
 
 ```bash
-git log --format='%h %s%n%n%b' origin/main..refs/review/pr-<n>
-git diff origin/main...refs/review/pr-<n>
+git log --format='%h %s%n%n%b' origin/<base>..refs/review/pr-<n>
+git diff origin/<base>...refs/review/pr-<n>
 ```
 
 The checkout is `main`, not the pull request: read its files at its head with `git show refs/review/pr-<n>:<path>`,

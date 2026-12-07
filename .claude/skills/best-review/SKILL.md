@@ -92,9 +92,11 @@ body, base, head, head_sha, author and fork. It is written in the scratchpad (or
 inside the checkout, and the reviewer reads it there, since the reviewer runs no `forgejo_pr.py`.
 
 - Not open: say so in one line and stop.
-- Fetch its head without switching anything, forced, since a contributor may have rewritten it:
+- Fetch origin, so the base the pull request is diffed against is the one it has now, and its head without
+  switching anything, forced, since a contributor may have rewritten it: `git fetch origin` then
   `git fetch origin +refs/pull/<n>/head:refs/review/pr-<n>`. The reviewer reads it there
-  (`git show refs/review/pr-<n>:<path>`, `git diff origin/main...refs/review/pr-<n>`). Nothing of it runs yet.
+  (`git show refs/review/pr-<n>:<path>`, `git diff origin/<base>...refs/review/pr-<n>`, `<base>` the file's `base`).
+  Nothing of it runs yet.
 - Findings already on the pull request from a previous run: the inline comments AND the review bodies that start with
   `**best-review**` (a finding on an unchanged line lives in a body, not inline). Collect path, line and summary from
   both so the reviewer is told not to repeat them.
