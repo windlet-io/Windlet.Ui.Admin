@@ -5,16 +5,16 @@ context: fork
 background: false
 model: claude-sonnet-5-5
 effort: high
-argument-hint: main | <pull-request number> [already-reported findings]
-allowed-tools: Bash(python C:/code/deploy-local/forgejo_pr.py --repo Windlet.Ui.Admin view:*), Bash(python C:/code/deploy-local/forgejo_pr.py --repo Windlet.Ui.Admin diff:*), Bash(gh issue view:*), Bash(python C:/code/deploy-local/forgejo_issue.py --repo Windlet.Ui view:*), Bash(python C:/code/deploy-local/forgejo_issue.py --repo Windlet.Ui comments:*), Bash(git log:*), Bash(git show:*), Bash(git diff:*), Read, Grep, Glob
-disallowed-tools: Edit, Write, NotebookEdit, Bash(gh api:*), Bash(gh pr:*), Bash(python C:/code/deploy-local/forgejo_pr.py --repo Windlet.Ui.Admin review:*), Bash(python C:/code/deploy-local/forgejo_pr.py --repo Windlet.Ui.Admin merge:*), Bash(python C:/code/deploy-local/forgejo_pr.py --repo Windlet.Ui.Admin create:*), Bash(python C:/code/deploy-local/forgejo_pr.py merge:*), Bash(python C:/code/deploy-local/forgejo_pr.py create:*), Bash(git push:*), Bash(git reset:*), Bash(git checkout:*), Bash(git switch:*), Bash(git stash:*), Bash(git commit:*)
+argument-hint: main | <pull-request number> <its JSON file> [already-reported findings]
+allowed-tools: Bash(gh issue view:*), Bash(python C:/code/deploy-local/forgejo_issue.py --repo Windlet.Ui view:*), Bash(python C:/code/deploy-local/forgejo_issue.py --repo Windlet.Ui comments:*), Bash(git log:*), Bash(git show:*), Bash(git diff:*), Read, Grep, Glob
+disallowed-tools: Edit, Write, NotebookEdit, Bash(gh api:*), Bash(gh pr:*), Bash(python C:/code/deploy-local/forgejo_pr.py:*), Bash(git push:*), Bash(git reset:*), Bash(git checkout:*), Bash(git switch:*), Bash(git stash:*), Bash(git commit:*)
 ---
 
 # Reviewer
 
 Your arguments are: `$ARGUMENTS`. The first word says what you review: `main`, the commits the local `main` holds
 that `origin/main` does not, which are about to be pushed; or a pull request number, `<n>` below, a contributor's
-pull request. Everything after it, if anything, is the list of findings already reported on this change by a previous
+pull request, followed by the path of its JSON file. Everything after that, if anything, is the list of findings already reported on this change by a previous
 run. You are reviewing it in the repository in the current directory, Windlet.Ui.Admin, a SvelteKit and TypeScript web UI
 that is the platform owner's admin app for the Windlet fleet, run over the API's BEST surface as an admin caller, as a fresh pair of eyes: you have not seen the conversation that wrote this
 code. Report only defects you can demonstrate; no style notes, no praise, no edits.
@@ -28,11 +28,12 @@ git log --format='%h %s%n%n%b' origin/main..main
 git diff origin/main...main
 ```
 
-For a pull request, whose head the `best-review` skill has fetched at `refs/review/pr-<n>`:
+For a pull request, whose head the `best-review` skill has fetched at `refs/review/pr-<n>`, read its JSON file (its
+title, body, base, head and head_sha, as git.dotquant.io gave them) and:
 
 ```bash
-python C:/code/deploy-local/forgejo_pr.py --repo Windlet.Ui.Admin view <n> --json
-python C:/code/deploy-local/forgejo_pr.py --repo Windlet.Ui.Admin diff <n>
+git log --format='%h %s%n%n%b' origin/main..refs/review/pr-<n>
+git diff origin/main...refs/review/pr-<n>
 ```
 
 The checkout is `main`, not the pull request: read its files at its head with `git show refs/review/pr-<n>:<path>`,

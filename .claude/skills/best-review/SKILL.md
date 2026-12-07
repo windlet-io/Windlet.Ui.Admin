@@ -84,11 +84,12 @@ gate: GREEN on <sha> (step 6's own run); ready to push
 ### 1. The pull request
 
 ```bash
-python C:/code/deploy-local/forgejo_pr.py --repo Windlet.Ui.Admin view $ARGUMENTS --json
+python C:/code/deploy-local/forgejo_pr.py --repo Windlet.Ui.Admin view $ARGUMENTS --json > <scratch dir>/pr-<n>.json
 ```
 
-The pull request is on git.dotquant.io, `amarcode-studios/Windlet.Ui.Admin`; `--json` gives its number, url, state, draft, base,
-head, head_sha, author and fork.
+The pull request is on git.dotquant.io, `amarcode-studios/Windlet.Ui.Admin`; the file holds its number, url, state, draft, title,
+body, base, head, head_sha, author and fork. It is written in the scratchpad (or the system temp directory), never
+inside the checkout, and the reviewer reads it there, since the reviewer runs no `forgejo_pr.py`.
 
 - Not open: say so in one line and stop.
 - Fetch its head without switching anything, forced, since a contributor may have rewritten it:
@@ -105,8 +106,8 @@ python C:/code/deploy-local/forgejo_pr.py --repo Windlet.Ui.Admin reviews <n> --
 
 ### 2. The findings
 
-As in section A, step 2, with the pull request number as the first word of the reviewer's arguments; tell it the
-head is fetched at `refs/review/pr-<n>`.
+As in section A, step 2, with the pull request number as the first word of the reviewer's arguments and the path of
+`<scratch dir>/pr-<n>.json` as the second; tell it the head is fetched at `refs/review/pr-<n>`.
 
 ### 3. Post the review, comment only
 
@@ -133,8 +134,8 @@ checkout:
 `review` posts Forgejo's comment-only review on that head, and refuses it when the pull request's head has moved
 (the contributor pushed since: go back to step 1). A comment whose `line` is not on its side of the diff (`side`
 `RIGHT`, the default, for the new file) goes into the body instead, each named on its error output, so one bad anchor
-drops nothing. If the post is still refused, move the comment its error names into the body and post again; no
-finding is dropped. `FINDINGS none` posts a review with the body `**best-review** on <the full sha>: no findings.`
+drops nothing. Any other refusal is Forgejo's, quoted in the error: when it names a comment, move that one into the
+body and post again; no finding is dropped. `FINDINGS none` posts a review with the body `**best-review** on <the full sha>: no findings.`
 and no comments. The event is always `COMMENT`; never `APPROVE` or `REQUEST_CHANGES`.
 
 The fixes are the contributor's, on their branch. A later push of theirs is reviewed again by the same command, and
