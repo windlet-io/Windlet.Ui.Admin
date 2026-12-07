@@ -81,7 +81,7 @@ Header (logo and title, `PrimaryNav` rail from 768px, theme toggle, `UserMenu`),
 
 ## Deployment
 
-`frontend/Dockerfile` builds with adapter-node (Node 24 alpine, `VITE_*` as build args, port 3000). `.github/workflows/cicd.yaml` runs `scripts/gate.sh all` on every push; on a push to `main` it builds and pushes `ghcr.io/amarcode-studios/windlet-ui-admin:<sha>` and, once the gate is green, opens the DotQuant.Iac pull request that moves `upcloud/windlet/ui-admin/base/deployment.yaml` to it.
+`frontend/Dockerfile` builds with adapter-node (Node 24 alpine, `VITE_*` as build args, port 3000). `.github/workflows/cicd.yaml` runs `scripts/gate.sh all` on every push (git.dotquant.io's Actions). Its image job fails there for now, so `C:/code/deploy-local/deploy-local.py` runs the workflow on the maintainer's machine: the gate, then `git.dotquant.io/amarcode-studios/windlet-ui-admin:<sha>`, then the DotQuant.Iac pull request that moves `upcloud/windlet/ui-admin/base/deployment.yaml` to it; `Windlet.Api/testbed/deploy-prod.sh ui-admin` runs it when that pull request is not there yet, then merges it.
 
 ## Workflow
 
