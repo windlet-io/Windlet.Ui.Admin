@@ -54,7 +54,7 @@ describe('signInDestination', () => {
 	});
 });
 
-describe('a registration told on the admin feed (spec#284)', () => {
+describe('a registration told on the admin feed (Windlet.Ui#164)', () => {
 	it('names the decision its status records, and none for a claim', () => {
 		expect([decidedBy('approved'), decidedBy('denied'), decidedBy('claimed'), decidedBy('pending')]).toEqual(['approve', 'deny', 'approve', null]);
 	});

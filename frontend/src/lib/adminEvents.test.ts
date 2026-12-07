@@ -61,7 +61,7 @@ describe('parseAdminEvent', () => {
 		expect(foldFleet(rows, feed(event('AccountPriceSet', { account: 'acct-1', name: 'price.small.consumer.base' })), 0)).toEqual(rows);
 	});
 
-	it("reads an account's own setting by its account and name, and lays nothing of it over the fleet (spec#148)", () => {
+	it("reads an account's own setting by its account and name, and lays nothing of it over the fleet (Windlet.Ui#47)", () => {
 		expect(parseAdminEvent(event('AccountSettingSet', { account: 'acct-1', name: 'registry.quota_bytes', value: 'default', set_by: 'a' }))).toMatchObject({ type: 'AccountSettingSet', account: 'acct-1', name: 'registry.quota_bytes' });
 		expect(parseAdminEvent(event('AccountSettingSet', { name: 'registry.quota_bytes' }))).toBeNull();
 		const rows = [mockNode('mig', NOW)];
@@ -332,7 +332,7 @@ describe('readings', () => {
 		expect(withNodeReadings(detail, {})).toBe(detail);
 	});
 
-	it("moves the node key's last use to readings observed after it and after the key was issued (spec#284)", () => {
+	it("moves the node key's last use to readings observed after it and after the key was issued (Windlet.Ui#164)", () => {
 		const detail = mockFleetNodeDetail(MOCK_NODE_IDS.rtx5090, NOW)!;
 		const keyed = { ...detail, key: { label: 'rtx5090', created_at: at(0), last_used_at: at(1), revoked_at: null } };
 		const fresh: NodeReadings = { node_id: detail.node.node_id, driver: null, build: null, devices, download_bytes_per_second: null, download_measured_at: null, link_mbps: null, observed_at: at(60) };

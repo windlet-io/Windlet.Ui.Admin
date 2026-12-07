@@ -272,7 +272,7 @@ describe('a platform setting on the page', () => {
 		]);
 	});
 
-	it("says whether an account holds the platform's value or its own, and who gave it (spec#148)", () => {
+	it("says whether an account holds the platform's value or its own, and who gave it (Windlet.Ui#47)", () => {
 		const at = () => '28 Oct, 10:00';
 		expect(accountProvenance({ ...quota, is_default: true, set_at: null }, at)).toBe("The platform's value: no administrator gave this account its own.");
 		expect(accountProvenance({ ...quota, is_default: false, set_at: '2026-10-28T10:00:00Z', set_by_you: true }, at)).toBe('Its own, given by you, 28 Oct, 10:00.');

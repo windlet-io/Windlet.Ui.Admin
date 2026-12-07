@@ -64,7 +64,7 @@ describe('the settings page', () => {
 		expect(shown.settings[1]).toMatchObject({ category: 'Jobs', kind: 'text', list: true });
 	});
 
-	it('does not show the price settings, since a team\'s own cards carry no price (spec#373)', () => {
+	it('does not show the price settings, since a team\'s own cards carry no price (Windlet.Ui#234)', () => {
 		const shown = settingsOf({ settings: [QUOTA, { ...QUOTA, name: 'price.small.datacenter.base' }, { ...QUOTA, name: 'price.fleet_return_multiplier' }] } as never);
 		expect(shown.settings.map((s) => s.name)).toEqual(['registry.quota_bytes']);
 	});
@@ -147,7 +147,7 @@ describe('reading the settings', () => {
 		set_at: '2026-11-06T01:00:00Z'
 	};
 
-	it("reads one account's own values with get-account-settings, the platform's as their default, never who set them (spec#148)", async () => {
+	it("reads one account's own values with get-account-settings, the platform's as their default, never who set them (Windlet.Ui#47)", async () => {
 		env.WINDLET_API_URL = API;
 		const fetchFn = servingApi(API, {
 			[SETTINGS]: () => answer(200, { settings: [QUOTA] }),
@@ -225,7 +225,7 @@ describe('setting a value', () => {
 		expect(fetchFn).not.toHaveBeenCalled();
 	});
 
-	it("sends set-account-setting for one account, its own whole number or the platform's again (spec#148)", async () => {
+	it("sends set-account-setting for one account, its own whole number or the platform's again (Windlet.Ui#47)", async () => {
 		env.WINDLET_API_URL = API;
 		const fetchFn = servingApi(API, { [COMMANDS]: () => answer(201, { id: 'e-1', correlationId: 'acct-1' }) });
 		expect((await setSetting(post(asFetch(fetchFn), { name: 'registry.quota_bytes', value: String(200 * GIB), account: 'acct-1' }))).status).toBe(201);
