@@ -21,6 +21,9 @@ jobs:
   image:
     if: github.event_name == 'push'
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
     steps:
       - uses: actions/checkout@v4
 
@@ -28,7 +31,7 @@ jobs:
         with:
           registry: ghcr.io
           username: ${{ github.actor }}
-          password: ${{ secrets.GHCR_PAT }}
+          password: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Build and push the image
         run: |
@@ -40,29 +43,30 @@ jobs:
             -t $IMAGE frontend
           docker push $IMAGE
 
-  update-iac:
+  update-deploy:
     needs: [gate, image]
+    if: vars.DEPLOY_REPO != ''
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
         with:
-          repository: ${{ secrets.IAC_REPO }}
-          token: ${{ secrets.IAC_PAT }}
-          ref: ${{ secrets.IAC_BRANCH }}
+          repository: ${{ vars.DEPLOY_REPO }}
+          token: ${{ secrets.DEPLOY_TOKEN }}
+          ref: main
 
       - name: Update the image in deployment.yaml
         run: |
           REPO_OWNER_LC=$(echo "${{ github.repository_owner }}" | tr '[:upper:]' '[:lower:]')
-          FILE=upcloud/windlet/ui-admin/base/deployment.yaml
+          FILE=ui-admin/deployment.yaml
           sed -i 's|^\([[:space:]]*\)image:.*|\1image: ghcr.io/'"$REPO_OWNER_LC"'/windlet-ui-admin:'"${{ github.sha }}"'|g' $FILE
           grep 'image:' $FILE
 
       - uses: peter-evans/create-pull-request@v7
         with:
-          token: ${{ secrets.IAC_PAT }}
+          token: ${{ secrets.DEPLOY_TOKEN }}
           commit-message: "Update Windlet admin UI image to ${{ github.sha }}"
           branch: update-windlet-admin-ui-image-${{ github.sha }}
-          base: ${{ secrets.IAC_BRANCH }}
+          base: main
           title: "Update Windlet admin UI image to ${{ github.sha }}"
           body: "Automated update of the Windlet admin UI image tag to ${{ github.sha }}"
           committer: github-actions[bot] <github-actions[bot]@users.noreply.github.com>
