@@ -72,7 +72,7 @@ failure: inputs or state → wrong result, crash, leak, a lost or doubled event,
 - An event stream that drops or doubles a fact on reconnect or redelivery; a subscription, timer or listener with no
   cleanup (an `$effect` that does not return one), which leaks across navigation.
 - An action on the page that is not a platform command an agent could send; something shown that the API does not
-  serve; anything in the page that assumes best-peer's door, its peers, clouds or approve codes.
+  serve; anything in the page that assumes windlet-node's door, its peers, clouds or approve codes.
 - A word that is not the protocol's (account, node, device, workload, order, size, menu, usage) where the protocol
   has one.
 - Svelte 4 idiom (`export let`, `$:`, `on:click`, `<slot>`, `writable` stores, `$app/stores`) where runes are the
